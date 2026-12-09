@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { colors, fonts } from '../../theme';
@@ -196,8 +197,8 @@ export default function ShopScreen() {
 
   const owned = ownership.forData === data ? ownership.map : serverOwned;
 
-  const refreshOwnership = useCallback(async () => {
-    if (!data) return;
+  const refreshOwnership = useCallback(async (): Promise<Record<string, boolean>> => {
+    if (!data) return {};
     const ids = new Set<string>();
     for (const pack of data.packs) {
       ids.add(pack.id);
@@ -211,20 +212,33 @@ export default function ShopScreen() {
         }),
       );
     }
-    setOwnership((prev) => {
-      const base = prev.forData === data ? prev.map : serverOwned;
-      const merged = { ...base, ...next };
-      // A fire-and-forget fallback to the server's own ownership flags, in
-      // case a store call succeeded before the entitlement webhook landed.
-      for (const pack of data.packs) {
-        if (pack.owned || pack.hidden) merged[pack.id] = true;
-        for (const item of pack.bundleItems) {
-          if (item.owned) merged[item.id] = true;
-        }
+    const merged: Record<string, boolean> = { ...serverOwned, ...next };
+    // A fire-and-forget fallback to the server's own ownership flags, in case
+    // a store call succeeded before the entitlement webhook landed.
+    for (const pack of data.packs) {
+      if (pack.owned || pack.hidden) merged[pack.id] = true;
+      for (const item of pack.bundleItems) {
+        if (item.owned) merged[item.id] = true;
       }
-      return { forData: data, map: merged };
-    });
+    }
+    setOwnership({ forData: data, map: merged });
+    return merged;
   }, [data, selectedBoard, serverOwned]);
+
+  /** The RevenueCat webhook lands a few seconds after the store sheet closes.
+   *  Poll quietly (no extra spinner) so the cards flip to Owned as soon as the
+   *  server has the entitlement, instead of needing a screen reopen. */
+  const waitForEntitlements = useCallback(
+    async (ids: string[]) => {
+      const deadline = Date.now() + 30_000;
+      for (;;) {
+        const merged = await refreshOwnership();
+        if (ids.every((id) => merged[id]) || Date.now() >= deadline) return;
+        await new Promise((resolve) => setTimeout(resolve, 1_500));
+      }
+    },
+    [refreshOwnership],
+  );
 
   const visiblePacks = useMemo(() => {
     if (!data) return [] as ShopPack[];
@@ -333,7 +347,7 @@ export default function ShopScreen() {
       const result = await purchaseProduct(productId);
       if (result === 'cancelled') return;
       showToast(`${pack.name} is yours`);
-      await refreshOwnership();
+      void waitForEntitlements([pack.id]);
     } catch (e) {
       showToast(storeError(e));
     } finally {
@@ -358,7 +372,7 @@ export default function ShopScreen() {
       const result = await purchaseProduct(productId);
       if (result === 'cancelled') return;
       showToast(`${featured.name} is yours`);
-      await refreshOwnership();
+      void waitForEntitlements(bundleItems.map((item) => item.id));
     } catch (e) {
       showToast(storeError(e));
     } finally {
@@ -419,7 +433,10 @@ export default function ShopScreen() {
 
   const renderSection = (title: string, packs: ShopPack[], layout: 'grid' | 'row') => (
     <View key={title} style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
+      <View style={styles.sectionHead}>
+        <Text style={styles.sectionTitle}>{title}</Text>
+        <View style={styles.sectionRule} />
+      </View>
       {layout === 'row' ? (
         <ScrollView
           horizontal
@@ -448,7 +465,10 @@ export default function ShopScreen() {
       >
         <Text style={styles.backGlyph}>‹</Text>
       </Pressable>
-      <Text style={styles.headerTitle}>Shop</Text>
+      <View style={styles.headerCopy}>
+        <Text style={styles.headerTitle}>Fridge shop</Text>
+        <Text style={styles.headerSub}>Pick a pack. Dress the door.</Text>
+      </View>
       <Pressable
         onPress={() => void restore()}
         disabled={restoring}
@@ -459,7 +479,7 @@ export default function ShopScreen() {
         accessibilityState={{ disabled: restoring }}
       >
         {restoring ? (
-          <ActivityIndicator size="small" color={colors.accentDeep} />
+          <ActivityIndicator size="small" color={colors.ink} />
         ) : (
           <Text style={styles.restoreText}>Restore</Text>
         )}
@@ -468,150 +488,241 @@ export default function ShopScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      {header}
-      {offline && data ? (
-        <View style={styles.offline}>
-          <Text style={styles.offlineText}>You’re offline.</Text>
-        </View>
-      ) : null}
+    <View style={styles.root}>
+      <LinearGradient
+        colors={[colors.shop.skyTop, colors.shop.skyBottom]}
+        start={{ x: 0.15, y: 0 }}
+        end={{ x: 0.9, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <View pointerEvents="none" style={styles.decor}>
+        <View style={[styles.blob, styles.blobPink]} />
+        <View style={[styles.blob, styles.blobMint]} />
+        <View style={[styles.blob, styles.blobGold]} />
+        <View style={[styles.confetti, styles.confettiOne]} />
+        <View style={[styles.confetti, styles.confettiTwo]} />
+        <View style={[styles.confetti, styles.confettiThree]} />
+      </View>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+        {header}
+        {offline && data ? (
+          <View style={styles.offline}>
+            <Text style={styles.offlineText}>You’re offline.</Text>
+          </View>
+        ) : null}
 
-      {loading && !data ? (
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.ink} />
-        </View>
-      ) : error && !data ? (
-        <View style={styles.center}>
-          <Text style={styles.errorTitle}>Couldn’t load the shop. Check your connection.</Text>
-          <Pressable
-            onPress={() => {
-              setLoading(true);
-              setError(null);
-              setReloadKey((key) => key + 1);
-            }}
-            style={styles.retry}
-            accessibilityRole="button"
-            accessibilityLabel="Try again"
-          >
-            <Text style={styles.retryText}>Try again</Text>
-          </Pressable>
-        </View>
-      ) : (
-        <ScrollView
-          contentContainerStyle={styles.content}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => {
-                setRefreshing(true);
+        {loading && !data ? (
+          <View style={styles.center}>
+            <ActivityIndicator color={colors.ink} />
+          </View>
+        ) : error && !data ? (
+          <View style={styles.center}>
+            <Text style={styles.errorTitle}>Couldn’t load the shop. Check your connection.</Text>
+            <Pressable
+              onPress={() => {
+                setLoading(true);
+                setError(null);
                 setReloadKey((key) => key + 1);
               }}
-              tintColor={colors.ink}
-            />
-          }
-        >
-          {activeFilter === 'all' && bundleVisible && featured && bundlePricing ? (
-            <View style={styles.pad}>
-              <CollectionOffer
-                bundle={featured}
-                pricing={bundlePricing}
-                artTiles={bundleArtTiles}
-                extraCount={bundleExtra}
-                savingPercent={savingPercent}
-                ownedEvery={ownedEvery}
-                disabled={offline}
-                buying={busyPack === featured.id}
-                onBuy={() => void buyBundle()}
+              style={styles.retry}
+              accessibilityRole="button"
+              accessibilityLabel="Try again"
+            >
+              <Text style={styles.retryText}>Try again</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <ScrollView
+            contentContainerStyle={styles.content}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={() => {
+                  setRefreshing(true);
+                  setReloadKey((key) => key + 1);
+                }}
+                tintColor={colors.ink}
               />
-            </View>
-          ) : null}
+            }
+          >
+            {activeFilter === 'all' && bundleVisible && featured && bundlePricing ? (
+              <View style={styles.pad}>
+                <CollectionOffer
+                  bundle={featured}
+                  pricing={bundlePricing}
+                  artTiles={bundleArtTiles}
+                  extraCount={bundleExtra}
+                  savingPercent={savingPercent}
+                  ownedEvery={ownedEvery}
+                  disabled={offline}
+                  buying={busyPack === featured.id}
+                  onBuy={() => void buyBundle()}
+                />
+              </View>
+            ) : null}
 
-          <FilterChips filters={filters} selected={activeFilter} onSelect={setFilter} />
+            <FilterChips filters={filters} selected={activeFilter} onSelect={setFilter} />
 
-          <View style={styles.pad}>
-            {activeFilter === 'owned' ? (
-              activePacks.length > 0 ? (
-                renderSection('Your packs', activePacks, 'grid')
-              ) : (
+            <View style={styles.pad}>
+              {activeFilter === 'owned' ? (
+                activePacks.length > 0 ? (
+                  renderSection('Your packs', activePacks, 'grid')
+                ) : (
+                  <Text style={styles.empty}>Nothing here yet.</Text>
+                )
+              ) : activePacks.length === 0 || sections.length === 0 ? (
                 <Text style={styles.empty}>Nothing here yet.</Text>
-              )
-            ) : activePacks.length === 0 || sections.length === 0 ? (
-              <Text style={styles.empty}>Nothing here yet.</Text>
-            ) : activeFilter === 'all' ? (
-              sections.map((section) =>
-                renderSection(
-                  section.category.title,
-                  section.packs,
-                  section.category.layout,
-                ),
-              )
-            ) : (
-              sections
-                .filter((section) => section.category.id === filter)
-                .map((section) =>
+              ) : activeFilter === 'all' ? (
+                sections.map((section) =>
                   renderSection(
                     section.category.title,
                     section.packs,
                     section.category.layout,
                   ),
                 )
-            )}
+              ) : (
+                sections
+                  .filter((section) => section.category.id === filter)
+                  .map((section) =>
+                    renderSection(
+                      section.category.title,
+                      section.packs,
+                      section.category.layout,
+                    ),
+                  )
+              )}
 
-            {data && data.hiddenForUpdate > 0 ? (
-              <Text style={styles.updateLine}>
-                Update the app to see {data.hiddenForUpdate} new pack
-                {data.hiddenForUpdate === 1 ? '' : 's'}
+              {data && data.hiddenForUpdate > 0 ? (
+                <Text style={styles.updateLine}>
+                  Update the app to see {data.hiddenForUpdate} new pack
+                  {data.hiddenForUpdate === 1 ? '' : 's'}
+                </Text>
+              ) : null}
+
+              <Text style={styles.footer}>
+                One-time purchases. Shared with everyone on the board and with Family Sharing.
+                All art is original to Fridge Board.
               </Text>
-            ) : null}
-
-            <Text style={styles.footer}>
-              One-time purchases. Shared with everyone on the board and with Family Sharing.
-              All art is original to Fridge Board.
-            </Text>
-          </View>
-        </ScrollView>
-      )}
-    </SafeAreaView>
+            </View>
+          </ScrollView>
+        )}
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  root: { flex: 1, backgroundColor: colors.shop.skyTop },
+  safe: { flex: 1 },
+  decor: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    overflow: 'hidden',
+  },
+  blob: { position: 'absolute', borderRadius: 999 },
+  blobPink: {
+    width: 240,
+    height: 240,
+    top: -92,
+    right: -86,
+    backgroundColor: colors.shop.blobPink,
+  },
+  blobMint: {
+    width: 280,
+    height: 280,
+    top: 330,
+    left: -150,
+    backgroundColor: colors.shop.blobMint,
+  },
+  blobGold: {
+    width: 200,
+    height: 200,
+    bottom: -80,
+    right: -64,
+    backgroundColor: colors.shop.blobGold,
+  },
+  confetti: { position: 'absolute', width: 10, height: 10, borderRadius: 3, opacity: 0.55 },
+  confettiOne: {
+    top: 96,
+    left: 26,
+    backgroundColor: colors.brandYellow,
+    transform: [{ rotate: '18deg' }],
+  },
+  confettiTwo: {
+    top: 190,
+    right: 26,
+    width: 8,
+    height: 8,
+    backgroundColor: colors.accent,
+    transform: [{ rotate: '-24deg' }],
+  },
+  confettiThree: {
+    top: 470,
+    left: 18,
+    width: 7,
+    height: 7,
+    backgroundColor: colors.leaf,
+    transform: [{ rotate: '32deg' }],
+  },
   header: {
-    height: 56,
+    minHeight: 66,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
+    paddingBottom: 2,
+    gap: 4,
   },
   headerBtn: {
-    width: 48,
-    height: 48,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
   backGlyph: {
-    fontSize: 30,
-    lineHeight: 32,
+    fontSize: 28,
+    lineHeight: 30,
     color: colors.ink,
     marginTop: -2,
   },
+  headerCopy: { flex: 1, alignItems: 'center' },
   headerTitle: {
-    flex: 1,
-    textAlign: 'center',
-    fontFamily: fonts.ui.extraBold,
-    fontSize: 20,
+    fontFamily: fonts.hand.bold,
+    fontSize: 32,
+    lineHeight: 34,
     color: colors.ink,
   },
+  headerSub: {
+    fontFamily: fonts.ui.semibold,
+    fontSize: 12,
+    color: colors.inkSoft,
+    marginTop: -3,
+  },
   restore: {
-    minWidth: 48,
-    height: 48,
-    alignItems: 'flex-end',
+    minHeight: 38,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   restoreText: {
     fontFamily: fonts.ui.extraBold,
-    fontSize: 16,
+    fontSize: 13,
     color: colors.accentDeep,
   },
   offline: {
@@ -642,13 +753,20 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandYellow,
   },
   retryText: { fontFamily: fonts.ui.extraBold, fontSize: 16, color: colors.ink },
-  section: { marginTop: 20 },
+  section: { marginTop: 22 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
   sectionTitle: {
-    fontFamily: fonts.ui.extraBold,
-    fontSize: 21,
-    lineHeight: 26,
+    fontFamily: fonts.hand.bold,
+    fontSize: 30,
+    lineHeight: 32,
     color: colors.ink,
-    marginBottom: 10,
+  },
+  sectionRule: {
+    width: 46,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.brandYellow,
+    marginTop: 6,
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   rowContent: { gap: 12, paddingRight: 20 },

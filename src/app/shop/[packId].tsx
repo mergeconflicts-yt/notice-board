@@ -199,7 +199,8 @@ export default function PackDetailScreen() {
     (member) => member.userId === user?.id && member.role === 'owner',
   );
 
-  const previewHeight = Math.min(480, height * 0.55);
+  // Tall enough for full-size sample papers and their text, not thumbnails.
+  const previewHeight = Math.min(620, height * 0.72);
 
   const buy = async () => {
     if (!pack || !pricing) return;
@@ -420,7 +421,7 @@ export default function PackDetailScreen() {
         />
       </ScrollView>
 
-      <View style={[styles.actionBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+      <View style={[styles.actionBar, { bottom: Math.max(insets.bottom, 10) }]}>
         {renderAction()}
         {subtext ? <Text style={styles.subtext}>{subtext}</Text> : null}
       </View>
@@ -447,7 +448,7 @@ function SimpleHeader({ onBack }: { onBack: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1, backgroundColor: colors.shop.skyTop },
   content: { paddingTop: 2 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 16 },
   simpleHeader: {
@@ -483,14 +484,18 @@ const styles = StyleSheet.create({
   retryText: { fontFamily: fonts.ui.extraBold, fontSize: 16, color: colors.ink },
   actionBar: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    backgroundColor: colors.background,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
+    left: 12,
+    right: 12,
+    borderRadius: 24,
+    padding: 10,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.22,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
   },
   actionBtn: {
     minHeight: 56,

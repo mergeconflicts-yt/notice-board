@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { colors, fonts } from '../theme';
 import { getPacks } from '../lib/api';
 import { MagnetArt } from './MagnetArt';
@@ -24,11 +25,10 @@ type Props = {
   onOpenShop: () => void;
 };
 
-const CELL = 64;
-/** Cell box + gap, mirrored by `styles.cell`; used to size virtualised rows. */
-const CELL_W = 80;
 const CELL_GAP = 10;
 const SHEET_PAD = 18;
+/** Target minimum cell width; the grid then shares the row evenly. */
+const CELL_MIN = 84;
 
 function packLabel(packId: string): string {
   return packId
@@ -40,21 +40,25 @@ function packLabel(packId: string): string {
  *  packs that are already on screen. */
 const TrayCell = memo(function TrayCell({
   art,
+  size,
+  width,
   onPlace,
 }: {
   art: PackArt;
+  size: number;
+  width: number;
   onPlace: (artId: string) => void;
 }) {
   return (
     <Pressable
       onPress={() => onPlace(art.artId)}
-      style={styles.cell}
+      style={[styles.cell, { width }]}
       accessibilityRole="button"
       accessibilityLabel={`Add ${art.label}`}
     >
       {/* Thumbnails never lift, so render them without Reanimated: the board's
           `Magnet` would mount two animated views + a shared value per cell. */}
-      <MagnetArt art={art} size={CELL - 12} static />
+      <MagnetArt art={art} size={size} static />
       <Text numberOfLines={1} style={styles.cellLabel}>
         {art.label}
       </Text>
@@ -70,8 +74,8 @@ type Group = {
 };
 
 type TrayRow =
-  | { key: string; kind: 'pack'; name: string }
-  | { key: string; kind: 'section'; name: string }
+  | { key: string; kind: 'pack'; name: string; count: number }
+  | { key: string; kind: 'section'; name: string; count: number }
   | { key: string; kind: 'cells'; items: PackArt[] };
 
 /** Flatten the pack → section → grid hierarchy into fixed-height list rows so
@@ -79,18 +83,29 @@ type TrayRow =
 function buildRows(groups: Group[], columns: number): TrayRow[] {
   const rows: TrayRow[] = [];
   groups.forEach((group) => {
-    rows.push({ key: `pack:${group.packId}`, kind: 'pack', name: group.name });
+    rows.push({
+      key: `pack:${group.packId}`,
+      kind: 'pack',
+      name: group.name,
+      count: group.magnets.length + group.stickers.length,
+    });
     const sections = [
       { id: 'magnets', name: 'Magnets', items: group.magnets },
       { id: 'stickers', name: 'Stickers', items: group.stickers },
     ];
+    // Only label the kinds when a pack actually mixes them (Starter's magnet
+    // and sticker sets). A magnets-only pack reads better as one grid.
+    const showSectionHeadings = group.magnets.length > 0 && group.stickers.length > 0;
     sections.forEach((section) => {
       if (section.items.length === 0) return;
-      rows.push({
-        key: `section:${group.packId}:${section.id}`,
-        kind: 'section',
-        name: section.name,
-      });
+      if (showSectionHeadings) {
+        rows.push({
+          key: `section:${group.packId}:${section.id}`,
+          kind: 'section',
+          name: section.name,
+          count: section.items.length,
+        });
+      }
       for (let start = 0; start < section.items.length; start += columns) {
         rows.push({
           key: `cells:${group.packId}:${section.id}:${start}`,
@@ -161,25 +176,52 @@ export function DecorationsTray({
       });
   }, [art, packs]);
 
+  const innerWidth = Math.max(240, width - SHEET_PAD * 2);
   const columns = Math.max(
     2,
-    Math.floor((width - SHEET_PAD * 2 + CELL_GAP) / (CELL_W + CELL_GAP)),
+    Math.min(6, Math.floor((innerWidth + CELL_GAP) / (CELL_MIN + CELL_GAP))),
   );
+  const cellWidth = Math.floor(
+    (innerWidth - CELL_GAP * (columns - 1)) / columns,
+  );
+  const cellArt = Math.min(96, cellWidth - 16);
   const rows = useMemo(() => buildRows(groups, columns), [groups, columns]);
 
   const renderRow = useCallback(
     ({ item }: { item: TrayRow }) => {
-      if (item.kind === 'pack') return <Text style={styles.packTitle}>{item.name}</Text>;
-      if (item.kind === 'section') return <Text style={styles.section}>{item.name}</Text>;
+      if (item.kind === 'pack') {
+        return (
+          <View style={styles.packHead}>
+            <Text style={styles.packTitle}>{item.name}</Text>
+            <View style={styles.packCount}>
+              <Text style={styles.packCountText}>{item.count}</Text>
+            </View>
+          </View>
+        );
+      }
+      if (item.kind === 'section') {
+        return (
+          <View style={styles.sectionHead}>
+            <Text style={styles.section}>{item.name}</Text>
+            <Text style={styles.sectionCount}>{item.count}</Text>
+          </View>
+        );
+      }
       return (
         <View style={styles.gridRow}>
           {item.items.map((a) => (
-            <TrayCell key={a.artId} art={a} onPlace={place} />
+            <TrayCell
+              key={a.artId}
+              art={a}
+              size={cellArt}
+              width={cellWidth}
+              onPlace={place}
+            />
           ))}
         </View>
       );
     },
-    [place],
+    [cellArt, cellWidth, place],
   );
 
   // Render the sheet in the screen's own hierarchy rather than in a native
@@ -249,6 +291,16 @@ export function DecorationsTray({
         accessibilityLabel="Close the decorations tray"
       />
       <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
+        <LinearGradient
+          colors={[colors.shop.skyTop, colors.shop.skyBottom]}
+          start={{ x: 0.15, y: 0 }}
+          end={{ x: 0.9, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <View pointerEvents="none" style={styles.sheetDecor}>
+          <View style={[styles.decoBlob, styles.decoPink]} />
+          <View style={[styles.decoBlob, styles.decoGold]} />
+        </View>
         <View style={styles.handle} />
         <View style={styles.header}>
           <Text style={styles.title}>Decorate</Text>
@@ -267,12 +319,12 @@ export function DecorationsTray({
         </View>
 
         <Text style={styles.hint}>
-          Tap a magnet or sticker to add it, then drag it on the fridge to move it.
+          Tap one to add it. Drag it on the fridge to move it.
         </Text>
 
         {groups.length === 0 ? (
           <View style={styles.emptyWrap}>
-            <Text style={styles.empty}>Nothing to decorate with yet.</Text>
+            <Text style={styles.empty}>Your magnet tray is empty.</Text>
             <Pressable
               onPress={openShop}
               style={styles.emptyShop}
@@ -306,32 +358,65 @@ const styles = StyleSheet.create({
   overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   scrim: { flex: 1, backgroundColor: colors.scrim },
   sheet: {
-    backgroundColor: colors.background,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    backgroundColor: colors.shop.skyTop,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     paddingHorizontal: SHEET_PAD,
     paddingBottom: 28,
     maxHeight: '75%',
+    overflow: 'hidden',
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.3,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: -8 },
+    elevation: 12,
+  },
+  sheetDecor: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  decoBlob: { position: 'absolute', borderRadius: 999 },
+  decoPink: {
+    width: 190,
+    height: 190,
+    top: -80,
+    right: -60,
+    backgroundColor: colors.shop.blobPink,
+  },
+  decoGold: {
+    width: 170,
+    height: 170,
+    bottom: -70,
+    left: -60,
+    backgroundColor: colors.shop.blobGold,
   },
   handle: {
     alignSelf: 'center',
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.hairline,
+    width: 44,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: colors.divider,
     marginTop: 10,
     marginBottom: 10,
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  title: { flex: 1, fontFamily: fonts.hand.bold, fontSize: 26, color: colors.ink },
+  title: { flex: 1, fontFamily: fonts.hand.bold, fontSize: 34, lineHeight: 36, color: colors.ink },
   shopBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    minHeight: 48,
-    paddingHorizontal: 10,
+    gap: 5,
+    minHeight: 44,
+    paddingHorizontal: 13,
     borderRadius: 999,
-    backgroundColor: colors.selected,
+    backgroundColor: colors.brandYellow,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
   },
   shopText: { fontFamily: fonts.ui.bold, fontSize: 13, color: colors.ink },
   doneBtn: { paddingHorizontal: 8, paddingVertical: 6 },
@@ -339,8 +424,9 @@ const styles = StyleSheet.create({
   hint: {
     fontFamily: fonts.ui.regular,
     fontSize: 13,
+    lineHeight: 18,
     color: colors.inkSoft,
-    marginTop: 6,
+    marginTop: 4,
     marginBottom: 12,
   },
   empty: {
@@ -361,35 +447,75 @@ const styles = StyleSheet.create({
   },
   emptyShopText: { fontFamily: fonts.ui.extraBold, fontSize: 15, color: colors.ink },
   listContent: { paddingBottom: 8 },
+  packHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 16,
+    marginBottom: 8,
+  },
   packTitle: {
-    marginTop: 12,
-    fontFamily: fonts.ui.extraBold,
-    fontSize: 17,
+    flex: 1,
+    fontFamily: fonts.hand.bold,
+    fontSize: 30,
+    lineHeight: 32,
     color: colors.ink,
   },
-  gridRow: { flexDirection: 'row', gap: CELL_GAP, marginBottom: CELL_GAP },
-  section: {
-    fontFamily: fonts.ui.bold,
-    fontSize: 13,
-    color: colors.inkSoft,
-    marginTop: 6,
-    marginBottom: 8,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
+  packCount: {
+    backgroundColor: colors.brandYellow,
+    borderRadius: 999,
+    minWidth: 30,
+    height: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 9,
+    transform: [{ rotate: '2deg' }],
   },
+  packCountText: { fontFamily: fonts.ui.extraBold, fontSize: 12, color: colors.ink },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 0,
+    marginBottom: 9,
+  },
+  section: {
+    fontFamily: fonts.hand.bold,
+    fontSize: 21,
+    lineHeight: 23,
+    color: colors.inkSoft,
+  },
+  sectionCount: {
+    fontFamily: fonts.ui.extraBold,
+    fontSize: 11,
+    color: colors.ink,
+    backgroundColor: colors.selected,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    overflow: 'hidden',
+  },
+  gridRow: { flexDirection: 'row', gap: CELL_GAP, marginBottom: CELL_GAP },
   cell: {
-    width: CELL_W,
     alignItems: 'center',
     gap: 4,
-    paddingVertical: 6,
-    borderRadius: 14,
-    backgroundColor: colors.surface,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: colors.shop.tile,
+    borderWidth: 1,
+    borderColor: colors.shop.shelf,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
   },
   cellLabel: {
-    fontFamily: fonts.ui.regular,
-    fontSize: 10,
+    fontFamily: fonts.ui.semibold,
+    fontSize: 11,
     color: colors.inkSoft,
-    maxWidth: 72,
+    paddingHorizontal: 4,
+    maxWidth: '100%',
     textAlign: 'center',
   },
 });

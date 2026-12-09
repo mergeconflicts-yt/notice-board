@@ -1,15 +1,17 @@
 import { View, StyleSheet } from 'react-native';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { seeded } from '../utils/id';
+import type { HolderStyle } from '../utils/holders';
 import { fastenerColors } from '../theme';
 
-export type HolderStyle = 'magnet' | 'pink' | 'gingham' | 'clip' | 'hazard';
+export { holderStyleFor, holderStylesForSpec, pickHolder } from '../utils/holders';
+export type { HolderStyle } from '../utils/holders';
 
-export function holderStyleFor(value: unknown): HolderStyle {
-  return value === 'pink' || value === 'gingham' || value === 'clip' || value === 'hazard'
-    ? value
-    : 'magnet';
-}
+/** The Cute satin bow magnet, reused as the note holder (bundled so it also
+ *  renders offline). Re-copy from cu_bow@3x / cu_bow_shadow@3x if it changes. */
+const BOW = require('../../assets/holders/bow.webp');
+const BOW_SHADOW = require('../../assets/holders/bow_shadow.webp');
 
 export type Fastener = {
   color: string;
@@ -58,6 +60,19 @@ export function FastenerView({ fastener }: { fastener: Fastener }) {
           <View style={[styles.hazardStripe, { left: '35%' }]} />
           <View style={[styles.hazardStripe, { left: '70%' }]} />
         </View>
+      </View>
+    );
+  }
+  if (fastener.style === 'bow') {
+    return (
+      <View pointerEvents="none" style={[styles.bowWrap, { left }]}>
+        <Image
+          source={BOW_SHADOW}
+          style={[styles.bowImage, styles.bowShadow]}
+          contentFit="contain"
+          accessible={false}
+        />
+        <Image source={BOW} style={styles.bowImage} contentFit="contain" accessible={false} />
       </View>
     );
   }
@@ -168,6 +183,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#8E6A10',
   },
+  bowWrap: {
+    position: 'absolute',
+    top: -21,
+    marginLeft: -22,
+    width: 44,
+    height: 44,
+    zIndex: 2,
+    transform: [{ rotate: '-5deg' }],
+  },
+  bowImage: { width: 44, height: 44 },
+  bowShadow: { position: 'absolute', transform: [{ translateX: 1 }, { translateY: 1.5 }] },
   hazard: {
     flex: 1,
     borderRadius: 2,

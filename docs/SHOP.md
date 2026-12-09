@@ -77,7 +77,7 @@ Design reference: ![Shop page design reference](assets/pack-shop-collection.jpg)
 
 - When the Owned chip is selected, show one section, Your packs.
 - It contains every pack the user's boards can use: free packs and packs with an entitlement.
-- Include packs that are retired or past `available_until`. Owners keep their packs forever (PRD P-7).
+- Include packs that are retired or past `available_until`. Owners keep their packs forever (PRD P-7), and every board they share the pack with keeps using it: `can_access_pack()` covers direct entitlements plus entitlements held by any member of the caller's boards. Retired packs keep their art, papers and theme; they only leave the sale sections.
 - This is the only place where a hidden pack can show.
 
 ### 1.8 Empty and error states

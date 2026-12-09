@@ -48,6 +48,23 @@ const RESIN_FILTER = `
   <feMerge><feMergeNode in="e3"/><feMergeNode in="e2"/><feMergeNode in="e1"/><feMergeNode in="face"/></feMerge>
 </filter>`;
 
+// Brighter resin for the pastel Cute originals pack: the same thickness and
+// gloss, with a saturation/vibrance lift so the pinks and creams don't read
+// grey next to the other packs. Light stays top-left.
+const RESIN_BRIGHT_FILTER = `
+<filter id="f" x="-20%" y="-20%" width="150%" height="150%" color-interpolation-filters="sRGB">
+  <feColorMatrix in="SourceGraphic" type="saturate" values="1.4" result="sat"/>
+  <feComponentTransfer in="sat" result="src"><feFuncR type="gamma" amplitude="1" exponent=".75" offset="0"/><feFuncG type="gamma" amplitude="1" exponent=".75" offset="0"/><feFuncB type="gamma" amplitude="1" exponent=".75" offset="0"/></feComponentTransfer>
+  <feComponentTransfer in="src" result="dk"><feFuncR type="linear" slope=".62"/><feFuncG type="linear" slope=".62"/><feFuncB type="linear" slope=".62"/></feComponentTransfer>
+  <feOffset in="dk" dx=".45" dy=".7" result="e1"/><feOffset in="dk" dx=".9" dy="1.4" result="e2"/><feOffset in="dk" dx="1.3" dy="2" result="e3"/>
+  <feGaussianBlur in="SourceAlpha" stdDeviation="1.1" result="bump"/>
+  <feSpecularLighting in="bump" surfaceScale="2.6" specularConstant=".75" specularExponent="28" lighting-color="#fff" result="spec"><feDistantLight azimuth="225" elevation="50"/></feSpecularLighting>
+  <feComposite in="spec" in2="SourceAlpha" operator="in" result="specIn"/>
+  <feComposite in="src" in2="specIn" operator="arithmetic" k2="1" k3=".55" result="face0"/>
+  <feComposite in="face0" in2="SourceAlpha" operator="in" result="face"/>
+  <feMerge><feMergeNode in="e3"/><feMergeNode in="e2"/><feMergeNode in="e1"/><feMergeNode in="face"/></feMerge>
+</filter>`;
+
 // Soft black silhouette; the app offsets it (never baked with an offset).
 const SHADOW_FILTER = `
 <filter id="f" x="-30%" y="-30%" width="160%" height="160%">
@@ -118,7 +135,12 @@ async function bakePack(page, packId, art) {
   for (const item of art) {
     if (item.pack !== packId) continue;
     const isSticker = item.kind === 'sticker';
-    const bodyFilter = item.style === 'resin' ? RESIN_FILTER : BODY_FILTER;
+    const bodyFilter =
+      item.style === 'resin-bright'
+        ? RESIN_BRIGHT_FILTER
+        : item.style === 'resin'
+          ? RESIN_FILTER
+          : BODY_FILTER;
     // Stickers are baked flat (no lighting/filter); magnets get the body
     // filter plus a separate baked silhouette shadow.
     written.push(

@@ -1,10 +1,21 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import {
+  Image as RNImage,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, doorTints, fonts } from '../../theme';
 import { FridgeDoor } from '../FridgeDoor';
 import { NotePaper } from '../NotePaper';
 import { MagnetArt } from '../MagnetArt';
-import { holderStyleFor } from '../Pin';
+import { MAGNET_SIZE } from '../MagnetLayer';
+import { holderStylesForSpec, pickHolder } from '../Pin';
+import { REF_W } from '../../utils/layout';
 import type {
   Board,
   ItemColor,
@@ -106,19 +117,22 @@ const SAMPLE_ENTRIES: ListEntry[] = [
   };
 });
 
+/** Original sample snapshot used when the board has no photo of its own. */
+const SAMPLE_PHOTO = require('../../../assets/shop/beach-sample.webp');
+const SAMPLE_PHOTO_URI: string = RNImage.resolveAssetSource(SAMPLE_PHOTO)?.uri ?? '';
+
 const ART_SPOTS: {
   top?: `${number}%`;
   left?: `${number}%`;
   right?: `${number}%`;
   bottom?: `${number}%`;
-  size: number;
   rotation: number;
 }[] = [
-  { top: '10%', left: '3%', size: 42, rotation: -8 },
-  { top: '9%', right: '4%', size: 46, rotation: 7 },
-  { top: '45%', right: '2%', size: 40, rotation: 10 },
-  { top: '58%', left: '5%', size: 44, rotation: -5 },
-  { bottom: '20%', right: '30%', size: 36, rotation: 4 },
+  { top: '10%', left: '3%', rotation: -8 },
+  { top: '9%', right: '4%', rotation: 7 },
+  { top: '45%', right: '2%', rotation: 10 },
+  { top: '58%', left: '5%', rotation: -5 },
+  { bottom: '20%', right: '30%', rotation: 4 },
 ];
 
 /** The pack applied to the member's real board, rendered with the same
@@ -134,6 +148,19 @@ export function PackPreview({
   owned,
   onBack,
 }: Props) {
+  const { width: screenWidth } = useWindowDimensions();
+  const [bodyHeight, setBodyHeight] = useState(0);
+  const [notesHeight, setNotesHeight] = useState(0);
+  const notesOverflow = notesHeight > bodyHeight + 1;
+  // The board's two columns are 45% of the measured canvas (screen minus the
+  // fridge frame and the canvas' 4 pt side padding). Match that pixel width
+  // exactly so note text wraps at the same size as the real fridge.
+  const boardW = Math.max(0, screenWidth - 28);
+  const noteWidth = Math.round(0.45 * boardW);
+  const noteGap = Math.round(0.02 * boardW);
+  // Board magnets are 72 pt at the 390 pt reference width, scaled by the
+  // measured canvas. Use the same formula so the preview matches the fridge.
+  const magnetSize = Math.round((MAGNET_SIZE * boardW) / REF_W);
   const tint = doorTints[board?.color ?? 'sage'];
   const door = pack.spec.door;
   const tintOverride = door
@@ -151,7 +178,7 @@ export function PackPreview({
   const overlay = tiles.slice(1, 6);
 
   const actual = (kind: SampleKind) => items.find((item) => item.type === kind);
-  const holderStyle = holderStyleFor(pack.spec.holder);
+  const holderStyles = holderStylesForSpec(pack.spec);
   const paperSpecs = Array.isArray(pack.spec.papers)
     ? pack.spec.papers.filter(
         (paper): paper is PackSpecPaper => Boolean(paper) && typeof paper === 'object',
@@ -172,12 +199,13 @@ export function PackPreview({
           : SAMPLE_ENTRIES
         : [];
     const previewIndex = previewPapers?.[index];
+    // Every sample note wears a paper from this pack — real board notes keep
+    // their text/photo but not their old paper colour, so no other pack's
+    // paper shows up in the preview.
     const paper =
-      real
-        ? null
-        : (previewIndex !== undefined ? paperSpecs[previewIndex] : undefined) ??
-          paperSpecs[index] ??
-          paperSpecs[0];
+      (previewIndex !== undefined ? paperSpecs[previewIndex] : undefined) ??
+      paperSpecs[index] ??
+      paperSpecs[0];
     return { kind, item, entries: itemEntries, paper };
   });
 
@@ -215,23 +243,44 @@ export function PackPreview({
             </View>
           </View>
 
-          <View style={styles.previewBody}>
-            <View style={styles.noteGrid}>
+          <View
+            style={styles.previewBody}
+            onLayout={(e) => setBodyHeight(e.nativeEvent.layout.height)}
+          >
+            <ScrollView
+              style={styles.noteScroll}
+              contentContainerStyle={[styles.noteGrid, { columnGap: noteGap }]}
+              showsVerticalScrollIndicator={false}
+              // Full-size notes only scroll when they do not fit; otherwise the
+              // page keeps the gesture.
+              scrollEnabled={notesOverflow}
+              onContentSizeChange={(_, height) => setNotesHeight(height)}
+              nestedScrollEnabled
+              directionalLockEnabled
+            >
               {cards.map((card, index) => (
                 <View
                   key={card.item.id}
                   style={[
                     styles.noteCell,
-                    { transform: [{ rotate: `${[-2.2, 1.9, 1.4, -1.8][index]}deg` }] },
+                    {
+                      width: noteWidth,
+                      transform: [{ rotate: `${[-2.2, 1.9, 1.4, -1.8][index]}deg` }],
+                    },
                   ]}
                 >
                   <NotePaper
                     item={card.item}
                     entries={card.entries}
-                    compact
-                    maxEntries={2}
-                    photoUrl={card.kind === 'photo' ? photoUrl : null}
-                    holderStyle={holderStyle}
+                    photoUrl={
+                      card.kind === 'photo' ? (photoUrl ?? SAMPLE_PHOTO_URI) : null
+                    }
+                    photoPlaceholder={card.kind === 'photo' && !photoUrl && !SAMPLE_PHOTO_URI}
+                    holderStyle={pickHolder(
+                      holderStyles,
+                      card.item.id,
+                      card.paper?.fastener,
+                    )}
                     paperStyle={
                       card.paper
                         ? {
@@ -246,22 +295,32 @@ export function PackPreview({
                   />
                 </View>
               ))}
-            </View>
+            </ScrollView>
 
             {overlay.map((item, index) => {
               const spot = ART_SPOTS[index % ART_SPOTS.length];
-              const { size, rotation, ...position } = spot;
+              const { rotation, ...position } = spot;
               return (
                 <View key={item.artId} style={[styles.float, position]} pointerEvents="none">
-                  <MagnetArt art={item} size={size} rotation={rotation} />
+                  <MagnetArt art={item} size={magnetSize} rotation={rotation} />
                 </View>
               );
             })}
           </View>
 
           {badge ? (
-            <View style={styles.badge} pointerEvents="none">
-              <MagnetArt art={badge} size={38} />
+            <View
+              style={[
+                styles.badge,
+                {
+                  width: magnetSize + 16,
+                  height: magnetSize + 16,
+                  borderRadius: (magnetSize + 16) / 2,
+                },
+              ]}
+              pointerEvents="none"
+            >
+              <MagnetArt art={badge} size={magnetSize} />
             </View>
           ) : null}
         </View>
@@ -271,7 +330,7 @@ export function PackPreview({
 }
 
 const styles = StyleSheet.create({
-  frameWrap: { marginHorizontal: 10, marginTop: 6 },
+  frameWrap: { marginTop: 6 },
   doorContent: { flex: 1 },
   topBar: {
     flexDirection: 'row',
@@ -302,9 +361,15 @@ const styles = StyleSheet.create({
   topRight: { width: 72, alignItems: 'flex-end' },
   previewTag: {
     backgroundColor: colors.brandYellow,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    borderRadius: 7,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    transform: [{ rotate: '3deg' }],
+    shadowColor: colors.black,
+    shadowOpacity: 0.2,
+    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
   previewTagText: {
     fontFamily: fonts.ui.extraBold,
@@ -314,26 +379,23 @@ const styles = StyleSheet.create({
   },
   previewBody: {
     flex: 1,
-    paddingLeft: 30,
-    paddingRight: 18,
+    paddingLeft: 12,
+    paddingRight: 12,
     paddingTop: 10,
     paddingBottom: 18,
   },
+  noteScroll: { flex: 1 },
   noteGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
     rowGap: 10,
   },
-  noteCell: { width: '48%' },
+  noteCell: {},
   float: { position: 'absolute' },
   badge: {
     position: 'absolute',
     right: 16,
     bottom: 12,
-    width: 52,
-    height: 52,
-    borderRadius: 26,
     backgroundColor: colors.paper,
     borderWidth: 2,
     borderColor: colors.brandYellow,

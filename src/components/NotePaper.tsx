@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ItemWithAuthor, ListEntry } from '../types';
 import { colors, noteColors, fonts } from '../theme';
 import { FastenerView, fastenerForItem, type HolderStyle } from './Pin';
@@ -29,6 +30,9 @@ type Props = {
   onToggleEntry?: (entry: ListEntry) => void;
   /** Resolved signed URL for a photo item. */
   photoUrl?: string | null;
+  /** Draw a default 4:3 photo frame when a sample photo has no image yet, so
+   *  the sample paper measures like a real photo note. */
+  photoPlaceholder?: boolean;
   /** Pack paper palette override (shop paper previews). */
   paperStyle?: { bg?: string; ink?: string; edge?: string; texture?: string; header?: string } | null;
   /** The pack's note holder style (round magnet, gingham tape, clip, hazard). */
@@ -37,6 +41,42 @@ type Props = {
 
 const TITLE_LINES = 3;
 const ENTRY_LIMIT = 6;
+
+/** Small deterministic LCG for pattern scatter: identical on every render. */
+function seededRandom(seed: number) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
+const clampPct = (value: number) => Math.min(97, Math.max(3, value));
+
+/** Scatter `count` jittered spots over a cols × rows grid. */
+function scatter(seed: number, cols: number, rows: number, jitter = 0.8) {
+  const rand = seededRandom(seed);
+  return Array.from({ length: cols * rows }, (_, index) => {
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    const left = ((col + 0.5) * 100) / cols + (rand() - 0.5) * (100 / cols) * jitter;
+    const top = ((row + 0.5) * 100) / rows + (rand() - 0.5) * (100 / rows) * jitter;
+    return {
+      left: clampPct(left),
+      top: clampPct(top),
+      scale: 0.65 + rand() * 0.7,
+      opacity: 0.38 + rand() * 0.5,
+      rotate: -35 + rand() * 70,
+    };
+  });
+}
+
+const HEART_SPOTS = scatter(0x9e3779b9, 9, 8);
+const CLOUD_SPOTS = scatter(0x51ed270b, 3, 3, 0.65).map((spot) => ({
+  ...spot,
+  scale: 0.9 + (spot.scale - 0.65) * 0.9,
+  opacity: 0.55 + (spot.opacity - 0.38) * 0.8,
+}));
+const SPARKLE_SPOTS = scatter(0x7f4a7c15, 8, 7, 0.9);
 
 /** Scale type down for the pinned strip (~75%, floored at 10). */
 function compactFont(full: number, compact: boolean): number {
@@ -78,30 +118,90 @@ export function PaperTexture({
     );
   }
   if (texture === 'hearts') {
-    const spots: [number, number][] = [];
-    [8, 22, 36, 50, 64, 78, 92].forEach((top) => {
-      [10, 30, 50, 70, 90].forEach((left) => spots.push([left, top]));
-    });
     return (
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        {spots.map(([left, top]) => (
+      <View style={[StyleSheet.absoluteFill, styles.textureClip]} pointerEvents="none">
+        {HEART_SPOTS.map((spot, index) => (
           <Text
-            key={`h${left}-${top}`}
+            key={`h${index}`}
             style={[
               styles.heartDot,
               {
-                left: `${left}%`,
-                top: `${top}%`,
-                fontSize: 8.5 * scale,
-                lineHeight: 11 * scale,
-                marginLeft: -5 * scale,
-                marginTop: -6 * scale,
+                left: `${spot.left}%`,
+                top: `${spot.top}%`,
+                fontSize: 8.5 * scale * spot.scale,
+                lineHeight: 11 * scale * spot.scale,
+                marginLeft: -5 * scale * spot.scale,
+                marginTop: -6 * scale * spot.scale,
+                opacity: spot.opacity,
+                transform: [{ rotate: `${spot.rotate}deg` }],
               },
             ]}
           >
             ♥
           </Text>
         ))}
+      </View>
+    );
+  }
+  if (texture === 'clouds') {
+    return (
+      <View style={[StyleSheet.absoluteFill, styles.textureClip]} pointerEvents="none">
+        {CLOUD_SPOTS.map((spot, index) => {
+          const width = 30 * scale * spot.scale;
+          const height = 16 * scale * spot.scale;
+          return (
+            <View
+              key={`c${index}`}
+              style={[
+                styles.cloud,
+                {
+                  left: `${spot.left}%`,
+                  top: `${spot.top}%`,
+                  width,
+                  height,
+                  marginLeft: -width / 2,
+                  marginTop: -height / 2,
+                  opacity: spot.opacity,
+                },
+              ]}
+            >
+              <View style={styles.cloudBase} />
+              <View style={styles.cloudPuffLeft} />
+              <View style={styles.cloudPuffRight} />
+              <View style={styles.cloudPuffTop} />
+            </View>
+          );
+        })}
+      </View>
+    );
+  }
+  if (texture === 'sparkles') {
+    return (
+      <View style={[StyleSheet.absoluteFill, styles.textureClip]} pointerEvents="none">
+        {SPARKLE_SPOTS.map((spot, index) => {
+          const size = 9 * scale * spot.scale;
+          return (
+            <Text
+              key={`s${index}`}
+              style={[
+                styles.sparkleDot,
+                {
+                  left: `${spot.left}%`,
+                  top: `${spot.top}%`,
+                  color: ink,
+                  fontSize: size,
+                  lineHeight: size * 1.1,
+                  marginLeft: -size / 2,
+                  marginTop: -size * 0.55,
+                  opacity: spot.opacity,
+                  transform: [{ rotate: `${spot.rotate}deg` }],
+                },
+              ]}
+            >
+              ✦
+            </Text>
+          );
+        })}
       </View>
     );
   }
@@ -177,6 +277,7 @@ export function NotePaper({
   photoUrl,
   paperStyle,
   holderStyle = 'magnet',
+  photoPlaceholder = false,
 }: Props) {
   const variant = paperVariantFor(item.type);
   const basePalette = noteColors[item.color];
@@ -280,6 +381,18 @@ export function NotePaper({
             accessibilityLabel={item.body?.trim() ? item.body.trim() : 'Attached photo'}
             accessibilityRole="image"
           />
+        ) : isPhoto && photoPlaceholder ? (
+          <View
+            style={[styles.image, styles.photoPlaceholder, { borderRadius: 2, aspectRatio: 4 / 3 }]}
+            accessible={false}
+          >
+            <MaterialCommunityIcons
+              name="image-outline"
+              size={24}
+              color={palette.ink}
+              style={styles.photoPlaceholderIcon}
+            />
+          </View>
         ) : null}
 
         {variant === 'list' ? (
@@ -523,6 +636,7 @@ const styles = StyleSheet.create({
   paper: {
     borderWidth: 1,
   },
+  textureClip: { overflow: 'hidden' },
   textureLine: {
     position: 'absolute',
     left: 0,
@@ -575,6 +689,47 @@ const styles = StyleSheet.create({
     color: colors.paperPattern.hearts,
     opacity: 0.9,
   },
+  cloud: { position: 'absolute' },
+  cloudBase: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: '55%',
+    borderRadius: 999,
+    backgroundColor: colors.paperPattern.cloud,
+  },
+  cloudPuffLeft: {
+    position: 'absolute',
+    left: '4%',
+    bottom: '14%',
+    width: '48%',
+    aspectRatio: 1,
+    borderRadius: 999,
+    backgroundColor: colors.paperPattern.cloud,
+  },
+  cloudPuffRight: {
+    position: 'absolute',
+    right: '5%',
+    bottom: '8%',
+    width: '44%',
+    aspectRatio: 1,
+    borderRadius: 999,
+    backgroundColor: colors.paperPattern.cloud,
+  },
+  cloudPuffTop: {
+    position: 'absolute',
+    left: '30%',
+    bottom: '30%',
+    width: '40%',
+    aspectRatio: 1,
+    borderRadius: 999,
+    backgroundColor: colors.paperPattern.cloud,
+  },
+  sparkleDot: {
+    position: 'absolute',
+    opacity: 0.9,
+  },
   diaryMargin: {
     position: 'absolute',
     left: '16%',
@@ -592,6 +747,8 @@ const styles = StyleSheet.create({
   },
   body: { flexGrow: 1, justifyContent: 'center' },
   image: { width: '100%', marginBottom: 10, marginTop: 6, backgroundColor: colors.imageWash },
+  photoPlaceholder: { alignItems: 'center', justifyContent: 'center' },
+  photoPlaceholderIcon: { opacity: 0.35 },
   text: { fontFamily: fonts.hand.semibold },
   photoCaption: { textAlign: 'center' },
   ticketText: { fontFamily: fonts.hand.bold },

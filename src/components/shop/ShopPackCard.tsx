@@ -7,6 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { colors, fonts } from '../../theme';
 import { ShopArt } from './ShopArt';
 import type { PackPricing } from './pricing';
@@ -65,6 +66,10 @@ export function ShopPackCard({
     state === 'in-use' ? 'In use' : state === 'owned' ? 'Owned' : pricing.label;
   const label = `${pack.name}, ${pack.itemCount} ${pack.itemCount === 1 ? 'item' : 'items'}, ${priceText}`;
   const actionDisabled = disabled || buying;
+  // Two tilted tiles overlap by 22%, so keep them inside the art well on
+  // narrow phones instead of clipping the outer magnets.
+  const artSize = Math.max(58, Math.min(88, Math.round((width - 18) / 1.78)));
+  const artHeight = Math.max(102, Math.round(artSize * 1.5));
 
   return (
     <Pressable
@@ -73,8 +78,22 @@ export function ShopPackCard({
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      <View style={[styles.art, { backgroundColor: pack.cardBg ?? colors.paperEdge }]}>
-        <ShopArt art={pack.cardArt} size={76} />
+      <View
+        style={[
+          styles.art,
+          { height: artHeight, backgroundColor: pack.cardBg ?? colors.paperEdge },
+        ]}
+      >
+        <LinearGradient
+          colors={['rgba(255,255,255,0.5)', 'rgba(255,255,255,0.04)', 'rgba(20,60,52,0.10)']}
+          start={{ x: 0.1, y: 0 }}
+          end={{ x: 0.9, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={styles.shelf} />
+        <View style={styles.artRow}>
+          <ShopArt art={pack.cardArt} size={artSize} />
+        </View>
         {badge ? (
           <View style={styles.badge}>
             <Text style={styles.badgeText} numberOfLines={1}>
@@ -139,23 +158,31 @@ export function ShopPackCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 18,
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: colors.border,
-    padding: 10,
+    borderColor: 'rgba(255,255,255,0.85)',
+    padding: 9,
     shadowColor: colors.shadow,
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
+    shadowOpacity: 0.16,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 7 },
+    elevation: 4,
   },
-  cardPressed: { opacity: 0.92 },
+  cardPressed: { opacity: 0.94, transform: [{ scale: 0.98 }] },
   art: {
-    height: 108,
-    borderRadius: 12,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+  },
+  artRow: { marginTop: -4 },
+  shelf: {
+    position: 'absolute',
+    bottom: 18,
+    width: '58%',
+    height: 12,
+    borderRadius: 999,
+    backgroundColor: colors.shop.shelf,
   },
   badge: {
     position: 'absolute',
@@ -163,9 +190,15 @@ const styles = StyleSheet.create({
     left: 8,
     maxWidth: '92%',
     backgroundColor: colors.brandYellow,
-    borderRadius: 7,
-    paddingHorizontal: 8,
+    borderRadius: 8,
+    paddingHorizontal: 9,
     paddingVertical: 4,
+    transform: [{ rotate: '-3deg' }],
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.18,
+    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
   badgeText: {
     fontFamily: fonts.ui.extraBold,
@@ -175,8 +208,8 @@ const styles = StyleSheet.create({
   name: {
     marginTop: 10,
     fontFamily: fonts.ui.extraBold,
-    fontSize: 16,
-    lineHeight: 20,
+    fontSize: 17,
+    lineHeight: 21,
     color: colors.ink,
   },
   meta: {

@@ -76,8 +76,26 @@ jobs:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
 
       - name: Deploy Edge Functions
-        run: supabase functions deploy purge cleanup-users delete-account upload-photo --project-ref "$SUPABASE_PROJECT_REF"
+        run: supabase functions deploy purge cleanup-users delete-account upload-photo revenuecat-webhook --project-ref "$SUPABASE_PROJECT_REF"
         env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+
+      - name: Set RevenueCat webhook secrets
+        # The function fails closed (401) until one of these is configured.
+        # Configure the same value in the RevenueCat webhook integration.
+        run: |
+          if [ -n "$BEARER" ]; then
+            supabase secrets set "REVENUECAT_WEBHOOK_SECRET=$BEARER" --project-ref "$SUPABASE_PROJECT_REF"
+          else
+            echo "REVENUECAT_WEBHOOK_SECRET is not set; the webhook will reject deliveries"
+          fi
+          if [ -n "$SIGNING" ]; then
+            supabase secrets set "REVENUECAT_WEBHOOK_SIGNING_SECRET=$SIGNING" --project-ref "$SUPABASE_PROJECT_REF"
+          fi
+        env:
+          BEARER: ${{ secrets.REVENUECAT_WEBHOOK_SECRET }}
+          SIGNING: ${{ secrets.REVENUECAT_WEBHOOK_SIGNING_SECRET }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
 

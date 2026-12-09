@@ -29,6 +29,7 @@ import {
   ShopPack,
   User,
 } from '../types';
+import { holderStylesForSpec } from '../utils/holders';
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -421,7 +422,9 @@ export async function getPaperOptions(boardId: string): Promise<PaperOption[]> {
   const { data, error } = await supabase
     .from('pack_catalog')
     .select('id, name, spec, sort')
-    .eq('status', 'live')
+    // Retired packs stay available to owners and their boards; RLS decides
+    // which rows the caller can actually read. Drafts stay out of the picker.
+    .in('status', ['live', 'retired'])
     .eq('kind', 'theme')
     .order('sort', { ascending: true })
     .order('name', { ascending: true });
@@ -449,6 +452,8 @@ export async function getPaperOptions(boardId: string): Promise<PaperOption[]> {
         ink: typeof paper.ink === 'string' ? paper.ink : '#3E362E',
         texture: typeof paper.texture === 'string' ? paper.texture : undefined,
         header: typeof paper.header === 'string' ? paper.header : undefined,
+        holders: holderStylesForSpec(row.spec),
+        fastener: typeof paper.fastener === 'string' ? paper.fastener : undefined,
         available: usable[index] === true,
       });
     });

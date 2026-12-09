@@ -1,13 +1,21 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, doorTints, fonts, noteColorKeys, noteColorNames, noteColors } from '../../theme';
 import { artSources } from '../../lib/packAssets';
 import { MemberDot } from '../MemberDot';
 import { MagnetArt } from '../MagnetArt';
 import { NotePaper, PaperTexture } from '../NotePaper';
-import { holderStyleFor } from '../Pin';
+import { holderStylesForSpec, pickHolder } from '../Pin';
 import type {
   Board,
   BoardMember,
@@ -73,18 +81,18 @@ type PaperChoice = {
   paper?: PackSpecPaper;
 };
 
-function ArtTile({ art }: { art: PackArt }) {
+function ArtTile({ art, size }: { art: PackArt; size: number }) {
   const source = artSources(art)?.body;
   const isMagnet = art.kind === 'magnet' || art.kind === 'sticker' || art.kind === 'fastener';
   return (
-    <View style={styles.tile}>
-      <View style={styles.tileArt}>
+    <View style={[styles.tile, { width: size }]}>
+      <View style={[styles.tileArt, { width: size, height: size }]}>
         {isMagnet ? (
-          <MagnetArt art={art} size={54} />
+          <MagnetArt art={art} size={size - 20} />
         ) : source ? (
           <Image
             source={source}
-            style={styles.tileImage}
+            style={{ width: size - 20, height: size - 20 }}
             contentFit="contain"
             cachePolicy="disk"
             accessible={false}
@@ -100,7 +108,15 @@ function ArtTile({ art }: { art: PackArt }) {
   );
 }
 
-function IncludeTile({ name, art }: { name: string; art?: ShopCardArt }) {
+function IncludeTile({
+  name,
+  art,
+  size,
+}: {
+  name: string;
+  art?: ShopCardArt;
+  size: number;
+}) {
   const packArt: PackArt | null = art
     ? {
         artId: art.artId,
@@ -116,14 +132,14 @@ function IncludeTile({ name, art }: { name: string; art?: ShopCardArt }) {
   const isMagnet =
     packArt?.kind === 'magnet' || packArt?.kind === 'sticker' || packArt?.kind === 'fastener';
   return (
-    <View style={styles.tile}>
-      <View style={styles.tileArt}>
+    <View style={[styles.tile, { width: size }]}>
+      <View style={[styles.tileArt, { width: size, height: size }]}>
         {packArt && isMagnet ? (
-          <MagnetArt art={packArt} size={54} />
+          <MagnetArt art={packArt} size={size - 20} />
         ) : source ? (
           <Image
             source={source}
-            style={styles.tileImage}
+            style={{ width: size - 20, height: size - 20 }}
             contentFit="contain"
             cachePolicy="disk"
             accessible={false}
@@ -150,7 +166,8 @@ function SectionHead({ title, count }: { title: string; count: string }) {
 
 export function PackContents({ pack, art, board, members, owned }: Props) {
   const [paperPreview, setPaperPreview] = useState<PaperChoice | null>(null);
-  const holderStyle = holderStyleFor(pack.spec.holder);
+  const { width } = useWindowDimensions();
+  const holderStyles = holderStylesForSpec(pack.spec);
   const door = pack.spec.door;
   const hasDoor = Boolean(door) || pack.kind === 'theme';
   const doorColor = door?.base ?? doorTints[board?.color ?? 'sage'].base;
@@ -161,6 +178,12 @@ export function PackContents({ pack, art, board, members, owned }: Props) {
   const stickers = art.filter((item) => item.kind === 'sticker');
   const fasteners = art.filter((item) => item.kind === 'fastener');
   const includes = pack.bundleItems ?? [];
+  const columns = width >= 680 ? 5 : width >= 430 ? 4 : width >= 350 ? 3 : 2;
+  const trayWidth = Math.max(240, width - 40 - 36);
+  const tileSize = Math.min(
+    106,
+    Math.max(70, Math.floor((trayWidth - (columns - 1) * 10) / columns)),
+  );
   const specPapers = Array.isArray(pack.spec.papers)
     ? pack.spec.papers.filter(
         (paper): paper is PackSpecPaper => Boolean(paper) && typeof paper === 'object',
@@ -187,14 +210,19 @@ export function PackContents({ pack, art, board, members, owned }: Props) {
     choice.paper?.bg ?? (choice.color ? noteColors[choice.color].bg : colors.paper);
   const paperInk = (choice: PaperChoice) =>
     choice.paper?.ink ?? (choice.color ? noteColors[choice.color].ink : colors.ink);
+  const totalPieces =
+    papers.length + magnets.length + stickers.length + fasteners.length + includes.length;
 
   const boardName = board?.name ?? 'this fridge';
   const people = members.length;
+  // Only Starter ships stickers, so don't promise them on magnet-only packs.
+  // Bundles have no art of their own; keep the full wording for those.
+  const decor = art.length === 0 || stickers.length > 0 ? 'magnets, stickers and papers' : 'magnets and papers';
   const sharingText = owned
     ? `Everyone on ${boardName} gets it. ${
         people > 0 ? `All ${people} ${people === 1 ? 'person' : 'people'} can` : 'Everyone can'
-      } use the magnets, stickers and papers. Notes keep their paper if you change the door later.`
-    : `Buy once. Everyone on ${boardName} gets it — magnets, stickers and papers. Notes keep their paper if you change the door later.`;
+      } use the ${decor}. Notes keep their paper if you change the door later.`
+    : `Buy once. Everyone on ${boardName} gets it — ${decor}. Notes keep their paper if you change the door later.`;
 
   return (
     <>
@@ -203,11 +231,25 @@ export function PackContents({ pack, art, board, members, owned }: Props) {
       {pack.blurb ? <Text style={styles.blurb}>{pack.blurb}</Text> : null}
 
       <View style={styles.card}>
-        <Text style={styles.eyebrow}>EVERYTHING IN THIS PACK</Text>
+        <LinearGradient
+          colors={[colors.pine, colors.pineDeep]}
+          start={{ x: 0.15, y: 0 }}
+          end={{ x: 0.9, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+        <View pointerEvents="none" style={styles.trayGlow} />
+        <View style={styles.trayHead}>
+          <Text style={styles.trayTitle}>What’s inside</Text>
+          <View style={styles.trayCount}>
+            <Text style={styles.trayCountText}>
+              {totalPieces} {totalPieces === 1 ? 'piece' : 'pieces'}
+            </Text>
+          </View>
+        </View>
 
         {hasDoor ? (
           <View style={styles.section}>
-            <SectionHead title="Door" count="1 finish" />
+            <SectionHead title="The door" count="1 finish" />
             <View style={styles.doorRow}>
               <View style={[styles.doorSwatch, { backgroundColor: doorColor }]}>
                 <View style={styles.doorHandle} />
@@ -233,14 +275,23 @@ export function PackContents({ pack, art, board, members, owned }: Props) {
                   <Pressable
                     key={choice.key}
                     onPress={() => setPaperPreview(choice)}
-                    style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}
+                    style={({ pressed }) => [
+                      styles.tile,
+                      { width: tileSize },
+                      pressed && styles.tilePressed,
+                    ]}
                     accessibilityRole="button"
                     accessibilityLabel={`Preview ${choice.name} paper`}
                   >
                     <View
                       style={[
                         styles.paperSwatch,
-                        { backgroundColor: bg, borderColor: colors.paperEdge },
+                        {
+                          width: tileSize,
+                          height: Math.round(tileSize * 0.84),
+                          backgroundColor: bg,
+                          borderColor: colors.onPineFaint,
+                        },
                       ]}
                     >
                       <PaperTexture
@@ -265,7 +316,7 @@ export function PackContents({ pack, art, board, members, owned }: Props) {
             <SectionHead title="Magnets" count={String(magnets.length)} />
             <View style={styles.grid}>
               {magnets.map((item) => (
-                <ArtTile key={item.artId} art={item} />
+                <ArtTile key={item.artId} art={item} size={tileSize} />
               ))}
             </View>
           </View>
@@ -276,7 +327,7 @@ export function PackContents({ pack, art, board, members, owned }: Props) {
             <SectionHead title="Stickers" count={String(stickers.length)} />
             <View style={styles.grid}>
               {stickers.map((item) => (
-                <ArtTile key={item.artId} art={item} />
+                <ArtTile key={item.artId} art={item} size={tileSize} />
               ))}
             </View>
           </View>
@@ -288,8 +339,13 @@ export function PackContents({ pack, art, board, members, owned }: Props) {
             <View style={styles.fastenerList}>
               {fasteners.map((item) => (
                 <View key={item.artId} style={styles.fastenerRow}>
-                  <View style={styles.fastenerArt}>
-                    <MagnetArt art={item} size={54} />
+                  <View
+                    style={[
+                      styles.fastenerArt,
+                      { width: tileSize, height: Math.round(tileSize * 0.9) },
+                    ]}
+                  >
+                    <MagnetArt art={item} size={tileSize - 22} />
                   </View>
                   <Text style={styles.fastenerLabel} numberOfLines={2}>
                     {item.label}
@@ -305,7 +361,12 @@ export function PackContents({ pack, art, board, members, owned }: Props) {
             <SectionHead title="Includes" count={String(includes.length)} />
             <View style={styles.grid}>
               {includes.map((item) => (
-                <IncludeTile key={item.id} name={item.name} art={item.cardArt[0]} />
+                <IncludeTile
+                  key={item.id}
+                  name={item.name}
+                  art={item.cardArt[0]}
+                  size={tileSize}
+                />
               ))}
             </View>
           </View>
@@ -363,7 +424,11 @@ export function PackContents({ pack, art, board, members, owned }: Props) {
             <View style={styles.modalPaper}>
               <NotePaper
                 item={makePaperSample(paperPreview.color ?? 'paper')}
-                holderStyle={holderStyle}
+                holderStyle={pickHolder(
+                  holderStyles,
+                  paperPreview?.key ?? 'paper',
+                  paperPreview?.paper?.fastener,
+                )}
                 paperStyle={
                   paperPreview.paper
                     ? {
@@ -390,11 +455,11 @@ export function PackContents({ pack, art, board, members, owned }: Props) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: 20, paddingTop: 16 },
+  wrap: { paddingHorizontal: 20, paddingTop: 18 },
   title: {
-    fontFamily: fonts.ui.extraBold,
-    fontSize: 30,
-    lineHeight: 34,
+    fontFamily: fonts.hand.bold,
+    fontSize: 38,
+    lineHeight: 40,
     color: colors.ink,
   },
   blurb: {
@@ -406,78 +471,120 @@ const styles = StyleSheet.create({
   },
   card: {
     marginTop: 16,
-    backgroundColor: colors.surface,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
+    borderRadius: 26,
+    padding: 18,
+    overflow: 'hidden',
+    backgroundColor: colors.pine,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.3,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 6,
   },
-  eyebrow: {
+  trayGlow: {
+    position: 'absolute',
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    top: -110,
+    right: -70,
+    backgroundColor: 'rgba(255, 255, 255, 0.07)',
+  },
+  trayHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 2,
+  },
+  trayTitle: {
+    flex: 1,
+    fontFamily: fonts.hand.bold,
+    fontSize: 32,
+    lineHeight: 34,
+    color: colors.onPine,
+  },
+  trayCount: {
+    backgroundColor: colors.brandYellow,
+    borderRadius: 999,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    transform: [{ rotate: '2deg' }],
+  },
+  trayCountText: {
     fontFamily: fonts.ui.extraBold,
     fontSize: 12,
-    letterSpacing: 1.2,
-    color: colors.inkSoft,
-    marginBottom: 4,
+    color: colors.ink,
   },
   section: {
-    paddingVertical: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.hairline,
+    paddingVertical: 16,
+    borderTopWidth: 1,
+    borderTopColor: colors.shop.trayLine,
+    borderStyle: 'dashed',
   },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
+    marginBottom: 12,
   },
   sectionTitle: {
-    fontFamily: fonts.ui.extraBold,
-    fontSize: 18,
-    color: colors.ink,
+    fontFamily: fonts.hand.bold,
+    fontSize: 24,
+    lineHeight: 26,
+    color: colors.onPine,
   },
   sectionCount: {
-    fontFamily: fonts.ui.semibold,
-    fontSize: 13,
-    color: colors.inkSoft,
+    fontFamily: fonts.ui.extraBold,
+    fontSize: 12,
+    color: colors.onPine,
+    backgroundColor: colors.shop.trayTile,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    overflow: 'hidden',
   },
-  doorRow: { flexDirection: 'row', gap: 14, alignItems: 'center' },
+  doorRow: { flexDirection: 'row', gap: 16, alignItems: 'center' },
   doorSwatch: {
-    width: 98,
-    height: 72,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.12)',
+    width: 116,
+    height: 88,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: colors.shop.tile,
     justifyContent: 'center',
-    paddingLeft: 10,
+    paddingLeft: 12,
+    shadowColor: colors.black,
+    shadowOpacity: 0.24,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
   },
   doorHandle: {
-    width: 7,
-    height: 34,
+    width: 8,
+    height: 42,
     borderRadius: 4,
     backgroundColor: 'rgba(255,255,255,0.8)',
     borderWidth: 1,
     borderColor: 'rgba(0,0,0,0.15)',
   },
-  doorCopy: { flex: 1, gap: 2 },
+  doorCopy: { flex: 1, gap: 3 },
   itemTitle: {
     fontFamily: fonts.ui.extraBold,
-    fontSize: 15,
-    color: colors.ink,
+    fontSize: 16,
+    color: colors.onPine,
   },
   itemSub: {
     fontFamily: fonts.ui.regular,
     fontSize: 13,
     lineHeight: 18,
-    color: colors.inkSoft,
+    color: colors.onPineSoft,
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   fastenerList: { gap: 10 },
   fastenerRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   fastenerArt: {
-    width: 68,
-    height: 62,
-    borderRadius: 12,
-    backgroundColor: colors.background,
+    borderRadius: 18,
+    backgroundColor: colors.shop.tile,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -486,18 +593,18 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: fonts.ui.semibold,
     fontSize: 15,
-    color: colors.ink,
+    color: colors.onPine,
   },
-  tile: { width: 72, alignItems: 'center', gap: 5 },
+  tile: { alignItems: 'center', gap: 6 },
   tilePressed: { opacity: 0.72 },
   tileArt: {
-    width: 68,
-    height: 62,
-    borderRadius: 12,
-    backgroundColor: colors.background,
+    borderRadius: 18,
+    backgroundColor: colors.shop.tile,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.05)',
   },
   tileImage: { width: 54, height: 54 },
   tileMissing: {
@@ -508,21 +615,19 @@ const styles = StyleSheet.create({
   },
   tileLabel: {
     fontFamily: fonts.ui.semibold,
-    fontSize: 11,
-    lineHeight: 14,
-    color: colors.ink,
+    fontSize: 12,
+    lineHeight: 15,
+    color: colors.onPine,
     textAlign: 'center',
   },
   paperSwatch: {
-    width: 68,
-    height: 62,
-    borderRadius: 5,
+    borderRadius: 6,
     borderWidth: 1,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    shadowColor: colors.black,
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
   },
   paperPin: {
     position: 'absolute',

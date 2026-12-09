@@ -44,6 +44,7 @@ export const colors = {
     gingham: 'rgba(226, 124, 150, 0.30)',
     hearts: '#EFA0B2',
     diaryMargin: '#C3B2D6',
+    cloud: 'rgba(255, 255, 255, 0.92)',
   },
 
   // Overlays
@@ -80,6 +81,25 @@ export const colors = {
   pineGhost: 'rgba(246, 240, 220, 0.14)',
   /** Light-green button fill: pine text on it (~7:1). Secondary buttons. */
   leaf: '#A9CFB2',
+
+  // Shop (playful collector shelf)
+  shop: {
+    /** Page wash from the top of the shop to the bottom. */
+    skyTop: '#FFF8E6',
+    skyBottom: '#FBE8DE',
+    /** Out-of-focus sticker blobs behind the list. */
+    blobPink: 'rgba(242, 169, 190, 0.28)',
+    blobMint: 'rgba(168, 224, 192, 0.32)',
+    blobGold: 'rgba(241, 216, 118, 0.36)',
+    /** Cream tile inside the dark pack tray. */
+    tile: '#FFFDF7',
+    /** Soft contact shadow under art on a pack card. */
+    shelf: 'rgba(20, 60, 52, 0.12)',
+    /** Dashed rule between tray sections. */
+    trayLine: 'rgba(246, 240, 220, 0.24)',
+    /** Frosted square behind art in the tray. */
+    trayTile: 'rgba(255, 255, 255, 0.10)',
+  },
 
   // Fridge chrome
   /** Dark cabinet strip visible between the two fridge doors. */

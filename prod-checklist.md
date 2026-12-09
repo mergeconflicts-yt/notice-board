@@ -58,6 +58,15 @@ Cover at least:
 - `fridgeboard://auth` in the redirect URLs
 - the Vault secrets `invite`, `functions_url` and `job_secret`
 - `JOB_SECRET`, `SUPABASE_DB_URL` and the other secrets in GitHub
+- RevenueCat: create the project and both platform apps, create the products
+  (`com.fridgeboard.star_chart`, `.kitchen`, `.cute`, `.diwali`, `.christmas`,
+  `.new_year`, `.football`, `.collection`), set
+  `EXPO_PUBLIC_REVENUECAT_IOS_API_KEY` / `..._ANDROID_API_KEY` for the
+  production EAS profile, and point the RevenueCat webhook at
+  `https://<ref>.supabase.co/functions/v1/revenuecat-webhook`. Set the same
+  bearer token as `REVENUECAT_WEBHOOK_SECRET` in the RevenueCat dashboard and
+  in GitHub (`REVENUECAT_WEBHOOK_SIGNING_SECRET` too if HMAC signing is on).
+  The function rejects every delivery until one of those is configured.
 - a manual run of deploy.yml (it now ends with a fail-closed
   "Verify production security posture" step: captcha-off, confirmations, redirect
   allowlist, private buckets, Vault secrets and cron health — fix the dashboard

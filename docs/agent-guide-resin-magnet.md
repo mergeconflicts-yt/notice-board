@@ -6,7 +6,7 @@ Make the pack magnets look like real resin fridge magnets, the same as the Kitch
 
 - In scope: the magnet art source, a shared gradient library, a new resin bake filter, changes to scripts/bake-pack.mjs, and porting the Kitchen pack.
 - Out of scope: the shop screens, the database, prices, and the drag and drop of magnets on the door.
-- There are no stickers any more. Every item is a magnet. Users decide where to put a magnet: on the door or on a note.
+- Stickers are Starter-only (owner decision 2026-12-09): the 8 free reactions stay flat die-cut stickers. Every item in a paid pack is a magnet, and users decide where to put it: on the door or on a note.
 
 ## Read first
 
@@ -74,11 +74,11 @@ A cartoon magnet has a thick dark outline and flat colours. A resin magnet has t
 
 ### 2.2 Catalog changes
 
-- Keep the entry shape: id, pack, label, svg. Add one field, style, with the value resin or cartoon.
+- Keep the entry shape: id, pack, label, svg. Add one field, style, with the value resin, cartoon or resin-bright. Use resin-bright for the pastel Cute originals pack only: it is the resin filter plus a saturation/gamma lift so light pastels do not bake grey.
 - New and ported Kitchen magnets use style resin.
 - Existing Starter magnets stay cartoon until they are ported, so the app does not change before the new art is ready.
 - Ids: keep the rule pack prefix + name, lower-case. For the Kitchen pack, use kt_kettle, kt_crackegg, kt_friedegg, kt_eggcarton, kt_toaster, kt_breadbag, kt_tomatosack, kt_basket, kt_milk, kt_espresso, kt_skewer.
-- Move the items from art/stickers/catalog.mjs into art/magnets/catalog.mjs when you port their pack. When the stickers catalog is empty, delete it and remove its import from the bake script.
+- Move the items from art/stickers/catalog.mjs into art/magnets/catalog.mjs when you port their pack. Only the Starter entries stay in the stickers catalog; never delete the whole file while Starter ships stickers.
 
 ## 3. The resin bake filter
 

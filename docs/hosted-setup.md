@@ -340,6 +340,39 @@ Open:
   Migration header comments still say "Notice Board" (history, untouched).
 - `package-lock.json` still says `notice-board` until the next install.
 
+## RevenueCat — code shipped, console setup pending (2026-12-09)
+
+The server half is in the repo: `supabase/functions/revenuecat-webhook` verifies
+the delivery and writes `user_entitlements`; `deno check`, the pgTAP suite and a
+local end-to-end run pass (purchase, duplicate, refund, bundle, transfer).
+`scripts/test-revenuecat-webhook.sh` repeats that local run against the edge
+runtime (see the header of the script for the two commands).
+
+Still to do in the RevenueCat dashboard and stores, in order:
+
+1. Create the project and both platform apps; import the non-consumable
+   products `com.fridgeboard.star_chart`, `.kitchen`, `.cute`, `.diwali`,
+   `.christmas`, `.new_year`, `.football` and the bundle `.collection`.
+2. Put each product id on its `pack_catalog.store_product_id` row in the hosted
+   catalogue (admin script — never `db push`).
+3. Set `EXPO_PUBLIC_REVENUECAT_IOS_API_KEY` and
+   `EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY` for the EAS `production` profile;
+   build a development client (Expo Go cannot purchase).
+4. Add a webhook integration pointing at
+   `https://<ref>.supabase.co/functions/v1/revenuecat-webhook`, filtered to the
+   events the function handles (`INITIAL_PURCHASE`, `NON_RENEWING_PURCHASE`,
+   `RENEWAL`, `UNCANCELLATION`, `REFUND_REVERSED`, `CANCELLATION`,
+   `EXPIRATION`, `TRANSFER`, `TEST`).
+5. Set the same bearer token in the dashboard and in GitHub as
+   `REVENUECAT_WEBHOOK_SECRET` (or enable HMAC signing and set
+   `REVENUECAT_WEBHOOK_SIGNING_SECRET`). The function answers 401 until one is
+   configured on the project.
+6. Run `deploy.yml` (it deploys the function and sets the secret), then buy one
+   pack in sandbox and confirm the entitlement row and the Owned state.
+
+`store_events` keeps every processed event id for idempotency/audit; it can be
+pruned periodically, but it is tiny (one row per delivery).
+
 ## Where to find each setting
 
 Supabase dashboard (`supabase.com/dashboard/project/<ref>` — the `<ref>`

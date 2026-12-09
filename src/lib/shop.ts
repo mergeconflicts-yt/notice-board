@@ -6,7 +6,7 @@ import type { StorePrice } from './purchases';
 /** Highest pack-renderer version this build understands (PRD §9.1).
  *  2 adds the gingham, heart-dot and diary paper textures plus the pink
  *  round-magnet holder used by the Cute pack. */
-export const SHOP_RENDERER = 2;
+export const SHOP_RENDERER = 3;
 
 /** ISO country code for the current device, or null when unavailable. */
 export function deviceRegion(): string | null {

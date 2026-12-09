@@ -326,11 +326,15 @@ implemented slightly differently. Appended as work proceeds.
     added: `RESIN_FILTER` in `scripts/bake-pack.mjs`, a `style` field on every
     catalog entry (`cartoon` for current art), and filter selection by style.
     The Kitchen pack stays cartoon until the mockup is provided.
-39. **Stickers still exist in the current data.** The resin brief says every
-    item is a magnet, but the app/database still have `pack_art.kind =
-    'sticker'` and `art/stickers/catalog.mjs`. Deleting the sticker bake path
-    now would break Starter and the shop detail. Needs one migration/backfill
-    plan that ports each sticker to a magnet type before removing `sticker`.
+39. **Stickers are now Starter-only (owner decision, 2026-12-09).** The resin
+    brief said every item is a magnet, but the owner wants stickers kept as a
+    free-pack reaction. `pack_art.kind = 'sticker'`, the flat bake path and
+    `art/stickers/catalog.mjs` stay, but only for the bundled Starter set
+    (the 8 free reactions). Cute originals no longer ships stickers: its 8
+    sticker-only designs were ported to resin magnets (`cu_love`, `cu_cherry`,
+    `cu_flower`, `cu_star`, `cu_milk`, `cu_cookie`, `cu_cloud`, `cu_sparkle`)
+    and the 8 that duplicated an existing magnet were dropped. Do not add
+    stickers to any pack other than Starter; port the art to a magnet instead.
 
 ## Magnet types
 
@@ -396,8 +400,10 @@ implemented slightly differently. Appended as work proceeds.
     store key.
 48. **Kitchen pack built from the design board.** 14 resin magnets (egg
     tray, fried/cracked egg, kettle, breakfast basket, tomato/bread sacks,
-    toaster, coffee, candied fruit, espresso, milk, done tick, heart), butter
-    enamel door, Mint/Pink/Canary/Recipe-card papers and gingham tape holders.
+    toaster, coffee, candied fruit, espresso, milk, done tick, oven mitt),
+    enamel mint door, Mint/Pink/Butter/Recipe-card papers and gingham tape
+    holders. The heart became an oven mitt so Kitchen does not repeat Cute's
+    heart magnet; the door moved off cream so it does not read as Starter's.
     Baked to `dist/packs/kitchen/v1` and uploaded to the local `packs` bucket;
     the catalogue/category rows are in `supabase/seed.sql` only (not hosted).
     The magnets are high-detail SVG art plus the resin filter; the photoreal
@@ -408,23 +414,35 @@ implemented slightly differently. Appended as work proceeds.
     the `price_label` fallback. The old cartoon `kt_tomato` entry was removed,
     and pgTAP test 19 now uses `test_kitchen` so the seeded Kitchen row cannot
     collide with test fixtures.
-49. **Cute originals pack built from the design board.** 10 resin magnets
+49. **Cute originals pack built from the design board.** 18 resin magnets
     (Mochi the cat, strawberry, satin bow, bunny plush, squishy cat bread,
-    heart sunglasses, sparkle mic, rainbow, butterfly clip, LOVE bracelet),
-    16 flat die-cut stickers (heart, Mochi, strawberry, bow, bunny, rainbow,
-    mic, sunglasses, butterfly, cherries, flower, star, strawberry milk,
-    cookie, sleepy cloud, sparkles), four pastel papers (Pink gingham, Heart
-    dots, Sticker sheet, Diary), a pink "Strawberry milk" door and pink round
-    magnet holders. Ids are `cu_*` for magnets/holders and `cs_*` for stickers
-    so both live in one bundle without colliding. Baked to
-    `dist/packs/cute/v1` (assets_version 1, 286 KB) and uploaded to the local
-    `packs` bucket; the catalogue/category rows live in `supabase/seed.sql`
-    only (not hosted). Renderer v2 adds the `gingham`, `hearts` and `diary`
-    paper textures and the `pink` holder, so the pack's `min_renderer` is 2 and
-    `SHOP_RENDERER` is now 2; the spec also uses `preview.papers` to match the
-    design's sample board (gingham note, grid list, diary date, heart-dots
-    photo). RevenueCat/App Store still needs `com.fridgeboard.cute`; local dev
-    uses the `price_label` fallback.
+    heart sunglasses, sparkle mic, rainbow, butterfly clip, LOVE bracelet,
+    puffy heart, cherries, flower, cupcake, strawberry shake, cookie, sleepy
+    cloud, sparkles), four pastel papers (Pink gingham, Heart dots, Cloud
+    nine, Sparkle dust), a pink "Strawberry milk" door and satin bow note
+    holders. The pack has **no stickers** (only Starter ships them, owner
+    decision 2026-12-09): the 8 sticker-only designs were ported to magnets
+    with `cu_*` ids and the 8 that repeated an existing magnet were dropped.
+    Every Cute entry uses `style: 'resin-bright'`: the same resin thickness and
+    gloss, plus a saturation lift and gamma brightening in
+    `RESIN_BRIGHT_FILTER` (`scripts/bake-pack.mjs`) so the pastel pinks and
+    creams read bright instead of grey. Do not use it on the other packs.
+    Re-baked to `dist/packs/cute/v2` with `assets_version` 2 (19 files per
+    density; the old `cs_*` files are no longer emitted). Bump the storage
+    version whenever the art is re-baked: `expo-image` caches by URL, so
+    reusing v1 served stale magnets on devices. Upload `dist/packs/cute/v2` to
+    the local `packs` bucket for local shop preview. The catalogue/category rows live in
+    `supabase/seed.sql` only (not hosted).
+    Renderer v2 added the `gingham`, `hearts` and `diary` paper textures and
+    the `pink` holder; renderer v3 adds the `clouds` and `sparkles` textures
+    (Cloud nine and Sparkle dust, which replaced the off-theme Sticker sheet
+    and Diary papers) and the `bow` note holder (the baked `cu_bow` satin-bow
+    magnet reused as the pin, replacing the pink round magnet on every note on
+    a Cute-themed fridge). The pack's `min_renderer` is 3 and `SHOP_RENDERER` is
+    now 3; the spec also uses `preview.papers` to match the sample board
+    (gingham note, Cloud nine list, Sparkle dust date, heart-dots photo).
+    RevenueCat/App Store still needs `com.fridgeboard.cute`; local dev uses the
+    `price_label` fallback.
 50. **Local testing: every account owns every pack.** Ownership is enforced in
     the database (`board_can_use`, `set_board_theme`, `place_magnet`), so a
     client flag cannot unlock packs. `supabase/seed.sql` therefore grants a
@@ -434,8 +452,8 @@ implemented slightly differently. Appended as work proceeds.
     by `db push`). Do not promote the function or trigger into a migration and
     never run the seed against hosted. Undo locally with
     `delete from public.user_entitlements where source = 'promo';`. The shop
-    test's `hiddenForUpdate` check now asks for renderer 2 because the seeded
-    Cute pack (`min_renderer` 2) is owned by every local test account.
+    test's `hiddenForUpdate` check now asks for renderer 3 because the seeded
+    Cute pack (`min_renderer` 3) is owned by every local test account.
 51. **Paper picker in the note composer.** The composer shows the selected
     paper as a chip (swatch + pack name + chevron; starter colours keep the
     colour name), defaulting to the starter plain Canary sheet. Next to it are
@@ -470,9 +488,10 @@ implemented slightly differently. Appended as work proceeds.
 
 53. **Four design packs built plus the featured bundle.** Diwali (6 magnets:
     clay diya, marigold, paper lantern, rangoli, sparkler, ladoo tray),
-    Christmas morning (7: tree, wrapped gift, candy cane, gingerbread,
-    stocking, bauble, holly), New Year countdown (6: party hat, midnight clock,
-    balloon, confetti popper, party blower, NEW YEAR badge) and Matchday
+    Christmas morning (8: tree, wrapped gift, candy cane, gingerbread,
+    stocking, bauble, holly, jingle bells), New Year countdown (7: party hat,
+    midnight clock, balloon, confetti popper, party blower, NEW YEAR badge,
+    HAPPY NEW YEAR word magnet with one colour per letter) and Matchday
     football (10: ball, shirt, whistle, scarf, foam finger, ticket, boot,
     trophy, cap, pennant). Each has a door finish and three papers in
     `pack_catalog.spec`; the art follows the resin guide (original SVG, one
@@ -491,3 +510,78 @@ implemented slightly differently. Appended as work proceeds.
     design's 12-pack `$9.99`, because the remaining catalogue packs do not
     exist yet. Follow-up: add a `kind = 'festival'` sale window if the store
     should stop selling after the date while owners keep the pack (PRD P-7).
+
+## RevenueCat
+
+54. **Webhook wired; project/products still need to be created.** The server
+    half of the store now exists: `supabase/functions/revenuecat-webhook` plus
+    migration `20261209000027_store_webhook.sql`. The function verifies the
+    delivery (static bearer `REVENUECAT_WEBHOOK_SECRET` or HMAC
+    `REVENUECAT_WEBHOOK_SIGNING_SECRET`, fail closed when neither is set),
+    records the RevenueCat event id in `store_events` (duplicates are
+    acknowledged without applying), then calls `store_apply`. That function
+    grants/revokes every pack named by `store_product_id` /
+    `sale_store_product_id`, expands a bundle to its `bundle_of` packs
+    (excluding free `starter`), and ignores events older than the
+    `last_event_ms` already applied, so a retried purchase cannot undo a newer
+    refund. `TRANSFER` moves live store entitlements to the destination user
+    and revokes only the store-sourced rows on the old id (promo entitlements
+    stay). `CANCELLATION` revokes one-time purchases; a subscription
+    cancellation (`expiration_at_ms` set) is ignored and left to `EXPIRATION`.
+    The shop now polls ownership for up to 30s after a purchase instead of
+    needing a screen reopen. Tested with a local edge runtime: purchase,
+    duplicate delivery, refund, stale retry, bundle (7 packs), unauthorized
+    request and transfer all behave. Still required before the store works on a
+    device: create the RevenueCat project, add both platform apps, create the
+    products (`com.fridgeboard.star_chart`, `.kitchen`, `.cute`, `.diwali`,
+    `.christmas`, `.new_year`, `.football`, `.collection`), set the two public
+    SDK keys as EAS production env vars, add the webhook URL
+    `https://<ref>.supabase.co/functions/v1/revenuecat-webhook` with the same
+    secret, and set that secret in GitHub so `deploy.yml` deploys it. Do not
+    put the webhook secret in the app env.
+
+55. **Retired packs stay available to owners and their boards (2026-12-09).**
+    Migration `20261209000028_retired_pack_access.sql` adds
+    `public.can_access_pack(pack_id)`: a direct non-revoked entitlement, or an
+    entitlement held by any member of a board the caller belongs to
+    (`starter` stays free for everyone). It backs three changes:
+    `pack_catalog` / `pack_art` RLS now also allow `status = 'retired'` rows
+    the caller can access, `set_board_theme` accepts a retired pack when the
+    caller can access it, and `get_shop`'s Owned chip / `owned` flag use the
+    same check, so a purchaser's board members still see the pack. Retired
+    packs remain out of the sale sections and cannot be bought; `getShop`
+    still flags them `hidden`. The client paper picker now asks for
+    `live` + `retired` rows (RLS gates the result) so retired pack papers
+    keep resolving. Diwali is the first retired pack; flip its
+    `pack_catalog.status` back to `live` to sell it again.
+
+56. **Packs are exclusive (2026-12-09).** No two packs should share a door
+    palette, a paper swatch, or a magnet subject. This pass changed:
+    - Kitchen door `Butter enamel` → `Enamel mint`, because the old cream was
+      almost the same as Starter's door. Football `Matchday green` →
+      `Chalkboard`, so Christmas keeps the only pine-green door.
+    - Kitchen Mint/Pink/Butter/Recipe papers were retuned off Starter's plain
+      colours; Star chart Sky/Ruled/Reward, Football Team sheet and New Year
+      Confetti grid were retuned so no two packs share a `bg` + `texture`.
+    - Kitchen `Heart` → `Oven mitt`, Cute `Star` → `Cupcake`, Cute
+      `Strawberry milk` → `Strawberry shake`. Stars stay Star chart's, hearts
+      stay Cute's, milk cartons stay Kitchen's.
+    Distinct characters and species stay (Starter's Fridge cat vs Mochi;
+    Cute's flower vs Diwali's marigold), as do different award objects
+    (Star chart medal vs Football trophy). When replacing art, use a new id
+    and path so cached devices fetch it; the retired ids are deleted in
+    `seed.sql`.
+
+57. **A paper brings its pack's pin (2026-12-10).** `BoardNote` now resolves
+    the stored `<pack>:<paper>` key through the papers store and uses that
+    pack's holders, so a Cute paper gets the satin bow even on a board whose
+    theme uses a round magnet. `spec.holders` is the preferred list (falling
+    back to the old `spec.holder`, then `magnet`); a pack can offer several
+    pins and `pickHolder()` selects one per note with a stable seed, so the
+    pin never changes between renders. An explicit `spec.papers[].fastener`
+    wins over the random pick. Plain notes still use the board theme's first
+    holder. The shop preview and paper modal use the same logic. Cute's bow is
+    not drawn in code: `FastenerView` renders the baked satin-bow magnet art
+    (bundled from `cu_bow@3x` + its shadow in `assets/holders/`), and the
+    pack's fastener row points at the same `cu_bow@3x.webp` path, so the note
+    pin and the pack contents show one piece of art.

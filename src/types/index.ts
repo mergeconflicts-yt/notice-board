@@ -1,3 +1,5 @@
+import type { HolderStyle } from '../utils/holders';
+
 export type MemberRole = 'owner' | 'member';
 export type ItemType = 'note' | 'list' | 'date' | 'photo';
 export type ItemColor =
@@ -107,6 +109,10 @@ export type PaperOption = {
   ink: string;
   texture?: string;
   header?: string;
+  /** Pins this paper's pack can use; one is picked per note. */
+  holders: HolderStyle[];
+  /** Optional pin forced by this paper (spec.papers[].fastener). */
+  fastener?: string;
   /** False when this board cannot use the pack (kept for rendering old notes). */
   available: boolean;
 };
@@ -171,6 +177,8 @@ export type PackSpec = {
   magnets?: string[];
   stickers?: string[];
   holder?: string;
+  /** Packs with several pins; one is chosen per note. */
+  holders?: string[];
   preview?: PackSpecPreview;
   [key: string]: unknown;
 };

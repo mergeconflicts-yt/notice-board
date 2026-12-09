@@ -320,14 +320,18 @@ const MAGNETS_ART = [
     `,
   },
   {
-    id: 'kt_heart',
+    id: 'kt_ovenmitt',
     pack: 'kitchen',
-    label: 'Heart',
-    type: 'badge',
+    label: 'Oven mitt',
+    type: 'object',
     style: 'resin',
     svg: `
-      <path ${soft('d="M20 33 C6 24 6 13 13 11 C17 10 20 14 20 16 C20 14 23 10 27 11 C34 13 34 24 20 33 Z"')} fill="url(#scRed)"/>
-      ${khi(14, 14, 4, 2, 0.55)}
+      <path d="M27.4 8.6 C31.4 6.6 33.4 8.6 31.2 11.6" fill="none" stroke="#8E2A22" stroke-width="1.7" stroke-linecap="round"/>
+      <path ${soft('d="M22 6.6 C25.8 6.6 28.6 9 28.6 12.8 L28.6 25.4 C28.6 29.4 25.6 31.6 21.6 31.6 C17.6 31.6 14.6 29.4 14.6 25.4 L14.6 21.8 L12.4 21.4 C9.2 20.8 7.4 17.8 8.2 14.6 C9 11.6 11.8 10.4 14.4 12.2 C14.8 9 17.2 6.6 20 6.6 Z"')} fill="url(#scRed)"/>
+      <path d="M18.6 10.4 L25.2 17 M18 15.2 L25.6 22 M18.4 20 L24.6 26.2 M22.4 7.8 L27.4 12.8" fill="none" stroke="#fff" stroke-width=".65" opacity=".35"/>
+      <rect ${soft('x="14.8" y="29.4" width="14" height="4.8" rx="2.1"')} fill="url(#ktBurlap)"/>
+      <path d="M17.2 31.8 H26.4" stroke="#A66B3A" stroke-width=".8" stroke-linecap="round" opacity=".55"/>
+      ${khi(17.4, 12, 2.8, 2, 0.5)}
     `,
   },
 
@@ -522,7 +526,7 @@ const MAGNETS_ART = [
     pack: 'cute',
     label: 'Mochi the cat',
     type: 'object',
-    style: 'resin',
+    style: 'resin-bright',
     svg: `
       <path ${soft('d="M11.8 13.2 L10.2 2.6 L19.6 9 Z"')} fill="url(#cuCream)"/>
       <path ${soft('d="M28.2 13.2 L29.8 2.6 L20.4 9 Z"')} fill="url(#cuCream)"/>
@@ -546,7 +550,7 @@ const MAGNETS_ART = [
     pack: 'cute',
     label: 'Squishy cat bread',
     type: 'object',
-    style: 'resin',
+    style: 'resin-bright',
     svg: `
       <path ${soft('d="M13.2 12 L14 5.2 L18.6 9.2 Z"')} fill="url(#cuToast)"/>
       <path ${soft('d="M26.8 12 L26 5.2 L21.4 9.2 Z"')} fill="url(#cuToast)"/>
@@ -567,7 +571,7 @@ const MAGNETS_ART = [
     pack: 'cute',
     label: 'Strawberry',
     type: 'object',
-    style: 'resin',
+    style: 'resin-bright',
     svg: `
       <path ${soft('d="M20 9.6 C27.4 9.6 32.6 15 31.6 21.4 C30.6 27.8 25.4 34.2 20 34.2 C14.6 34.2 9.4 27.8 8.4 21.4 C7.4 15 12.6 9.6 20 9.6 Z"')} fill="url(#cuStrawberry)"/>
       <path ${soft('d="M20 11 C17.5 8.2 13.8 7 11 8.6 C13 10.4 15 11.4 17.4 11.8 C15.4 13 14.2 14.4 13.6 16.4 C16.6 15.4 18.6 13.6 20 11.6 C21.4 13.6 23.4 15.4 26.4 16.4 C25.8 14.4 24.6 13 22.6 11.8 C25 11.4 27 10.4 29 8.6 C26.2 7 22.5 8.2 20 11 Z"')} fill="url(#scGreen)"/>
@@ -592,7 +596,7 @@ const MAGNETS_ART = [
     pack: 'cute',
     label: 'Heart sunglasses',
     type: 'object',
-    style: 'resin',
+    style: 'resin-bright',
     svg: `
       <path d="M7.2 16.6 L4.6 13.8 M32.8 16.6 L35.4 13.8" fill="none" stroke="#B95670" stroke-width="1.8" stroke-linecap="round"/>
       <path d="M18.8 19.2 q1.2 1.7 2.4 0" fill="none" stroke="#B95670" stroke-width="1.4" stroke-linecap="round"/>
@@ -617,7 +621,7 @@ const MAGNETS_ART = [
     pack: 'cute',
     label: 'Satin bow',
     type: 'object',
-    style: 'resin',
+    style: 'resin-bright',
     svg: `
       <path ${soft('d="M19.2 21.8 C16.4 26 14.6 29.6 13.4 33.4 L17 31.8 L18.6 34.2 C19.2 30 19.8 25.8 20.2 22.4 Z"')} fill="url(#cuPinkDeep)"/>
       <path ${soft('d="M20.8 21.8 C23.6 26 25.4 29.6 26.6 33.4 L23 31.8 L21.4 34.2 C20.8 30 20.2 25.8 19.8 22.4 Z"')} fill="url(#cuPinkDeep)"/>
@@ -635,7 +639,7 @@ const MAGNETS_ART = [
     pack: 'cute',
     label: 'Bunny plush',
     type: 'object',
-    style: 'resin',
+    style: 'resin-bright',
     svg: `
       <path ${soft('d="M14.6 12.6 C12.6 6 13.2 3.4 15.4 3.4 C17.6 3.4 18.6 6.6 18.4 12 Z"')} fill="url(#cuCream)"/>
       <path ${soft('d="M21.6 12 C21.4 6.6 22.4 3.4 24.6 3.4 C26.8 3.4 27.4 6 25.4 12.6 Z"')} fill="url(#cuCream)"/>
@@ -664,22 +668,30 @@ const MAGNETS_ART = [
     pack: 'cute',
     label: 'Sparkle mic',
     type: 'object',
-    style: 'resin',
+    style: 'resin-bright',
     svg: `
-      <g transform="rotate(-17 22 24)">
-        <rect ${soft('x="20.2" y="22.2" width="17.6" height="4.6" rx="2.3"')} fill="url(#cuPink)"/>
-        <rect ${soft('x="22" y="21.9" width="2.4" height="5.2" rx="1.1"')} fill="url(#scGold)"/>
-        <rect x="27.6" y="23.1" width="7" height="1" rx=".5" fill="#fff" opacity=".38"/>
+      <g transform="rotate(-8 20 20)">
+        <defs>
+          <clipPath id="cuMicHead"><ellipse cx="20" cy="10.6" rx="6.6" ry="7"/></clipPath>
+        </defs>
+        <path ${soft('d="M15.7 18.6 C15.7 17.8 24.3 17.8 24.3 18.6 L22.7 35 C22.6 36.4 21.4 37.2 20 37.2 C18.6 37.2 17.4 36.4 17.3 35 Z"')} fill="url(#cuPink)"/>
+        <path d="M16.4 25 H23.6" stroke="#C4708A" stroke-width=".7" opacity=".55"/>
+        <rect ${soft('x="17.4" y="35.4" width="5.2" height="2.4" rx="1.2"')} fill="url(#scGold)"/>
+        <rect x="18" y="21" width="4" height="1.6" rx=".8" fill="#FFF2F6" opacity=".65"/>
+        <rect ${soft('x="14.6" y="16.4" width="10.8" height="2.6" rx="1.3"')} fill="url(#scGold)"/>
+        <ellipse ${soft('cx="20" cy="10.6" rx="6.6" ry="7"')} fill="url(#scSteel)"/>
+        <g clip-path="url(#cuMicHead)">
+          <path d="M13.6 5.4 H26.4 M13.6 8.2 H26.4 M13.6 11 H26.4 M13.6 13.8 H26.4" stroke="rgba(70,80,90,.38)" stroke-width=".55"/>
+          <path d="M16.6 3.4 V17.8 M20 3.4 V17.8 M23.4 3.4 V17.8" stroke="rgba(70,80,90,.28)" stroke-width=".55"/>
+          <path d="M14.4 7.8 Q20 11 25.6 7.8" fill="none" stroke="rgba(255,255,255,.35)" stroke-width=".6"/>
+        </g>
+        <ellipse cx="20" cy="10.6" rx="6.6" ry="7" fill="none" stroke="rgba(50,55,60,.35)" stroke-width=".7"/>
+        <path d="M14.8 15.2 Q20 17.6 25.2 15.2" fill="none" stroke="rgba(40,40,45,.3)" stroke-width=".8"/>
+        ${khi(15.6, 7.2, 2.8, 2, 0.85)}
       </g>
-      <circle ${soft('cx="14" cy="21.4" r="8.2"')} fill="url(#scSteel)"/>
-      <path d="M7.8 18.6 q6.2 2.2 12.4 0 M7.2 21.8 q6.8 2.4 13.6 0 M8.2 25 q5.8 2 11.6 0" fill="none" stroke="rgba(70,80,90,.35)" stroke-width=".75"/>
-      <path d="M14 13.2 v16.4 M10.2 14.4 q-1.6 7 0 14 M17.8 14.4 q1.6 7 0 14" fill="none" stroke="rgba(70,80,90,.22)" stroke-width=".7"/>
-      <circle ${soft('cx="14" cy="21.4" r="8.2"')} fill="none"/>
-      ${khi(10.6, 17.4, 3, 2.1, 0.85)}
-      ${sparkle(27.6, 9.4, 2.6, '#F2C443')}
-      ${sparkle(33.2, 20.2, 1.8, '#EFA3B4')}
-      ${sparkle(30, 6.4, 1.2, '#EFA3B4')}
-      <circle cx="24" cy="8.4" r=".9" fill="#F2C443"/>
+      ${sparkle(33, 6.4, 2.2, '#F2C443')}
+      ${sparkle(33.4, 15.4, 1.4, '#EFA3B4')}
+      ${sparkle(7.4, 9.4, 1.2, '#EFA3B4')}
     `,
   },
   {
@@ -687,7 +699,7 @@ const MAGNETS_ART = [
     pack: 'cute',
     label: 'Rainbow',
     type: 'object',
-    style: 'resin',
+    style: 'resin-bright',
     svg: `
       <path ${soft('d="M4 28 A16 16 0 0 1 36 28 L33.8 28 A13.8 13.8 0 0 0 6.2 28 Z"')} fill="url(#cuPink)"/>
       <path ${soft('d="M6.2 28 A13.8 13.8 0 0 1 33.8 28 L31.6 28 A11.6 11.6 0 0 0 8.4 28 Z"')} fill="#F8C9A8"/>
@@ -708,7 +720,7 @@ const MAGNETS_ART = [
     pack: 'cute',
     label: 'Butterfly clip',
     type: 'object',
-    style: 'resin',
+    style: 'resin-bright',
     svg: `
       <path d="M18.8 12.6 Q17 7.6 14.8 6.4 M21.2 12.6 Q23 7.6 25.2 6.4" fill="none" stroke="#6B4A55" stroke-width="1.1" stroke-linecap="round"/>
       <circle cx="14.4" cy="6.2" r="1.1" fill="#6B4A55"/>
@@ -735,7 +747,7 @@ const MAGNETS_ART = [
     pack: 'cute',
     label: 'LOVE bracelet',
     type: 'object',
-    style: 'resin',
+    style: 'resin-bright',
     svg: `
       ${beadRing(20, 21, 10.6, 15, ['#F6C6D4', '#D9C8F2', '#BEE7D2', '#FBE7A8', '#BFDCF2', '#F8D2B4'])}
       <text x="13.6" y="29.8" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="900" font-size="1.9" fill="#5A4A50">L</text>
@@ -747,16 +759,155 @@ const MAGNETS_ART = [
       ${khi(14.6, 12.4, 2.6, 1.4, 0.6)}
     `,
   },
+  // Former Cute-originals sticker designs, ported to resin magnets when the
+  // pack stopped shipping stickers. Sticker-only ideas (heart, cherries,
+  // flower, star, milk, cookie, cloud, sparkles) are kept here; the rest
+  // already existed as magnets above.
   {
-    id: 'cu_roundmagnet',
+    id: 'cu_love',
     pack: 'cute',
-    label: 'Round magnets',
-    type: 'holder',
-    style: 'resin',
+    label: 'Love',
+    type: 'object',
+    style: 'resin-bright',
     svg: `
-      <circle ${soft('cx="20" cy="20" r="13"')} fill="url(#cuPinkRadial)"/>
-      <ellipse cx="20" cy="28.4" rx="8.6" ry="2.6" fill="#A9536D" opacity=".22"/>
-      ${khi(15.4, 14, 4.6, 3.4, 0.8)}
+      <path ${soft('d="M20 33 C6 24 6 13 13 11 C17 10 20 14 20 16 C20 14 23 10 27 11 C34 13 34 24 20 33 Z"')} fill="url(#cuPinkDeep)"/>
+      <path d="M20 29.4 C10.6 22.8 10.6 15.6 15.2 14.2 C18 13.4 19.6 15.8 20 17 C20.4 15.8 22 13.4 24.8 14.2 C29.4 15.6 29.4 22.8 20 29.4 Z" fill="url(#cuPink)"/>
+      ${khi(14.8, 16.4, 3.4, 1.7, 0.55)}
+      ${khi(25.6, 17.6, 1.8, 1, 0.35)}
+    `,
+  },
+  {
+    id: 'cu_cherry',
+    pack: 'cute',
+    label: 'Cherries',
+    type: 'object',
+    style: 'resin-bright',
+    svg: `
+      <path d="M20 8 C17.6 14 14.6 20 12.6 24.6 M20 8 C23 14 25.6 19.6 27.4 23.6" fill="none" stroke="url(#scGreen)" stroke-width="2" stroke-linecap="round"/>
+      <path ${soft('d="M20 8 C21.8 5.6 25.2 4.8 27.6 6.4 C26.2 9 23 9.6 20 8 Z"')} fill="url(#scGreen)"/>
+      <circle ${soft('cx="13" cy="27.4" r="6.4"')} fill="url(#scRed)"/>
+      <circle ${soft('cx="27" cy="26.6" r="6"')} fill="url(#scRed)"/>
+      ${khi(10.6, 25, 2, 1.4, 0.55)}
+      ${khi(24.8, 24.4, 1.8, 1.3, 0.5)}
+      <path d="M10.8 27.6 q1.2 1.2 2.4 0 M15.4 27.6 q1.2 1.2 2.4 0" fill="none" stroke="#6B2A2A" stroke-width=".9" stroke-linecap="round"/>
+    `,
+  },
+  {
+    id: 'cu_flower',
+    pack: 'cute',
+    label: 'Flower',
+    type: 'object',
+    style: 'resin-bright',
+    svg: `
+      ${[-90, -18, 54, 126, 198].map((deg) => {
+        const a = (deg * Math.PI) / 180;
+        return `<circle ${soft(`cx="${(20 + Math.cos(a) * 9.2).toFixed(2)}" cy="${(20 + Math.sin(a) * 9.2).toFixed(2)}" r="4.8"`)} fill="url(#cuPink)"/>`;
+      }).join('\n      ')}
+      <circle ${soft('cx="20" cy="20" r="5.6"')} fill="url(#scGoldRadial)"/>
+      <circle cx="18" cy="18" r="1" fill="#E8A93A"/>
+      <circle cx="22.4" cy="20.6" r=".9" fill="#E8A93A"/>
+      <circle cx="20.2" cy="23" r=".8" fill="#E8A93A"/>
+      ${khi(15.6, 15.2, 2, 1.1, 0.55)}
+    `,
+  },
+  {
+    id: 'cu_cupcake',
+    pack: 'cute',
+    label: 'Cupcake',
+    type: 'object',
+    style: 'resin-bright',
+    svg: `
+      <path ${soft('d="M12.2 24 H27.8 L25.4 34.6 Q20 36.6 14.6 34.6 Z"')} fill="url(#cuPinkDeep)"/>
+      <path d="M15 25 L14 34 M18 25 L17.4 35 M21 25 V35.6 M24 25 L24.6 35 M27 25 L26 34" stroke="#A9536D" stroke-width=".6" opacity=".5"/>
+      <path ${soft('d="M10.6 24.4 Q9.6 19.8 14 18.8 Q14.2 13.6 20 13.6 Q25.8 13.6 26 18.8 Q30.4 19.8 29.4 24.4 Z"')} fill="url(#cuPink)"/>
+      <ellipse cx="16.2" cy="20.6" rx="4.2" ry="3.2" fill="url(#cuPink)" opacity=".85"/>
+      <ellipse cx="23.8" cy="20" rx="3.8" ry="3" fill="url(#cuPink)" opacity=".85"/>
+      <circle ${soft('cx="20" cy="10.6" r="2.8"')} fill="url(#scRed)"/>
+      <path d="M20 8 V5 M20 5 Q22 3.2 23.8 4.4" fill="none" stroke="#3BA55D" stroke-width="1.2" stroke-linecap="round"/>
+      <path d="M17 16.4 Q20 14 23 16.4" fill="none" stroke="#fff" stroke-width=".8" opacity=".5"/>
+      <rect x="17.6" y="20.4" width="2.4" height="1.1" rx=".5" fill="#F2C443" transform="rotate(-18 18.8 20.9)"/>
+      <rect x="22" y="21.6" width="2.2" height="1.1" rx=".5" fill="#9AEEE2" transform="rotate(16 23.1 22.1)"/>
+      <rect x="19.8" y="17.8" width="2" height="1" rx=".5" fill="#D3C2F5" transform="rotate(24 20.8 18.3)"/>
+      ${khi(14.8, 16.8, 2.4, 1.4, 0.55)}
+    `,
+  },
+  {
+    id: 'cu_shake',
+    pack: 'cute',
+    label: 'Strawberry shake',
+    type: 'object',
+    style: 'resin-bright',
+    svg: `
+      <g transform="rotate(14 26 10)">
+        <rect ${soft('x="24.6" y="1.6" width="3.4" height="14" rx="1.7"')} fill="url(#cuPink)"/>
+        <rect x="25.5" y="2.2" width=".8" height="12.8" rx=".4" fill="#fff" opacity=".6"/>
+      </g>
+      <path ${soft('d="M12.6 14.2 L27.4 14.2 L25.4 34.8 Q20 36.6 14.6 34.8 Z"')} fill="url(#ktMilk)"/>
+      <path ${soft('d="M13.8 18.2 L26.2 18.2 L24.6 33.8 Q20 35 15.4 33.8 Z"')} fill="url(#cuPink)"/>
+      <ellipse ${soft('cx="20" cy="14.2" rx="7.4" ry="2.4"')} fill="url(#scWhite)"/>
+      <path ${soft('d="M12.6 13.8 Q12.6 7.6 20 7.6 Q27.4 7.6 27.4 13.8 Z"')} fill="#fff" opacity=".3"/>
+      <path d="M13.6 11.8 Q20 14 26.4 11.8" fill="none" stroke="#fff" stroke-width=".8" opacity=".5"/>
+      <path ${soft('d="M9.4 9.8 C10.6 8.2 13 8 14.2 9.2 C13.2 11.4 10.6 11.6 9.4 9.8 Z"')} fill="url(#scRed)"/>
+      <path d="M11.6 9.4 L11.2 7.6" stroke="#3BA55D" stroke-width="1.1" stroke-linecap="round"/>
+      <text x="20" y="31.6" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="900" font-size="3.6" fill="#8E3A52">SHAKE</text>
+      ${khi(15.2, 20.4, 1.8, 6, 0.4)}
+    `,
+  },
+  {
+    id: 'cu_cookie',
+    pack: 'cute',
+    label: 'Cookie',
+    type: 'object',
+    style: 'resin-bright',
+    svg: `
+      <path ${soft('d="M12.6 10.6 L13.2 5.6 L17.2 8.8 Z"')} fill="url(#cuToast)"/>
+      <path ${soft('d="M27.4 10.6 L26.8 5.6 L22.8 8.8 Z"')} fill="url(#cuToast)"/>
+      <circle ${soft('cx="20" cy="21" r="12.6"')} fill="url(#cuToast)"/>
+      <circle ${soft('cx="20" cy="21" r="10"')} fill="url(#cuCream)"/>
+      <circle cx="14.6" cy="17.4" r="1.5" fill="#8E5A2E"/>
+      <circle cx="25.4" cy="17.4" r="1.5" fill="#8E5A2E"/>
+      <circle cx="17.4" cy="26" r="1.2" fill="#8E5A2E"/>
+      <circle cx="23.4" cy="26.6" r="1.2" fill="#8E5A2E"/>
+      <circle cx="20" cy="23.4" r="1.2" fill="#8E5A2E"/>
+      <path d="M16.6 20 q1.6 1.6 3.2 0 M20.2 20 q1.6 1.6 3.2 0" fill="none" stroke="#6B4A55" stroke-width="1" stroke-linecap="round"/>
+      <path ${soft('d="M19.2 22.2 H20.8 L20 23.4 Z"')} fill="#E8899F"/>
+      ${khi(14, 14.6, 2.6, 1.5, 0.45)}
+    `,
+  },
+  {
+    id: 'cu_cloud',
+    pack: 'cute',
+    label: 'Sleepy cloud',
+    type: 'object',
+    style: 'resin-bright',
+    svg: `
+      <ellipse cx="20" cy="31" rx="10.6" ry="2.8" fill="#A9A6B4" opacity=".2"/>
+      <ellipse ${soft('cx="13.4" cy="24.6" rx="7.4" ry="6"')} fill="url(#scWhite)"/>
+      <ellipse ${soft('cx="20.4" cy="19.4" rx="8" ry="7.2"')} fill="url(#scWhite)"/>
+      <ellipse ${soft('cx="27.6" cy="23.4" rx="6.6" ry="5.6"')} fill="url(#scWhite)"/>
+      <ellipse ${soft('cx="20.4" cy="27" rx="11" ry="5.2"')} fill="url(#scWhite)"/>
+      <path d="M15.8 22.4 q1.8 1.7 3.6 0 M21.6 22.4 q1.8 1.7 3.6 0" fill="none" stroke="#7A7E8C" stroke-width="1.1" stroke-linecap="round"/>
+      <ellipse cx="15.2" cy="25.6" rx="2" ry="1.4" fill="#F7C3D0" opacity=".7"/>
+      <ellipse cx="25.8" cy="25.6" rx="2" ry="1.4" fill="#F7C3D0" opacity=".7"/>
+      ${khi(15.4, 16.4, 3, 1.6, 0.55)}
+      ${sparkle(30.6, 10.6, 2, '#F2C443')}
+      ${sparkle(10.4, 12.4, 1.4, '#EFA3B4')}
+    `,
+  },
+  {
+    id: 'cu_sparkle',
+    pack: 'cute',
+    label: 'Sparkles',
+    type: 'object',
+    style: 'resin-bright',
+    svg: `
+      ${sparkle(20, 17, 11, 'url(#scGoldRadial)')}
+      ${sparkle(31.2, 27.6, 5, 'url(#cuPinkDeep)')}
+      ${sparkle(9, 28.4, 4.2, 'url(#cuPinkDeep)')}
+      <circle cx="31.6" cy="10" r="1.6" fill="#F7C3D0"/>
+      <circle cx="9" cy="13.4" r="1.2" fill="#F2C443"/>
+      <circle cx="22.4" cy="33.6" r="1.2" fill="#F2C443"/>
+      ${khi(16.4, 12.6, 1.8, .9, 0.5)}
     `,
   },
 
@@ -1031,6 +1182,32 @@ const MAGNETS_ART = [
       ${khi(12, 10, 2, 3, 0.25)}
     `,
   },
+  {
+    id: 'cm_bells',
+    pack: 'christmas',
+    label: 'Jingle bells',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <path d="M17.4 13.6 L12.2 15.4 M22.6 13.6 L27.8 17.2" stroke="#8C6A14" stroke-width="1.2" stroke-linecap="round"/>
+      <path ${soft('d="M20 12.6 C15.4 6.2 9.8 6.4 9.2 9.8 C8.6 13.2 14.6 14.6 20 12.6 Z"')} fill="url(#cmRed)"/>
+      <path ${soft('d="M20 12.6 C24.6 6.2 30.2 6.4 30.8 9.8 C31.4 13.2 25.4 14.6 20 12.6 Z"')} fill="url(#cmRed)"/>
+      <circle ${soft('cx="20" cy="12.6" r="2.6"')} fill="url(#cmRed)"/>
+      <path ${soft('d="M12 14.4 C7.8 14.4 6.4 17.8 6.4 21.2 C6.4 25.2 5.4 27.4 4.6 28.6 L19.4 28.6 C18.6 27.4 17.6 25.2 17.6 21.2 C17.6 17.8 16.2 14.4 12 14.4 Z"')} fill="url(#scGold)"/>
+      <ellipse ${soft('cx="12" cy="28.6" rx="7.6" ry="2.3"')} fill="url(#scGold)"/>
+      <ellipse cx="12" cy="29.2" rx="6" ry="1.3" fill="#B8860B" opacity=".5"/>
+      <circle ${soft('cx="12" cy="31.6" r="1.9"')} fill="#8C6A14"/>
+      <path ${soft('d="M28 17.6 C23.8 17.6 22.4 21 22.4 24.4 C22.4 28.4 21.4 30.4 20.6 31.6 L35.4 31.6 C34.6 30.4 33.6 28.4 33.6 24.4 C33.6 21 32.2 17.6 28 17.6 Z"')} fill="url(#scGold)"/>
+      <ellipse ${soft('cx="28" cy="31.6" rx="7.6" ry="2.3"')} fill="url(#scGold)"/>
+      <ellipse cx="28" cy="32.2" rx="6" ry="1.3" fill="#B8860B" opacity=".5"/>
+      <circle ${soft('cx="28" cy="34.4" r="1.9"')} fill="#8C6A14"/>
+      ${khi(9, 19.4, 2.2, 3.8, 0.5)}
+      ${khi(24.6, 22.6, 1.8, 3.2, 0.45)}
+      ${khi(16.4, 10.4, 2.2, 1.1, 0.4)}
+      ${sparkle(34.4, 9.4, 1.6, '#FFF4C2')}
+      ${sparkle(5.6, 14, 1.2, '#FFC2D0')}
+    `,
+  },
 
   // --- New Year countdown --------------------------------------------------
   {
@@ -1145,6 +1322,47 @@ const MAGNETS_ART = [
       ${sparkle(32.2, 12.6, 1.8, '#FFF4C2')}
       ${sparkle(7.8, 26.4, 1.4, '#FFC2D0')}
       ${khi(8.4, 13, 2.6, 1.2, 0.6)}
+    `,
+  },
+  {
+    id: 'ny_happynewyear',
+    pack: 'new_year',
+    label: 'Happy New Year',
+    type: 'word',
+    style: 'resin',
+    svg: `
+      <rect ${soft('x="2" y="10.4" width="36" height="22.6" rx="5"')} fill="url(#nyNavy)"/>
+      <rect x="3.4" y="11.8" width="33.2" height="19.8" rx="4" fill="none" stroke="url(#nyGold)" stroke-width=".8"/>
+      <rect x="4.8" y="12.6" width="30.4" height="6.4" rx="3.2" fill="#fff" opacity=".08"/>
+      ${(() => {
+        const palette = ['#FFE08A', '#FFC2D0', '#9AEEE2', '#D3C2F5', '#F4857C', '#FFFCF3'];
+        const rows = [
+          { text: 'HAPPY', y: 20.8, size: 6.8, len: 4.8, widths: Array(5).fill(5.4) },
+          {
+            text: 'NEW YEAR',
+            y: 29.8,
+            size: 4.8,
+            len: 3.3,
+            widths: [3.9, 3.9, 3.9, 2.6, 3.9, 3.9, 3.9, 3.9],
+          },
+        ];
+        let n = 0;
+        return rows
+          .flatMap((row) => {
+            let cursor = 20 - row.widths.reduce((sum, width) => sum + width, 0) / 2;
+            return [...row.text].map((ch, i) => {
+              const center = cursor + row.widths[i] / 2;
+              cursor += row.widths[i];
+              if (ch === ' ') return '';
+              const fill = palette[n++ % palette.length];
+              return `<text x="${center.toFixed(1)}" y="${row.y}" text-anchor="middle" textLength="${row.len}" lengthAdjust="spacingAndGlyphs" font-family="system-ui, sans-serif" font-weight="900" font-size="${row.size}" fill="${fill}">${ch}</text>`;
+            });
+          })
+          .join('\n      ');
+      })()}
+      ${sparkle(33.8, 8.4, 1.8, '#FFF4C2')}
+      ${sparkle(6, 34.4, 1.4, '#FFC2D0')}
+      ${khi(7, 14.4, 2.4, 1.1, 0.4)}
     `,
   },
 

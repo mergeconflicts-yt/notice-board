@@ -110,10 +110,10 @@ select is(
   (select count(*)::integer from jsonb_array_elements(public.get_shop(1, 'US')->'packs') p
    where p->>'id' = 'p_other'),
   0, 'pack in a hidden category is hidden');
--- Renderer 2: the seeded Cute pack (min_renderer 2) is owned by every local
+-- Renderer 3: the seeded Cute pack (min_renderer 3) is owned by every local
 -- test profile, so only p_new (min_renderer 9) counts as gated.
 select is(
-  public.get_shop(2, 'US')->>'hiddenForUpdate',
+  public.get_shop(3, 'US')->>'hiddenForUpdate',
   '1', 'renderer-gated packs are counted for the update line');
 select is(
   (select (p->>'itemCount')::integer from jsonb_array_elements(public.get_shop(1, 'US')->'packs') p

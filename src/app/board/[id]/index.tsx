@@ -31,7 +31,7 @@ import { cachedPhotoUri, dropCachedPhoto } from '../../../lib/photoCache';
 import { rememberBoard } from '../../../lib/lastBoard';
 import { consumePinReveal } from '../../../lib/pinReveal';
 import { SHOP_RENDERER } from '../../../lib/shop';
-import { holderStyleFor, type HolderStyle } from '../../../components/Pin';
+import { holderStylesForSpec, type HolderStyle } from '../../../components/Pin';
 import { REF_W } from '../../../utils/layout';
 import type { BoardLayout } from '../../../utils/layout';
 import { ItemWithAuthor, Magnet } from '../../../types';
@@ -108,7 +108,9 @@ export default function BoardScreen() {
     let alive = true;
     void getPackDetail(packId, SHOP_RENDERER, null)
       .then((detail) => {
-        if (alive && detail) setHolderStyle(holderStyleFor(detail.pack.spec.holder));
+        if (alive && detail) {
+          setHolderStyle(holderStylesForSpec(detail.pack.spec)[0] ?? 'magnet');
+        }
       })
       .catch(() => {});
     return () => {

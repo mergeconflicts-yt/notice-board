@@ -5,6 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { ItemWithAuthor, ListEntry } from '../types';
 import { NotePaper } from './NotePaper';
 import { paperStyleFrom, usePaperOption } from '../store/papers';
+import { pickHolder } from '../utils/holders';
 import type { HolderStyle } from './Pin';
 
 type Props = {
@@ -120,6 +121,11 @@ export function BoardNote({
   const [lift] = useState(() => new Animated.Value(0));
   const [dragging, setDragging] = useState(false);
   const paperOption = usePaperOption(item.paperStyle);
+  // A pack paper brings its own pin: a Cute paper gets a bow even when the
+  // board's theme uses a different holder. Plain notes keep the board theme.
+  const paperHolder = paperOption
+    ? pickHolder(paperOption.holders, item.id, paperOption.fastener)
+    : null;
 
   const draggingRef = useRef(false);
   const posRef = useRef({ x: left, y: top });
@@ -326,7 +332,7 @@ export function BoardNote({
             minHeight={minHeight}
             entries={entries}
             photoUrl={photoUrl}
-            holderStyle={holderStyle}
+            holderStyle={paperHolder ?? holderStyle}
             paperStyle={paperStyleFrom(paperOption)}
             onToggleEntry={onToggleEntry}
           />

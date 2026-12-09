@@ -47,51 +47,58 @@ export function CollectionOffer({
 
   return (
     <View style={styles.card}>
-      <Text style={styles.eyebrow}>BEST VALUE</Text>
-      <Text style={styles.title}>{bundle.name}</Text>
-      {bundle.blurb ? <Text style={styles.blurb}>{bundle.blurb}</Text> : null}
+      <View style={styles.inner}>
+        <View style={styles.tag}>
+          <Text style={styles.tagText}>BEST VALUE</Text>
+        </View>
+        <View style={[styles.spark, styles.sparkOne]} />
+        <View style={[styles.spark, styles.sparkTwo]} />
 
-      <View style={styles.tiles}>
-        {artTiles.map((art) => (
-          <View key={art.artId} style={styles.tile}>
-            <ShopArt art={[art]} size={42} />
-          </View>
-        ))}
-        {extraCount > 0 ? (
-          <View style={[styles.tile, styles.moreTile]}>
-            <Text style={styles.moreText}>+{extraCount}</Text>
-          </View>
+        <Text style={styles.title}>{bundle.name}</Text>
+        {bundle.blurb ? <Text style={styles.blurb}>{bundle.blurb}</Text> : null}
+
+        <View style={styles.tiles}>
+          {artTiles.map((art) => (
+            <View key={art.artId} style={styles.tile}>
+              <ShopArt art={[art]} size={46} />
+            </View>
+          ))}
+          {extraCount > 0 ? (
+            <View style={[styles.tile, styles.moreTile]}>
+              <Text style={styles.moreText}>+{extraCount}</Text>
+            </View>
+          ) : null}
+        </View>
+
+        <Pressable
+          onPress={onBuy}
+          disabled={blocked}
+          style={({ pressed }) => [
+            styles.buy,
+            blocked && styles.buyDisabled,
+            pressed && !blocked && styles.buyPressed,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={
+            ownedEvery ? 'You own every pack' : `Get everything for ${pricing.label}`
+          }
+          accessibilityState={{ disabled: blocked }}
+        >
+          {buying ? (
+            <ActivityIndicator size="small" color={colors.ink} />
+          ) : ownedEvery ? (
+            <Text style={styles.buyText}>You own every pack</Text>
+          ) : pricing.loading ? (
+            <Shimmer text={`Get everything · ${pricing.label}`} />
+          ) : (
+            <Text style={styles.buyText}>Get everything · {pricing.label}</Text>
+          )}
+        </Pressable>
+
+        {!ownedEvery && savingPercent !== null && savingPercent >= 5 ? (
+          <Text style={styles.saving}>Save {savingPercent}% compared to single packs</Text>
         ) : null}
       </View>
-
-      <Pressable
-        onPress={onBuy}
-        disabled={blocked}
-        style={({ pressed }) => [
-          styles.buy,
-          blocked && styles.buyDisabled,
-          pressed && !blocked && styles.buyPressed,
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel={
-          ownedEvery ? 'You own every pack' : `Get everything for ${pricing.label}`
-        }
-        accessibilityState={{ disabled: blocked }}
-      >
-        {buying ? (
-          <ActivityIndicator size="small" color={colors.ink} />
-        ) : ownedEvery ? (
-          <Text style={styles.buyText}>You own every pack</Text>
-        ) : pricing.loading ? (
-          <Shimmer text={`Get everything · ${pricing.label}`} />
-        ) : (
-          <Text style={styles.buyText}>Get everything · {pricing.label}</Text>
-        )}
-      </Pressable>
-
-      {!ownedEvery && savingPercent !== null && savingPercent >= 5 ? (
-        <Text style={styles.saving}>Save {savingPercent}% compared to single packs</Text>
-      ) : null}
     </View>
   );
 }
@@ -99,20 +106,51 @@ export function CollectionOffer({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.pineDeep,
-    borderRadius: 22,
-    padding: 18,
+    borderRadius: 26,
+    padding: 6,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.28,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6,
+  },
+  inner: {
+    borderRadius: 21,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.onPineFaint,
+    padding: 16,
     gap: 6,
   },
-  eyebrow: {
-    fontFamily: fonts.ui.extraBold,
-    fontSize: 12,
-    letterSpacing: 1.6,
-    color: colors.brandYellow,
+  tag: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.brandYellow,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginBottom: 2,
+    transform: [{ rotate: '-2deg' }],
   },
-  title: {
+  tagText: {
     fontFamily: fonts.ui.extraBold,
-    fontSize: 26,
-    lineHeight: 30,
+    fontSize: 11,
+    letterSpacing: 1.4,
+    color: colors.ink,
+  },
+  spark: {
+    position: 'absolute',
+    width: 12,
+    height: 12,
+    borderRadius: 3,
+    backgroundColor: colors.brandYellow,
+    opacity: 0.7,
+  },
+  sparkOne: { top: 18, right: 18, transform: [{ rotate: '22deg' }] },
+  sparkTwo: { top: 54, right: 34, width: 8, height: 8, transform: [{ rotate: '-18deg' }] },
+  title: {
+    fontFamily: fonts.hand.bold,
+    fontSize: 34,
+    lineHeight: 36,
     color: colors.onPine,
   },
   blurb: {
@@ -121,16 +159,17 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     color: colors.onPineSoft,
   },
-  tiles: { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' },
+  tiles: { flexDirection: 'row', gap: 7, marginTop: 10, flexWrap: 'wrap' },
   tile: {
     width: 54,
     height: 54,
-    borderRadius: 13,
-    backgroundColor: 'rgba(255,255,255,0.94)',
+    borderRadius: 14,
+    backgroundColor: colors.shop.tile,
     alignItems: 'center',
     justifyContent: 'center',
+    transform: [{ rotate: '-1.5deg' }],
   },
-  moreTile: { backgroundColor: colors.onPine },
+  moreTile: { backgroundColor: colors.brandYellow, transform: [{ rotate: '2deg' }] },
   moreText: {
     fontFamily: fonts.ui.extraBold,
     fontSize: 16,
@@ -140,10 +179,15 @@ const styles = StyleSheet.create({
     marginTop: 12,
     height: 54,
     borderRadius: 999,
-    backgroundColor: colors.onPine,
+    backgroundColor: colors.brandYellow,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
+    shadowColor: colors.black,
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
   },
   buyDisabled: { opacity: 0.55 },
   buyPressed: { opacity: 0.85 },

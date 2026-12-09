@@ -89,7 +89,7 @@ That way decorating never gets in the way of everyday reading.
 - **Removing** it twists it off and fades it out in 180 ms.
 - With *Reduce Motion* on, all of these become simple fades.
 
-### 6.2 Stickers (note reactions)
+### 6.2 Stickers (note reactions — Starter only)
 | ID | Requirement |
 |---|---|
 |S-1 | Press and hold a note → sticker tray (sheet). Tap a sticker → it slaps onto the note. | 
@@ -97,7 +97,7 @@ That way decorating never gets in the way of everyday reading.
 | S-3 | One sticker of each kind per member per note. If another member adds the same kind, a count badge appears ("2"). Tapping your own sticker in the tray again peels it off. | 
 | S-4 | Tap a sticker → "Love from Dad and Lily". |
 |S-5 | Stickers expire with their note. They never send notifications. I
-|S-6 | Free set of 8 (Love, Got it, Done, Great, Haha, Thanks, Yum, On it). Packs add more kinds. | 
+|S-6 | Free set of 8 (Love, Got it, Done, Great, Haha, Thanks, Yum, On it). This is the only sticker set: paid packs are magnets only. |
 
 (Stickers keep corner slots so reactions stay readable and countable. Free placement applies to magnets only; see open question Q1.)
 
@@ -119,12 +119,12 @@ That way decorating never gets in the way of everyday reading.
 | Pack | Contents | Price |
 |---|---|---|
 | Starter | current magnets + 4 souvenirs + 8 stickers + 7 papers | Free |
-| Kitchen | 10 magnets, 6 stickers, recipe/gingham papers, cream door | $1.99 |
-| Japanese stationery | 8 magnets, 12 stickers, grid/kraft papers, 4 washi tapes, light door | $1.99 |
-| Cute originals | 12 magnets (Mochi the fridge cat & friends, 16 stickers, pastel papers, pink door | $1.99 |
-| Aesthetic | 6 magnets, 10 stickers, linen papers, brass clips, linen door | $1.99 |
-| Dorm life | 8 magnets, 10 stickers, legal-pad papers, navy door | $1.99 |
-| Festival (Diwali, Lunar New Year, Christmas...) | 6 magnets, 8 stickers, 3 papers, door | $0.99, Limited | 
+| Kitchen | 14 magnets, recipe/gingham papers, cream door | $1.99 |
+| Japanese stationery | 8 magnets, grid/kraft papers, 4 washi tapes, light door | $1.99 |
+| Cute originals | 18 magnets (Mochi the fridge cat & friends), pastel papers, pink door | $1.99 |
+| Aesthetic | 6 magnets, linen papers, brass clips, linen door | $1.99 |
+| Dorm life | 8 magnets, legal-pad papers, navy door | $1.99 |
+| Festival (Diwali, Lunar New Year, Christmas...) | 6 magnets, 3 papers, door | $0.99, Limited |
 | Every pack | all current themed packs + this year's festivals | $6.99 |
 
 ### 6.4 Ownership model
@@ -294,8 +294,8 @@ owns the pack, or a board shows a magnet from it. Images are cached on the devic
 {"light": "#FBEFDO", "base": "#F3E2B3", "shade": "#DCC791", "handle": "chrome", "titleInk": "#7A2E22" },
 "papers": [{ "id": "kitchen_recipe", "bg": "#FFFDF7", "ink": "#5A2A1E", "texture": "recipe", "fastener": "washi: kitchen_gingham" }],
 "magnets": ["kt_tomato", "kt_kettle", "kt_Lemon"],
-"stickers": ["kt_egg"],
-"preview": { "papers": [0,1,0,2,3], "decor": ["kt_tomato", "kt_kettle", "kt_Lemon", "kt_egg"] }
+"stickers": [],
+"preview": { "papers": [0,1,0,2,3], "decor": ["kt_tomato", "kt_kettle", "kt_Lemon"] }
 ```
 
 **Renderer building blocks** (ship these in Phase 0/1 so later packs are data-only):

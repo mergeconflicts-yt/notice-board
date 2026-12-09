@@ -33,6 +33,14 @@ const apiKey = Platform.OS === 'ios' ? IOS_KEY : Platform.OS === 'android' ? AND
 let configured = false;
 let configuring: Promise<boolean> | null = null;
 let identifiedUser: string | null = null;
+let identifying: Promise<void> | null = null;
+let identifyingFor: string | null = null;
+
+/** Wait for a pending `logIn` so a purchase is not charged to the anonymous
+ *  RevenueCat id. The webhook maps `app_user_id` (and aliases) to the profile. */
+async function awaitIdentity(): Promise<void> {
+  if (identifying) await identifying;
+}
 
 /** Whether this build has a public RevenueCat key for the current platform. */
 export function isStoreConfigured(): boolean {
@@ -65,14 +73,21 @@ export async function configureStore(appUserId?: string | null): Promise<boolean
     return false;
   }
 
-  if (appUserId && identifiedUser !== appUserId) {
-    try {
-      await Purchases.logIn(appUserId);
-      identifiedUser = appUserId;
-    } catch (e) {
-      if (__DEV__) console.warn('[purchases] logIn failed', e);
-    }
+  if (appUserId && identifiedUser !== appUserId && identifyingFor !== appUserId) {
+    identifyingFor = appUserId;
+    identifying = (async () => {
+      try {
+        await Purchases.logIn(appUserId);
+        identifiedUser = appUserId;
+      } catch (e) {
+        if (__DEV__) console.warn('[purchases] logIn failed', e);
+      } finally {
+        identifying = null;
+        identifyingFor = null;
+      }
+    })();
   }
+  await awaitIdentity();
   return true;
 }
 

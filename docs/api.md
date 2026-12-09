@@ -120,6 +120,8 @@ the last two entries can't both recompute `keep_until` from stale state.
 | `get_shop(p_renderer, p_region)` → `{categories, packs, hiddenForUpdate}` | any user | server-side visibility/sort; returns live packs plus hidden owned packs (`hidden: true`) for the Owned chip; featured bundles include `bundleItems` |
 | `get_pack_detail(p_pack_id, p_renderer, p_region)` → `{pack, art}` | any user | same visibility as `get_shop` (hidden owned packs open too); adds `spec` and every live/draft-visible art row |
 | `is_shop_tester()` | authenticated | policy helper for the `shop_testers` allow-list; drafts are visible only to these accounts |
+| `store_apply(p_user_id, p_product_ids, p_grant, p_source, p_txn, p_event_ms)` | service_role | RevenueCat webhook only: grants/revokes packs by store product, expands bundles, ignores older events |
+| `store_transfer(p_from, p_to, p_event_ms)` | service_role | RevenueCat webhook only: moves live store entitlements to the destination user |
 
 ### Photo uploads
 | Function | Access | Notes |
