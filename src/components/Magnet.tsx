@@ -81,7 +81,7 @@ export function Magnet({
           source={shadow}
           style={StyleSheet.absoluteFill}
           contentFit="contain"
-          cachePolicy="disk"
+          cachePolicy="memory-disk"
           accessible={false}
         />
       </Animated.View>
@@ -90,7 +90,7 @@ export function Magnet({
           source={body}
           style={StyleSheet.absoluteFill}
           contentFit="contain"
-          cachePolicy="disk"
+          cachePolicy="memory-disk"
           accessible={false}
         />
       </Animated.View>

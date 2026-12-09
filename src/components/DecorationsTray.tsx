@@ -1,5 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  BackHandler,
+  Easing,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, fonts } from '../theme';
 import { getPacks } from '../lib/api';
@@ -15,11 +25,82 @@ type Props = {
 };
 
 const CELL = 64;
+/** Cell box + gap, mirrored by `styles.cell`; used to size virtualised rows. */
+const CELL_W = 80;
+const CELL_GAP = 10;
+const SHEET_PAD = 18;
 
 function packLabel(packId: string): string {
   return packId
     .replace(/[_-]+/g, ' ')
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+/** One tappable thumbnail. Memoised so scrolled-in rows never re-render the
+ *  packs that are already on screen. */
+const TrayCell = memo(function TrayCell({
+  art,
+  onPlace,
+}: {
+  art: PackArt;
+  onPlace: (artId: string) => void;
+}) {
+  return (
+    <Pressable
+      onPress={() => onPlace(art.artId)}
+      style={styles.cell}
+      accessibilityRole="button"
+      accessibilityLabel={`Add ${art.label}`}
+    >
+      {/* Thumbnails never lift, so render them without Reanimated: the board's
+          `Magnet` would mount two animated views + a shared value per cell. */}
+      <MagnetArt art={art} size={CELL - 12} static />
+      <Text numberOfLines={1} style={styles.cellLabel}>
+        {art.label}
+      </Text>
+    </Pressable>
+  );
+});
+
+type Group = {
+  packId: string;
+  name: string;
+  magnets: PackArt[];
+  stickers: PackArt[];
+};
+
+type TrayRow =
+  | { key: string; kind: 'pack'; name: string }
+  | { key: string; kind: 'section'; name: string }
+  | { key: string; kind: 'cells'; items: PackArt[] };
+
+/** Flatten the pack → section → grid hierarchy into fixed-height list rows so
+ *  the tray can virtualise instead of mounting the whole catalogue at once. */
+function buildRows(groups: Group[], columns: number): TrayRow[] {
+  const rows: TrayRow[] = [];
+  groups.forEach((group) => {
+    rows.push({ key: `pack:${group.packId}`, kind: 'pack', name: group.name });
+    const sections = [
+      { id: 'magnets', name: 'Magnets', items: group.magnets },
+      { id: 'stickers', name: 'Stickers', items: group.stickers },
+    ];
+    sections.forEach((section) => {
+      if (section.items.length === 0) return;
+      rows.push({
+        key: `section:${group.packId}:${section.id}`,
+        kind: 'section',
+        name: section.name,
+      });
+      for (let start = 0; start < section.items.length; start += columns) {
+        rows.push({
+          key: `cells:${group.packId}:${section.id}:${start}`,
+          kind: 'cells',
+          items: section.items.slice(start, start + columns),
+        });
+      }
+    });
+  });
+  return rows;
 }
 
 /** Decorations tray (M-9, §6.1 interaction model): tap a magnet to drop it on
@@ -33,6 +114,8 @@ export function DecorationsTray({
   onOpenShop,
 }: Props) {
   const [packs, setPacks] = useState<Pack[]>([]);
+  const { width } = useWindowDimensions();
+
   useEffect(() => {
     if (!visible) return;
     let alive = true;
@@ -45,6 +128,14 @@ export function DecorationsTray({
       alive = false;
     };
   }, [visible]);
+
+  // Keep the cell callback stable across parent re-renders so memoised cells
+  // don't all invalidate every time the board state changes.
+  const onPlaceRef = useRef(onPlace);
+  useEffect(() => {
+    onPlaceRef.current = onPlace;
+  });
+  const place = useCallback((artId: string) => onPlaceRef.current(artId), []);
 
   const groups = useMemo(() => {
     const order = new Map(packs.map((pack, index) => [pack.id, index]));
@@ -70,30 +161,94 @@ export function DecorationsTray({
       });
   }, [art, packs]);
 
-  // Close this sheet before opening the shop: otherwise the modal stays on top
+  const columns = Math.max(
+    2,
+    Math.floor((width - SHEET_PAD * 2 + CELL_GAP) / (CELL_W + CELL_GAP)),
+  );
+  const rows = useMemo(() => buildRows(groups, columns), [groups, columns]);
+
+  const renderRow = useCallback(
+    ({ item }: { item: TrayRow }) => {
+      if (item.kind === 'pack') return <Text style={styles.packTitle}>{item.name}</Text>;
+      if (item.kind === 'section') return <Text style={styles.section}>{item.name}</Text>;
+      return (
+        <View style={styles.gridRow}>
+          {item.items.map((a) => (
+            <TrayCell key={a.artId} art={a} onPlace={place} />
+          ))}
+        </View>
+      );
+    },
+    [place],
+  );
+
+  // Render the sheet in the screen's own hierarchy rather than in a native
+  // `Modal`. Measured on device: the exact same thumbnails scroll smoothly in
+  // the shop's pack pages but stutter inside the modal, so the native modal
+  // host (its own presented view controller/window) is the difference, not the
+  // list content. In-tree this list behaves like any other app screen.
+  const [slide] = useState(() => new Animated.Value(0));
+  const closing = useRef(false);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  useEffect(() => {
+    if (!visible) return;
+    closing.current = false;
+    slide.setValue(0);
+    Animated.timing(slide, {
+      toValue: 1,
+      duration: 240,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [visible, slide]);
+
+  const requestClose = useCallback(() => {
+    if (closing.current) return;
+    closing.current = true;
+    Animated.timing(slide, {
+      toValue: 0,
+      duration: 180,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) onCloseRef.current();
+    });
+  }, [slide]);
+
+  // `Modal` gave us Android's back button for free; keep that behaviour.
+  useEffect(() => {
+    if (!visible) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      requestClose();
+      return true;
+    });
+    return () => sub.remove();
+  }, [visible, requestClose]);
+
+  // Close this sheet before opening the shop: otherwise the tray stays on top
   // of the pushed shop screen (and the board comes back still in decorate mode).
   const openShop = () => {
     onClose();
     onOpenShop();
   };
-  const cell = (a: PackArt) => (
-    <Pressable
-      key={a.artId}
-      onPress={() => onPlace(a.artId)}
-      style={styles.cell}
-      accessibilityRole="button"
-      accessibilityLabel={`Add ${a.label}`}
-    >
-      <MagnetArt art={a} size={CELL - 12} />
-      <Text numberOfLines={1} style={styles.cellLabel}>
-        {a.label}
-      </Text>
-    </Pressable>
-  );
+
+  if (!visible) return null;
+
+  const translateY = slide.interpolate({ inputRange: [0, 1], outputRange: [720, 0] });
+
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.scrim} onPress={onClose} />
-      <View style={styles.sheet}>
+    <View style={styles.overlay} accessibilityViewIsModal accessibilityLabel="Decorate">
+      <Pressable
+        style={styles.scrim}
+        onPress={requestClose}
+        accessibilityRole="button"
+        accessibilityLabel="Close the decorations tray"
+      />
+      <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
         <View style={styles.handle} />
         <View style={styles.header}>
           <Text style={styles.title}>Decorate</Text>
@@ -106,7 +261,7 @@ export function DecorationsTray({
             <MaterialCommunityIcons name="storefront-outline" size={16} color={colors.ink} />
             <Text style={styles.shopText}>Get more</Text>
           </Pressable>
-          <Pressable onPress={onClose} hitSlop={8} style={styles.doneBtn}>
+          <Pressable onPress={requestClose} hitSlop={8} style={styles.doneBtn}>
             <Text style={styles.doneText}>Done</Text>
           </Pressable>
         </View>
@@ -128,38 +283,33 @@ export function DecorationsTray({
             </Pressable>
           </View>
         ) : (
-          <ScrollView showsVerticalScrollIndicator={false}>
-            {groups.map((group) => (
-              <View key={group.packId}>
-                <Text style={styles.packTitle}>{group.name}</Text>
-                {group.magnets.length > 0 ? (
-                  <>
-                    <Text style={styles.section}>Magnets</Text>
-                    <View style={styles.grid}>{group.magnets.map(cell)}</View>
-                  </>
-                ) : null}
-                {group.stickers.length > 0 ? (
-                  <>
-                    <Text style={styles.section}>Stickers</Text>
-                    <View style={styles.grid}>{group.stickers.map(cell)}</View>
-                  </>
-                ) : null}
-              </View>
-            ))}
-          </ScrollView>
+          <FlatList
+            data={rows}
+            keyExtractor={(row) => row.key}
+            renderItem={renderRow}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.listContent}
+            // Keep only a screen and a half of rows mounted: the sheet is
+            // translucent over the live fridge, and every mounted thumbnail is
+            // another layer the compositor blends each frame.
+            initialNumToRender={10}
+            maxToRenderPerBatch={8}
+            windowSize={3}
+          />
         )}
-      </View>
-    </Modal>
+      </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   scrim: { flex: 1, backgroundColor: colors.scrim },
   sheet: {
     backgroundColor: colors.background,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    paddingHorizontal: 18,
+    paddingHorizontal: SHEET_PAD,
     paddingBottom: 28,
     maxHeight: '75%',
   },
@@ -210,13 +360,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandYellow,
   },
   emptyShopText: { fontFamily: fonts.ui.extraBold, fontSize: 15, color: colors.ink },
+  listContent: { paddingBottom: 8 },
   packTitle: {
     marginTop: 12,
     fontFamily: fonts.ui.extraBold,
     fontSize: 17,
     color: colors.ink,
   },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingBottom: 8 },
+  gridRow: { flexDirection: 'row', gap: CELL_GAP, marginBottom: CELL_GAP },
   section: {
     fontFamily: fonts.ui.bold,
     fontSize: 13,
@@ -227,7 +378,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   cell: {
-    width: 80,
+    width: CELL_W,
     alignItems: 'center',
     gap: 4,
     paddingVertical: 6,

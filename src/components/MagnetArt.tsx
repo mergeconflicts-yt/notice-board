@@ -16,6 +16,10 @@ type Props = {
   lift?: SharedValue<number>;
   /** Overrides the art label for accessibility. */
   label?: string;
+  /** Render at rest without Reanimated. Use in thumbnails/trays where the
+   *  item can never be picked up: skips the two animated views + shared value
+   *  that `Magnet` mounts per item. */
+  static?: boolean;
 };
 
 /**
@@ -24,12 +28,78 @@ type Props = {
  * vinyl that sit on the door with a small silhouette shadow and never lift.
  * Unknown art with no baked sources falls back to a labelled placeholder.
  */
-export function MagnetArt({ art, size, rotation = 0, lift, label }: Props) {
+export function MagnetArt({ art, size, rotation = 0, lift, label, static: isStatic }: Props) {
   // Hook must run unconditionally; static callers rest at 0.
   const resting = useSharedValue(0);
   const liftValue = lift ?? resting;
   const a11y = label ?? art?.label ?? 'Magnet';
   const sources = art ? artSources(art) : null;
+  const r = Math.max(-15, Math.min(15, rotation));
+  const k = size / 56;
+
+  // Static thumbnail: same resting pose as `Magnet` at lift 0, drawn with two
+  // plain images. No shared value, no animated style, no worklet wiring.
+  if (isStatic && sources) {
+    return (
+      <View
+        style={{ width: size, height: size }}
+        pointerEvents="none"
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={a11y}
+      >
+        {art?.kind === 'sticker' ? (
+          <>
+            <Image
+              source={sources.body}
+              style={[StyleSheet.absoluteFill, styles.stickerShadow]}
+              contentFit="contain"
+              cachePolicy="memory-disk"
+              tintColor="rgba(0,0,0,0.3)"
+              accessible={false}
+            />
+            <Image
+              source={sources.body}
+              style={StyleSheet.absoluteFill}
+              contentFit="contain"
+              cachePolicy="memory-disk"
+              accessible={false}
+            />
+          </>
+        ) : (
+          <>
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                { opacity: 0.5, transform: [{ translateX: 1.5 * k }, { translateY: 3 * k }] },
+              ]}
+              pointerEvents="none"
+            >
+              <Image
+                source={sources.shadow}
+                style={StyleSheet.absoluteFill}
+                contentFit="contain"
+                cachePolicy="memory-disk"
+                accessible={false}
+              />
+            </View>
+            <View
+              style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${r}deg` }] }]}
+              pointerEvents="none"
+            >
+              <Image
+                source={sources.body}
+                style={StyleSheet.absoluteFill}
+                contentFit="contain"
+                cachePolicy="memory-disk"
+                accessible={false}
+              />
+            </View>
+          </>
+        )}
+      </View>
+    );
+  }
 
   // Flat sticker: body only, with a small dark silhouette shadow. No lift.
   if (art?.kind === 'sticker' && sources) {
@@ -39,7 +109,7 @@ export function MagnetArt({ art, size, rotation = 0, lift, label }: Props) {
           source={sources.body}
           style={[StyleSheet.absoluteFill, styles.stickerShadow]}
           contentFit="contain"
-          cachePolicy="disk"
+          cachePolicy="memory-disk"
           tintColor="rgba(0,0,0,0.3)"
           accessible={false}
         />
@@ -47,7 +117,7 @@ export function MagnetArt({ art, size, rotation = 0, lift, label }: Props) {
           source={sources.body}
           style={StyleSheet.absoluteFill}
           contentFit="contain"
-          cachePolicy="disk"
+          cachePolicy="memory-disk"
           accessible={false}
         />
         <View accessible accessibilityRole="image" accessibilityLabel={a11y} style={StyleSheet.absoluteFill} />
