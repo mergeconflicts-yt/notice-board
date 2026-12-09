@@ -81,6 +81,16 @@ export function rwheel(cx, cy, r, tyre = '#2B2620', hub = 'url(#scSteel)') {
   `;
 }
 
+/** Regular five-sided patch (football panels, badges). */
+export function pentagon(cx = 20, cy = 20, r = 5, rotate = -90, fill = 'url(#scNavy)') {
+  const pts = [];
+  for (let i = 0; i < 5; i += 1) {
+    const angle = (rotate * Math.PI) / 180 + (i * Math.PI * 2) / 5;
+    pts.push(`${(cx + Math.cos(angle) * r).toFixed(2)},${(cy + Math.sin(angle) * r).toFixed(2)}`);
+  }
+  return `<path ${soft(`d="M${pts.join(' L')} Z"`)} fill="${fill}"/>`;
+}
+
 /** Two steam curves. */
 export function steam(x = 20, y = 10) {
   return `

@@ -312,6 +312,323 @@ on conflict (art_id) do update set
   type = excluded.type;
 
 -- ---------------------------------------------------------------------------
+-- Seasonal, game day and the collection bundle.
+--
+-- Local preview of the packs shown in the shop design reference. Catalogue
+-- rows for hosted are an admin-script task; this seed only runs on `db reset`.
+-- The festivals carry no sale window locally so they stay reviewable.
+-- ---------------------------------------------------------------------------
+insert into public.pack_catalog (
+  id, kind, name, blurb, status, sort, category_id, store_product_id,
+  price_label, spec, card_art, card_bg, card_tag, featured, min_renderer, assets_version
+)
+values (
+  'diwali',
+  'theme',
+  'Diwali',
+  'Diyas, marigolds and a sparkler for the festival of lights.',
+  'live',
+  10,
+  'seasonal',
+  'com.fridgeboard.diwali',
+  '$0.99',
+  $json${
+    "door": {
+      "light": "#8E3A5E",
+      "base": "#6B2A44",
+      "shade": "#4A1730",
+      "handle": "chrome",
+      "titleInk": "#FFF3E4",
+      "name": "Diya plum"
+    },
+    "papers": [
+      { "id": "marigold", "name": "Marigold", "bg": "#FFF1D2", "ink": "#6B4212", "texture": "plain" },
+      { "id": "toran_grid", "name": "Toran grid", "bg": "#FFF7E8", "ink": "#7A3A22", "texture": "grid" },
+      { "id": "diya_night", "name": "Diya night", "bg": "#3A1226", "ink": "#FFE8C8", "texture": "plain" }
+    ],
+    "magnets": ["dv_diya", "dv_marigold", "dv_lantern", "dv_rangoli", "dv_sparkler", "dv_ladoo"],
+    "stickers": [],
+    "preview": { "papers": [0, 1, 2] }
+  }$json$::jsonb,
+  array['dv_diya', 'dv_marigold'],
+  '#5A1E3A',
+  'Seasonal',
+  false,
+  1,
+  1
+)
+on conflict (id) do update set
+  kind = excluded.kind,
+  name = excluded.name,
+  blurb = excluded.blurb,
+  status = excluded.status,
+  sort = excluded.sort,
+  category_id = excluded.category_id,
+  store_product_id = excluded.store_product_id,
+  price_label = excluded.price_label,
+  spec = excluded.spec,
+  card_art = excluded.card_art,
+  card_bg = excluded.card_bg,
+  card_tag = excluded.card_tag,
+  featured = excluded.featured,
+  min_renderer = excluded.min_renderer,
+  assets_version = excluded.assets_version;
+
+insert into public.pack_catalog (
+  id, kind, name, blurb, status, sort, category_id, store_product_id,
+  price_label, spec, card_art, card_bg, card_tag, featured, min_renderer, assets_version
+)
+values (
+  'christmas',
+  'theme',
+  'Christmas morning',
+  'A tree, a wrapped gift and gingerbread for Christmas morning.',
+  'live',
+  20,
+  'seasonal',
+  'com.fridgeboard.christmas',
+  '$0.99',
+  $json${
+    "door": {
+      "light": "#2F7A52",
+      "base": "#22623F",
+      "shade": "#123A28",
+      "handle": "chrome",
+      "titleInk": "#FFF8E8",
+      "name": "Pine green"
+    },
+    "papers": [
+      { "id": "kraft_gift", "name": "Kraft gift", "bg": "#F3E3C8", "ink": "#5A3B22", "texture": "plain" },
+      { "id": "snow_grid", "name": "Snow grid", "bg": "#FBFDFF", "ink": "#2C4A5E", "texture": "grid" },
+      { "id": "candy_stripe", "name": "Candy stripe", "bg": "#FFF6F4", "ink": "#7E1A16", "texture": "gingham" }
+    ],
+    "magnets": ["cm_tree", "cm_gift", "cm_candycane", "cm_gingerbread", "cm_stocking", "cm_bauble", "cm_holly"],
+    "stickers": [],
+    "preview": { "papers": [2, 0, 1] }
+  }$json$::jsonb,
+  array['cm_tree', 'cm_gift'],
+  '#1F5A39',
+  'Seasonal',
+  false,
+  1,
+  1
+)
+on conflict (id) do update set
+  kind = excluded.kind,
+  name = excluded.name,
+  blurb = excluded.blurb,
+  status = excluded.status,
+  sort = excluded.sort,
+  category_id = excluded.category_id,
+  store_product_id = excluded.store_product_id,
+  price_label = excluded.price_label,
+  spec = excluded.spec,
+  card_art = excluded.card_art,
+  card_bg = excluded.card_bg,
+  card_tag = excluded.card_tag,
+  featured = excluded.featured,
+  min_renderer = excluded.min_renderer,
+  assets_version = excluded.assets_version;
+
+insert into public.pack_catalog (
+  id, kind, name, blurb, status, sort, category_id, store_product_id,
+  price_label, spec, card_art, card_bg, card_tag, featured, min_renderer, assets_version
+)
+values (
+  'new_year',
+  'theme',
+  'New Year countdown',
+  'Party hats, midnight confetti and a clock for the countdown.',
+  'live',
+  30,
+  'seasonal',
+  'com.fridgeboard.new_year',
+  '$0.99',
+  $json${
+    "door": {
+      "light": "#2E4C86",
+      "base": "#223A6B",
+      "shade": "#0E1B3A",
+      "handle": "chrome",
+      "titleInk": "#FFF4C2",
+      "name": "Midnight blue"
+    },
+    "papers": [
+      { "id": "midnight", "name": "Midnight", "bg": "#1E2A4A", "ink": "#F6E7B0", "texture": "plain" },
+      { "id": "confetti_grid", "name": "Confetti grid", "bg": "#FFFDF6", "ink": "#223A6B", "texture": "grid" },
+      { "id": "gold_ruled", "name": "Gold ruled", "bg": "#FFF9E8", "ink": "#6A4E14", "texture": "ruled" }
+    ],
+    "magnets": ["ny_hat", "ny_clock", "ny_balloon", "ny_popper", "ny_noisemaker", "ny_newyear"],
+    "stickers": [],
+    "preview": { "papers": [0, 1, 2] }
+  }$json$::jsonb,
+  array['ny_hat', 'ny_clock'],
+  '#223A6B',
+  'Seasonal',
+  false,
+  1,
+  1
+)
+on conflict (id) do update set
+  kind = excluded.kind,
+  name = excluded.name,
+  blurb = excluded.blurb,
+  status = excluded.status,
+  sort = excluded.sort,
+  category_id = excluded.category_id,
+  store_product_id = excluded.store_product_id,
+  price_label = excluded.price_label,
+  spec = excluded.spec,
+  card_art = excluded.card_art,
+  card_bg = excluded.card_bg,
+  card_tag = excluded.card_tag,
+  featured = excluded.featured,
+  min_renderer = excluded.min_renderer,
+  assets_version = excluded.assets_version;
+
+insert into public.pack_catalog (
+  id, kind, name, blurb, status, sort, category_id, store_product_id,
+  price_label, spec, card_art, card_bg, card_tag, featured, min_renderer, assets_version
+)
+values (
+  'football',
+  'theme',
+  'Matchday football',
+  'A ball, scarf and trophy for match day on the fridge.',
+  'live',
+  10,
+  'dad',
+  'com.fridgeboard.football',
+  '$1.99',
+  $json${
+    "door": {
+      "light": "#439B4A",
+      "base": "#2F7A3A",
+      "shade": "#1F6330",
+      "handle": "chrome",
+      "titleInk": "#FFFDF6",
+      "name": "Matchday green"
+    },
+    "papers": [
+      { "id": "team_sheet", "name": "Team sheet", "bg": "#FFFDF6", "ink": "#1F3566", "texture": "ruled" },
+      { "id": "programme", "name": "Programme", "bg": "#F3DDB4", "ink": "#5A4020", "texture": "grid" },
+      { "id": "pitch", "name": "Pitch", "bg": "#EAF6E4", "ink": "#1F6330", "texture": "plain" }
+    ],
+    "magnets": [
+      "fb_ball", "fb_jersey", "fb_whistle", "fb_scarf", "fb_foamfinger",
+      "fb_ticket", "fb_boot", "fb_trophy", "fb_cap", "fb_pennant"
+    ],
+    "stickers": [],
+    "preview": { "papers": [1, 0, 2] }
+  }$json$::jsonb,
+  array['fb_ball', 'fb_jersey'],
+  '#DCEFD9',
+  'Sport',
+  false,
+  1,
+  1
+)
+on conflict (id) do update set
+  kind = excluded.kind,
+  name = excluded.name,
+  blurb = excluded.blurb,
+  status = excluded.status,
+  sort = excluded.sort,
+  category_id = excluded.category_id,
+  store_product_id = excluded.store_product_id,
+  price_label = excluded.price_label,
+  spec = excluded.spec,
+  card_art = excluded.card_art,
+  card_bg = excluded.card_bg,
+  card_tag = excluded.card_tag,
+  featured = excluded.featured,
+  min_renderer = excluded.min_renderer,
+  assets_version = excluded.assets_version;
+
+-- Featured bundle: every pack that is actually in the catalogue today.
+insert into public.pack_catalog (
+  id, kind, name, blurb, status, sort, category_id, store_product_id,
+  price_label, spec, card_art, card_bg, card_tag, featured, min_renderer,
+  assets_version, bundle_of
+)
+values (
+  'collection',
+  'bundle',
+  'Complete collection',
+  'All 8 packs, plus every new pack we release.',
+  'live',
+  0,
+  null,
+  'com.fridgeboard.collection',
+  '$7.99',
+  '{}'::jsonb,
+  null,
+  '#1F1F19',
+  null,
+  true,
+  2,
+  1,
+  array['starter', 'star_chart', 'kitchen', 'cute', 'diwali', 'christmas', 'new_year', 'football']
+)
+on conflict (id) do update set
+  kind = excluded.kind,
+  name = excluded.name,
+  blurb = excluded.blurb,
+  status = excluded.status,
+  sort = excluded.sort,
+  category_id = excluded.category_id,
+  store_product_id = excluded.store_product_id,
+  price_label = excluded.price_label,
+  spec = excluded.spec,
+  card_art = excluded.card_art,
+  card_bg = excluded.card_bg,
+  card_tag = excluded.card_tag,
+  featured = excluded.featured,
+  min_renderer = excluded.min_renderer,
+  assets_version = excluded.assets_version,
+  bundle_of = excluded.bundle_of;
+
+insert into public.pack_art (art_id, pack_id, kind, label, path, status, sort, type)
+values
+  ('dv_diya', 'diwali', 'magnet', 'Clay diya', 'packs/diwali/v1/dv_diya@3x.webp', 'live', 10, 'object'),
+  ('dv_marigold', 'diwali', 'magnet', 'Marigold', 'packs/diwali/v1/dv_marigold@3x.webp', 'live', 20, 'object'),
+  ('dv_lantern', 'diwali', 'magnet', 'Paper lantern', 'packs/diwali/v1/dv_lantern@3x.webp', 'live', 30, 'object'),
+  ('dv_rangoli', 'diwali', 'magnet', 'Rangoli', 'packs/diwali/v1/dv_rangoli@3x.webp', 'live', 40, 'object'),
+  ('dv_sparkler', 'diwali', 'magnet', 'Sparkler', 'packs/diwali/v1/dv_sparkler@3x.webp', 'live', 50, 'object'),
+  ('dv_ladoo', 'diwali', 'magnet', 'Ladoo tray', 'packs/diwali/v1/dv_ladoo@3x.webp', 'live', 60, 'object'),
+  ('cm_tree', 'christmas', 'magnet', 'Christmas tree', 'packs/christmas/v1/cm_tree@3x.webp', 'live', 10, 'object'),
+  ('cm_gift', 'christmas', 'magnet', 'Wrapped gift', 'packs/christmas/v1/cm_gift@3x.webp', 'live', 20, 'object'),
+  ('cm_candycane', 'christmas', 'magnet', 'Candy cane', 'packs/christmas/v1/cm_candycane@3x.webp', 'live', 30, 'object'),
+  ('cm_gingerbread', 'christmas', 'magnet', 'Gingerbread', 'packs/christmas/v1/cm_gingerbread@3x.webp', 'live', 40, 'object'),
+  ('cm_stocking', 'christmas', 'magnet', 'Stocking', 'packs/christmas/v1/cm_stocking@3x.webp', 'live', 50, 'object'),
+  ('cm_bauble', 'christmas', 'magnet', 'Bauble', 'packs/christmas/v1/cm_bauble@3x.webp', 'live', 60, 'object'),
+  ('cm_holly', 'christmas', 'magnet', 'Holly', 'packs/christmas/v1/cm_holly@3x.webp', 'live', 70, 'object'),
+  ('ny_hat', 'new_year', 'magnet', 'Party hat', 'packs/new_year/v1/ny_hat@3x.webp', 'live', 10, 'object'),
+  ('ny_clock', 'new_year', 'magnet', 'Midnight clock', 'packs/new_year/v1/ny_clock@3x.webp', 'live', 20, 'object'),
+  ('ny_balloon', 'new_year', 'magnet', 'Balloon', 'packs/new_year/v1/ny_balloon@3x.webp', 'live', 30, 'object'),
+  ('ny_popper', 'new_year', 'magnet', 'Confetti popper', 'packs/new_year/v1/ny_popper@3x.webp', 'live', 40, 'object'),
+  ('ny_noisemaker', 'new_year', 'magnet', 'Party blower', 'packs/new_year/v1/ny_noisemaker@3x.webp', 'live', 50, 'object'),
+  ('ny_newyear', 'new_year', 'magnet', 'New Year', 'packs/new_year/v1/ny_newyear@3x.webp', 'live', 60, 'badge'),
+  ('fb_ball', 'football', 'magnet', 'Football', 'packs/football/v1/fb_ball@3x.webp', 'live', 10, 'object'),
+  ('fb_jersey', 'football', 'magnet', 'Team shirt', 'packs/football/v1/fb_jersey@3x.webp', 'live', 20, 'object'),
+  ('fb_whistle', 'football', 'magnet', 'Whistle', 'packs/football/v1/fb_whistle@3x.webp', 'live', 30, 'object'),
+  ('fb_scarf', 'football', 'magnet', 'Scarf', 'packs/football/v1/fb_scarf@3x.webp', 'live', 40, 'object'),
+  ('fb_foamfinger', 'football', 'magnet', 'Foam finger', 'packs/football/v1/fb_foamfinger@3x.webp', 'live', 50, 'object'),
+  ('fb_ticket', 'football', 'magnet', 'Match ticket', 'packs/football/v1/fb_ticket@3x.webp', 'live', 60, 'object'),
+  ('fb_boot', 'football', 'magnet', 'Football boot', 'packs/football/v1/fb_boot@3x.webp', 'live', 70, 'object'),
+  ('fb_trophy', 'football', 'magnet', 'Trophy', 'packs/football/v1/fb_trophy@3x.webp', 'live', 80, 'object'),
+  ('fb_cap', 'football', 'magnet', 'Team cap', 'packs/football/v1/fb_cap@3x.webp', 'live', 90, 'object'),
+  ('fb_pennant', 'football', 'magnet', 'Pennant', 'packs/football/v1/fb_pennant@3x.webp', 'live', 100, 'object')
+on conflict (art_id) do update set
+  pack_id = excluded.pack_id,
+  kind = excluded.kind,
+  label = excluded.label,
+  path = excluded.path,
+  status = excluded.status,
+  sort = excluded.sort,
+  type = excluded.type;
+
+-- ---------------------------------------------------------------------------
 -- Local testing only: every account can use every pack.
 --
 -- Ownership is enforced in the database (`board_can_use`, `set_board_theme`,

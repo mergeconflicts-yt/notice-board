@@ -14,7 +14,7 @@ export const OUTLINE = 'stroke="#282620" stroke-width="1.5" stroke-linejoin="rou
 // stroked with OUTLINE so the bake script only has to add the filter.
 const o = (attrs) => `${attrs} ${OUTLINE}`;
 
-import { beadRing, burst, khi, soft, sparkle, star5 } from './helpers.mjs';
+import { beadRing, burst, khi, pentagon, soft, sparkle, star5 } from './helpers.mjs';
 
 export const PACKS = [
   { id: 'starter', name: 'Starter', kind: 'theme' },
@@ -24,6 +24,10 @@ export const PACKS = [
   { id: 'cute', name: 'Cute originals', kind: 'theme' },
   { id: 'aesthetic', name: 'Aesthetic', kind: 'theme' },
   { id: 'dorm', name: 'Dorm life', kind: 'theme' },
+  { id: 'diwali', name: 'Diwali', kind: 'theme' },
+  { id: 'christmas', name: 'Christmas morning', kind: 'theme' },
+  { id: 'new_year', name: 'New Year countdown', kind: 'theme' },
+  { id: 'football', name: 'Matchday football', kind: 'theme' },
   { id: 'travel_in', name: 'India', kind: 'travel' },
   { id: 'travel_tw', name: 'Taiwan', kind: 'travel' },
   { id: 'travel_jp', name: 'Japan', kind: 'travel' },
@@ -753,6 +757,574 @@ const MAGNETS_ART = [
       <circle ${soft('cx="20" cy="20" r="13"')} fill="url(#cuPinkRadial)"/>
       <ellipse cx="20" cy="28.4" rx="8.6" ry="2.6" fill="#A9536D" opacity=".22"/>
       ${khi(15.4, 14, 4.6, 3.4, 0.8)}
+    `,
+  },
+
+  // --- Diwali --------------------------------------------------------------
+  {
+    id: 'dv_diya',
+    pack: 'diwali',
+    label: 'Clay diya',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <path ${soft('d="M7.4 23.4 Q20 20.8 32.6 23.4 Q31 30.6 20 32.6 Q9 30.6 7.4 23.4 Z"')} fill="url(#dvClay)"/>
+      <path ${soft('d="M31.6 23.6 Q36.8 21.8 38.2 18.6 L33.4 19.3 Q31.4 21.2 30.4 23.6 Z"')} fill="url(#dvClay)"/>
+      <ellipse ${soft('cx="20" cy="23.5" rx="12.4" ry="2.7"')} fill="url(#dvBrass)"/>
+      <ellipse cx="20" cy="23.5" rx="9.4" ry="1.7" fill="#6E4214"/>
+      <path d="M32.2 19.6 Q33.4 17.4 33.7 15.9" stroke="#3A2A20" stroke-width=".9" stroke-linecap="round"/>
+      <path ${soft('d="M33.7 17 C32 13 34.6 9.4 37 7.4 C38 11.4 36.4 15 33.7 17 Z"')} fill="url(#dvFlame)"/>
+      <path d="M34.5 15.4 C33.7 12.8 35 10.6 36.2 9.4 C36.6 12 35.7 14.2 34.5 15.4 Z" fill="#FFF7CE" opacity=".85"/>
+      <circle cx="12.4" cy="26.4" r=".9" fill="#8E5A20" opacity=".55"/>
+      <circle cx="17" cy="27.5" r=".9" fill="#8E5A20" opacity=".55"/>
+      <circle cx="21.6" cy="27.8" r=".9" fill="#8E5A20" opacity=".55"/>
+      <circle cx="26.2" cy="26.8" r=".9" fill="#8E5A20" opacity=".55"/>
+      ${khi(13.2, 22.2, 4, 1.2, 0.5)}
+    `,
+  },
+  {
+    id: 'dv_marigold',
+    pack: 'diwali',
+    label: 'Marigold',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <path d="M20 21.4 V35.6" stroke="url(#dvLeaf)" stroke-width="1.6" stroke-linecap="round"/>
+      <path ${soft('d="M20 29.4 C13.4 28.4 10.2 24.6 9.6 21 C14.8 20.8 19.2 23.6 20 28 Z"')} fill="url(#dvLeaf)"/>
+      <path ${soft('d="M20 31 C26.2 30 29.6 26.8 30.4 23 C25.4 22.8 21.2 25.2 20 29.4 Z"')} fill="url(#dvLeaf)"/>
+      ${Array.from({ length: 9 }, (_, i) => `<ellipse ${soft(`cx="20" cy="9.6" rx="3.5" ry="5.4" transform="rotate(${i * 40} 20 17)"`)} fill="url(#dvMarigoldRadial)"/>`).join('\n      ')}
+      <circle ${soft('cx="20" cy="17" r="4.6"')} fill="#E08A14"/>
+      <circle cx="20" cy="17" r="2.7" fill="#B85E08"/>
+      <circle cx="19.2" cy="16.2" r=".8" fill="#F7C95A" opacity=".8"/>
+      ${khi(16.4, 8.6, 1.8, 1, 0.55)}
+    `,
+  },
+  {
+    id: 'dv_lantern',
+    pack: 'diwali',
+    label: 'Paper lantern',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <path d="M20 2.6 V8" stroke="#8C5A14" stroke-width="1.1" stroke-linecap="round"/>
+      <circle cx="20" cy="7.6" r="1.3" fill="url(#dvBrass)"/>
+      <path ${soft('d="M20 9 L31.6 18.6 L20 31.4 L8.4 18.6 Z"')} fill="url(#dvPlum)"/>
+      <path ${soft('d="M20 11.4 L28.8 18.6 L20 28.4 L11.2 18.6 Z"')} fill="url(#dvBrass)"/>
+      <path ${soft('d="M20 14 L25.6 18.6 L20 25 L14.4 18.6 Z"')} fill="url(#dvMarigoldRadial)"/>
+      <path d="M20 9 V31.4 M8.4 18.6 H31.6" stroke="rgba(255,240,200,.4)" stroke-width=".7"/>
+      <circle cx="20" cy="18.6" r="1.6" fill="#8E3A21"/>
+      <path d="M20 31.4 V34.4" stroke="#8C5A14" stroke-width="1" stroke-linecap="round"/>
+      <path d="M20 34.2 v2.6 M17.8 34.2 v1.7 M22.2 34.2 v1.7" stroke="url(#dvBrass)" stroke-width="1.2" stroke-linecap="round"/>
+      ${khi(15, 14.4, 3.2, 1.4, 0.55)}
+    `,
+  },
+  {
+    id: 'dv_rangoli',
+    pack: 'diwali',
+    label: 'Rangoli',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <circle ${soft('cx="20" cy="20" r="17"')} fill="url(#dvPlum)"/>
+      <circle cx="20" cy="20" r="14.6" fill="none" stroke="url(#dvBrass)" stroke-width="1.3"/>
+      ${Array.from({ length: 12 }, (_, i) => `<ellipse ${soft(`cx="20" cy="9.4" rx="2.7" ry="4.4" transform="rotate(${i * 30} 20 20)"`)} fill="url(#dvMarigoldRadial)"/>`).join('\n      ')}
+      <circle ${soft('cx="20" cy="20" r="9.2"')} fill="url(#dvCream)"/>
+      <circle ${soft('cx="20" cy="20" r="6.6"')} fill="url(#dvMarigoldRadial)"/>
+      <circle ${soft('cx="20" cy="20" r="3.1"')} fill="url(#dvPlum)"/>
+      <circle cx="20" cy="20" r="1.2" fill="url(#dvBrass)"/>
+      ${Array.from({ length: 8 }, (_, i) => {
+        const a = (i * 45 * Math.PI) / 180;
+        return `<circle cx="${(20 + Math.cos(a) * 12).toFixed(2)}" cy="${(20 + Math.sin(a) * 12).toFixed(2)}" r=".8" fill="#FFEFC4" opacity=".85"/>`;
+      }).join('\n      ')}
+      ${khi(12, 13, 4, 2, 0.35)}
+    `,
+  },
+  {
+    id: 'dv_sparkler',
+    pack: 'diwali',
+    label: 'Sparkler',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <rect ${soft('x="18.9" y="16" width="2.2" height="18" rx="1.1"')} fill="url(#scSteel)"/>
+      ${Array.from({ length: 10 }, (_, i) => {
+        const a = ((i * 36 - 90) * Math.PI) / 180;
+        const x1 = 20 + Math.cos(a) * 4;
+        const y1 = 14 + Math.sin(a) * 4;
+        const x2 = 20 + Math.cos(a) * 10.6;
+        const y2 = 14 + Math.sin(a) * 10.6;
+        return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)}" stroke="${i % 2 ? '#FFE08A' : '#F7B23B'}" stroke-width="1.2" stroke-linecap="round"/>`;
+      }).join('\n      ')}
+      ${sparkle(20, 4.2, 2.4, '#FFF9D8')}
+      ${sparkle(31.4, 9.4, 1.8, '#FFE08A')}
+      ${sparkle(8.6, 9.6, 1.6, '#FFE08A')}
+      <circle cx="20" cy="14" r="3.6" fill="#FFF9D8"/>
+      <circle cx="20" cy="14" r="2" fill="#FFC93C"/>
+      ${khi(17.6, 26, 1, 4.4, 0.6)}
+    `,
+  },
+  {
+    id: 'dv_ladoo',
+    pack: 'diwali',
+    label: 'Ladoo tray',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <ellipse ${soft('cx="20" cy="31.4" rx="13.8" ry="3.2"')} fill="url(#dvBrass)"/>
+      <ellipse cx="20" cy="30.8" rx="11" ry="2" fill="#B8860B" opacity=".45"/>
+      <circle ${soft('cx="12.8" cy="23.8" r="5.4"')} fill="url(#dvMarigoldRadial)"/>
+      <circle ${soft('cx="20" cy="21.2" r="5.8"')} fill="url(#dvMarigoldRadial)"/>
+      <circle ${soft('cx="27.2" cy="23.8" r="5.4"')} fill="url(#dvMarigoldRadial)"/>
+      ${Array.from({ length: 10 }, (_, i) => {
+        const a = (i * 36 * Math.PI) / 180;
+        const x = 20 + Math.cos(a) * 3.2;
+        const y = 20 + Math.sin(a) * 3.2;
+        return `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r=".55" fill="#B85E08"/>`;
+      }).join('\n      ')}
+      <circle cx="12" cy="21.8" r=".65" fill="#4F9A44"/>
+      <circle cx="27.8" cy="21.6" r=".65" fill="#4F9A44"/>
+      <circle cx="20" cy="17.2" r=".7" fill="#4F9A44"/>
+      ${khi(17.4, 15, 2.6, 1.5, 0.7)}
+      ${khi(10.2, 21.4, 1.8, 1.1, 0.6)}
+      ${khi(25, 21.4, 1.8, 1.1, 0.6)}
+    `,
+  },
+
+  // --- Christmas morning ---------------------------------------------------
+  {
+    id: 'cm_tree',
+    pack: 'christmas',
+    label: 'Christmas tree',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <rect ${soft('x="18.3" y="29.6" width="3.4" height="6.2" rx="1"')} fill="url(#cmGinger)"/>
+      <path ${soft('d="M20 21 L33 34 H7 Z"')} fill="url(#cmPine)"/>
+      <path ${soft('d="M20 14 L30.4 26 H9.6 Z"')} fill="url(#cmPine)"/>
+      <path ${soft('d="M20 7.8 L27.4 18.4 H12.6 Z"')} fill="url(#cmPine)"/>
+      ${star5(20, 5.6, 3.6, 1.5, 'url(#scGold)')}
+      <circle cx="14" cy="29" r="1.5" fill="url(#cmRed)"/>
+      <circle cx="25" cy="30.4" r="1.5" fill="url(#scGold)"/>
+      <circle cx="22.6" cy="22" r="1.3" fill="url(#cmRed)"/>
+      <circle cx="17.4" cy="16.6" r="1.1" fill="url(#scGold)"/>
+      <circle cx="11.4" cy="32" r="1.1" fill="url(#scGold)"/>
+      <circle cx="29" cy="32.4" r="1.1" fill="url(#cmCream)"/>
+      ${khi(15.4, 11.6, 2.2, 1.2, 0.35)}
+    `,
+  },
+  {
+    id: 'cm_gift',
+    pack: 'christmas',
+    label: 'Wrapped gift',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <rect ${soft('x="8.6" y="19.4" width="22.8" height="14.8" rx="2"')} fill="url(#cmRed)"/>
+      <rect ${soft('x="7" y="14.6" width="26" height="6.4" rx="2"')} fill="url(#cmRed)"/>
+      <rect x="18.2" y="14.6" width="3.6" height="19.6" fill="url(#scGold)"/>
+      <rect x="7" y="21.4" width="26" height="3.6" fill="url(#scGold)"/>
+      <path ${soft('d="M20 14.6 C15.6 14.6 12.6 10.4 15 7.8 C17.6 5 20 8.8 20 11.6 Z"')} fill="url(#scGold)"/>
+      <path ${soft('d="M20 14.6 C24.4 14.6 27.4 10.4 25 7.8 C22.4 5 20 8.8 20 11.6 Z"')} fill="url(#scGold)"/>
+      <circle ${soft('cx="20" cy="13.4" r="2.2"')} fill="url(#scGold)"/>
+      <circle cx="12" cy="26.4" r=".7" fill="#FFFDF6" opacity=".5"/>
+      <circle cx="16.4" cy="30.4" r=".7" fill="#FFFDF6" opacity=".5"/>
+      <circle cx="26.8" cy="25.6" r=".7" fill="#FFFDF6" opacity=".5"/>
+      <circle cx="29.4" cy="30" r=".7" fill="#FFFDF6" opacity=".5"/>
+      ${khi(10.6, 16.6, 3, 1.2, 0.55)}
+    `,
+  },
+  {
+    id: 'cm_candycane',
+    pack: 'christmas',
+    label: 'Candy cane',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <path d="M21 35 V15.4 Q21 8.6 27.6 8.6 Q34 8.6 34 15" fill="none" stroke="rgba(70,45,20,.38)" stroke-width="7.1"/>
+      <path d="M21 35 V15.4 Q21 8.6 27.6 8.6 Q34 8.6 34 15" fill="none" stroke="url(#cmCream)" stroke-width="6.2" stroke-linecap="round"/>
+      <path d="M21 35 V15.4 Q21 8.6 27.6 8.6 Q34 8.6 34 15" fill="none" stroke="url(#cmRed)" stroke-width="6.2" stroke-linecap="butt" stroke-dasharray="3.2 3.6"/>
+      <path d="M19 33.4 V16 Q19 11.6 22 9.8" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="1.2" stroke-linecap="round"/>
+      ${khi(30.8, 9.8, 1.6, .9, 0.7)}
+    `,
+  },
+  {
+    id: 'cm_gingerbread',
+    pack: 'christmas',
+    label: 'Gingerbread',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <path d="M14.6 20.6 L7.6 25.6" stroke="url(#cmGinger)" stroke-width="4.6" stroke-linecap="round"/>
+      <path d="M25.4 20.6 L32.4 25.6" stroke="url(#cmGinger)" stroke-width="4.6" stroke-linecap="round"/>
+      <path d="M16.8 28.6 L15.2 34.6" stroke="url(#cmGinger)" stroke-width="4.6" stroke-linecap="round"/>
+      <path d="M23.2 28.6 L24.8 34.6" stroke="url(#cmGinger)" stroke-width="4.6" stroke-linecap="round"/>
+      <path ${soft('d="M14.6 17.4 Q20 15.4 25.4 17.4 L26.4 27.6 Q20 30 13.6 27.6 Z"')} fill="url(#cmGinger)"/>
+      <circle ${soft('cx="20" cy="10.8" r="5.6"')} fill="url(#cmGinger)"/>
+      <path d="M9.6 24.4 l1.2 -1.3 1.2 1.3 M10.4 27.2 l1.2 -1.3 1.2 1.3" fill="none" stroke="#FFFCF3" stroke-width="1" stroke-linecap="round"/>
+      <path d="M30.4 24.4 l-1.2 -1.3 -1.2 1.3 M29.6 27.2 l-1.2 -1.3 -1.2 1.3" fill="none" stroke="#FFFCF3" stroke-width="1" stroke-linecap="round"/>
+      <path d="M16 33.4 h2.4 M22.8 33.4 h2.4" stroke="#FFFCF3" stroke-width="1.4" stroke-linecap="round"/>
+      <circle cx="18" cy="10.4" r=".75" fill="#3E2312"/>
+      <circle cx="22" cy="10.4" r=".75" fill="#3E2312"/>
+      <path d="M18.4 12.6 q1.6 1.4 3.2 0" fill="none" stroke="#3E2312" stroke-width=".9" stroke-linecap="round"/>
+      <circle cx="16.2" cy="11.8" r="1.1" fill="#F08A80" opacity=".5"/>
+      <circle cx="23.8" cy="11.8" r="1.1" fill="#F08A80" opacity=".5"/>
+      <circle cx="20" cy="21.4" r="1" fill="#C8392F"/>
+      <circle cx="20" cy="24.6" r="1" fill="#2C6B2B"/>
+      ${khi(16.8, 8.2, 2, 1.1, 0.6)}
+    `,
+  },
+  {
+    id: 'cm_stocking',
+    pack: 'christmas',
+    label: 'Stocking',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <path d="M29 6 Q33 8 29 11.4" stroke="url(#cmCream)" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <path ${soft('d="M13 14.4 H28 V24.2 C28 29.4 25 32.4 20 32.4 H12 C9.4 32.4 8 30.4 8 28 C8 25.4 10 24.2 13 24.2 Z"')} fill="url(#cmRed)"/>
+      <rect ${soft('x="11.6" y="8.6" width="18.2" height="6.8" rx="2.4"')} fill="url(#cmCream)"/>
+      <ellipse cx="25" cy="28" rx="3.4" ry="2.6" fill="#E8D6B4"/>
+      <ellipse cx="10.6" cy="27.4" rx="2.6" ry="2.2" fill="#E8D6B4"/>
+      <g stroke="#FFFCF3" stroke-width=".9" stroke-linecap="round">
+        <path d="M20 16 V22.2 M17.2 17.5 L22.8 20.7 M22.8 17.5 L17.2 20.7"/>
+      </g>
+      <circle cx="20" cy="17.4" r=".9" fill="#FFFCF3"/>
+      ${khi(14.4, 11, 3.4, 1.4, 0.6)}
+      ${khi(13.6, 20, 1.4, 3, 0.35)}
+    `,
+  },
+  {
+    id: 'cm_bauble',
+    pack: 'christmas',
+    label: 'Bauble',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <path d="M20 3.4 V6.2" stroke="#8C6A14" stroke-width="1.2" stroke-linecap="round"/>
+      <circle cx="20" cy="6.2" r="1.6" fill="none" stroke="url(#scSteel)" stroke-width=".9"/>
+      <rect ${soft('x="17.3" y="7" width="5.4" height="4.2" rx="1.2"')} fill="url(#scSteel)"/>
+      <circle ${soft('cx="20" cy="21.6" r="12.6"')} fill="url(#cmRed)"/>
+      <path d="M9.2 16.4 Q20 22.8 30.8 16.4" fill="none" stroke="url(#scGold)" stroke-width="1.8" opacity=".9"/>
+      <path d="M8.4 24.2 Q20 29.2 31.6 24.2" fill="none" stroke="url(#scGold)" stroke-width="1.8" opacity=".9"/>
+      <g stroke="#FFFCF3" stroke-width=".9" stroke-linecap="round">
+        <path d="M20 17.6 V25.6 M16.6 19.6 L23.4 23.6 M23.4 19.6 L16.6 23.6"/>
+      </g>
+      ${khi(14.6, 14.2, 4.2, 2.6, 0.55)}
+    `,
+  },
+  {
+    id: 'cm_holly',
+    pack: 'christmas',
+    label: 'Holly',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <path ${soft('d="M20 21 C14 19.6 9.6 14 10.4 6.6 C16.2 7.2 20 13 20 21 Z"')} fill="url(#cmPine)"/>
+      <path ${soft('d="M20.4 21 C26.4 19.6 30.8 14 30 6.6 C24.2 7.2 20.4 13 20.4 21 Z"')} fill="url(#cmPine)"/>
+      <path ${soft('d="M20 22.4 C20 15.6 24.4 10.4 31 10.6 C30.4 17.4 25.6 22 20 22.4 Z"')} fill="url(#cmPine)"/>
+      <path d="M15 13 L17.4 16 M13.4 9.4 L16.4 12" stroke="#2C6B2B" stroke-width=".7" opacity=".7"/>
+      <circle ${soft('cx="15" cy="24" r="3.2"')} fill="url(#cmRed)"/>
+      <circle ${soft('cx="25" cy="24" r="3.2"')} fill="url(#cmRed)"/>
+      <circle ${soft('cx="20" cy="26.6" r="3"')} fill="url(#cmRed)"/>
+      <circle cx="14" cy="23" r=".9" fill="#F7B6B0" opacity=".7"/>
+      <circle cx="24" cy="23" r=".9" fill="#F7B6B0" opacity=".7"/>
+      ${khi(12, 10, 2, 3, 0.25)}
+    `,
+  },
+
+  // --- New Year countdown --------------------------------------------------
+  {
+    id: 'ny_hat',
+    pack: 'new_year',
+    label: 'Party hat',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <path ${soft('d="M20 7.4 Q16 7.6 14.4 12 L9.4 28.6 Q20 33.4 30.6 28.6 L25.6 12 Q24 8.2 20 7.4 Z"')} fill="url(#nyPurple)"/>
+      <path d="M15.2 15.6 Q20 18.4 24.8 15.6" fill="none" stroke="url(#nyGold)" stroke-width="2.2"/>
+      <path d="M12.4 22 Q20 25 27.6 22" fill="none" stroke="url(#nyGold)" stroke-width="2.2"/>
+      <path d="M10.4 27 Q20 30.4 29.6 27" fill="none" stroke="url(#nyGold)" stroke-width="2.2"/>
+      <ellipse ${soft('cx="20" cy="28.8" rx="11.4" ry="2.6"')} fill="url(#nyGold)"/>
+      <circle ${soft('cx="20" cy="5.4" r="3.2"')} fill="url(#nyTeal)"/>
+      ${sparkle(30.6, 9.4, 1.8, '#FFF4C2')}
+      ${sparkle(9.2, 13.4, 1.4, '#FFC2D0')}
+      ${khi(17, 11, 2, 4, 0.5)}
+    `,
+  },
+  {
+    id: 'ny_clock',
+    pack: 'new_year',
+    label: 'Midnight clock',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <circle ${soft('cx="12" cy="6.6" r="3.2"')} fill="url(#nyGold)"/>
+      <circle ${soft('cx="28" cy="6.6" r="3.2"')} fill="url(#nyGold)"/>
+      <path d="M14 8.2 L17 10.6 M26 8.2 L23 10.6" stroke="#8C6A14" stroke-width="1.4" stroke-linecap="round"/>
+      <circle ${soft('cx="20" cy="23" r="14"')} fill="url(#nyNavy)"/>
+      <circle cx="20" cy="23" r="11.6" fill="url(#cmCream)"/>
+      ${Array.from({ length: 12 }, (_, i) => {
+        const a = ((i * 30 - 90) * Math.PI) / 180;
+        const x1 = 20 + Math.cos(a) * 9.6;
+        const y1 = 23 + Math.sin(a) * 9.6;
+        const x2 = 20 + Math.cos(a) * 10.6;
+        const y2 = 23 + Math.sin(a) * 10.6;
+        return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)}" stroke="#223A6B" stroke-width="${i % 3 === 0 ? 1.1 : .6}" stroke-linecap="round"/>`;
+      }).join('\n      ')}
+      <path d="M20 23 V13.4 M20 23 L25 15.4" stroke="#223A6B" stroke-width="1.7" stroke-linecap="round"/>
+      <circle cx="20" cy="23" r="1.5" fill="url(#nyGold)"/>
+      <circle cx="20" cy="23" r="14" fill="none" stroke="url(#nyGold)" stroke-width="1.4"/>
+      ${khi(14, 16, 3.6, 2.2, 0.4)}
+    `,
+  },
+  {
+    id: 'ny_balloon',
+    pack: 'new_year',
+    label: 'Balloon',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <ellipse ${soft('cx="27" cy="10.8" rx="4.8" ry="5.8"')} fill="url(#nyTeal)"/>
+      <path d="M27 16.6 q1.4 1.2 0 2.2 q-1.4 1 0 2" fill="none" stroke="#14635C" stroke-width=".8"/>
+      <ellipse ${soft('cx="18.4" cy="18.4" rx="8.8" ry="10.4"')} fill="url(#nyPink)"/>
+      <path ${soft('d="M18.4 28.6 L16.6 31 L20.2 31 Z"')} fill="#C24967"/>
+      <path d="M18.4 31 C15.4 33.4 21.4 34.6 18.4 37.6" fill="none" stroke="#A83B55" stroke-width=".9" stroke-linecap="round"/>
+      ${khi(14.4, 13.4, 3, 4.2, 0.5)}
+      ${khi(25.4, 7.4, 1.6, 2.4, 0.5)}
+    `,
+  },
+  {
+    id: 'ny_popper',
+    pack: 'new_year',
+    label: 'Confetti popper',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <rect ${soft('x="6.6" y="28.4" width="8.6" height="4.6" rx="2" transform="rotate(-38 6.6 28.4)"')} fill="url(#nyGold)"/>
+      <path ${soft('d="M12.6 31.4 L26.4 13.6 Q23 11.2 20.6 13.4 L7.4 28.2 Z"')} fill="url(#nyTeal)"/>
+      <ellipse ${soft('cx="24.6" cy="14.4" rx="4.2" ry="2" transform="rotate(-52 24.6 14.4)"')} fill="#14635C"/>
+      <path d="M27.6 12.4 c3.4 -1.4 5 -4.2 4.2 -7.4" fill="none" stroke="url(#nyGold)" stroke-width="1.4" stroke-linecap="round"/>
+      ${Array.from({ length: 9 }, (_, i) => {
+        const x = 26 + (i % 3) * 4.4;
+        const y = 4 + Math.floor(i / 3) * 3.4;
+        const fill = ['#FFC2D0', '#FFE08A', '#9AEEE2', '#D3C2F5'][i % 4];
+        return `<rect x="${x}" y="${y}" width="2" height="1.4" rx=".4" fill="${fill}" transform="rotate(${i * 23 - 20} ${x} ${y})"/>`;
+      }).join('\n      ')}
+      ${sparkle(34.6, 6, 2, '#FFF4C2')}
+      ${sparkle(25.4, 9.4, 1.4, '#FFC2D0')}
+      ${khi(14.4, 25.4, 1.2, 3.4, 0.45)}
+    `,
+  },
+  {
+    id: 'ny_noisemaker',
+    pack: 'new_year',
+    label: 'Party blower',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <rect ${soft('x="5.2" y="27.6" width="6.4" height="4.8" rx="1.8"')} fill="url(#nyGold)"/>
+      <path d="M10.4 30.2 C13.4 24.6 18.4 20.4 24.6 18 C27.6 16.8 29.6 15.2 30.8 12.6" fill="none" stroke="rgba(70,45,20,.38)" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M10.4 30.2 C13.4 24.6 18.4 20.4 24.6 18 C27.6 16.8 29.6 15.2 30.8 12.6" fill="none" stroke="url(#nyPink)" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M10.4 30.2 C13.4 24.6 18.4 20.4 24.6 18 C27.6 16.8 29.6 15.2 30.8 12.6" fill="none" stroke="url(#nyGold)" stroke-width="3.4" stroke-linecap="butt" stroke-dasharray="1.6 3.2"/>
+      <path ${soft('d="M29.2 12.4 L34 9.2 L34.8 15 Z"')} fill="url(#nyGold)"/>
+      ${sparkle(33.4, 7.4, 1.8, '#FFF4C2')}
+      ${khi(7.2, 28.8, 1.2, 1.6, 0.6)}
+    `,
+  },
+  {
+    id: 'ny_newyear',
+    pack: 'new_year',
+    label: 'New Year',
+    type: 'badge',
+    style: 'resin',
+    svg: `
+      <rect ${soft('x="4" y="8.5" width="32" height="23" rx="7"')} fill="url(#nyGold)"/>
+      <rect x="6.2" y="10.6" width="27.6" height="7.2" rx="3.6" fill="#fff" opacity=".28"/>
+      <text x="20" y="19.4" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="900" font-size="6.4" fill="#3A2A06">NEW</text>
+      <text x="20" y="27.4" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="900" font-size="6.4" fill="#3A2A06">YEAR</text>
+      ${sparkle(32.2, 12.6, 1.8, '#FFF4C2')}
+      ${sparkle(7.8, 26.4, 1.4, '#FFC2D0')}
+      ${khi(8.4, 13, 2.6, 1.2, 0.6)}
+    `,
+  },
+
+  // --- Matchday football ---------------------------------------------------
+  {
+    id: 'fb_ball',
+    pack: 'football',
+    label: 'Football',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <circle ${soft('cx="20" cy="20" r="14.2"')} fill="url(#fbLeather)"/>
+      ${[0, 1, 2, 3, 4].map((i) => {
+        const a = ((-90 + i * 72) * Math.PI) / 180;
+        const x1 = 20 + Math.cos(a) * 5.2;
+        const y1 = 20 + Math.sin(a) * 5.2;
+        const x2 = 20 + Math.cos(a) * 10.4;
+        const y2 = 20 + Math.sin(a) * 10.4;
+        return `<path d="M${x1.toFixed(2)} ${y1.toFixed(2)} L${x2.toFixed(2)} ${y2.toFixed(2)}" stroke="#1F3566" stroke-width="1.1" opacity=".6"/>`;
+      }).join('\n      ')}
+      ${[0, 1, 2, 3, 4].map((i) => {
+        const a = ((-90 + i * 72) * Math.PI) / 180;
+        const x = 20 + Math.cos(a) * 10.6;
+        const y = 20 + Math.sin(a) * 10.6;
+        return pentagon(x, y, 3.1, -90 + i * 72 + 36, '#1F3566');
+      }).join('\n      ')}
+      ${pentagon(20, 20, 5.4, -90, '#1F3566')}
+      ${khi(13.4, 13.2, 4.2, 3, 0.5)}
+    `,
+  },
+  {
+    id: 'fb_jersey',
+    pack: 'football',
+    label: 'Team shirt',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <path ${soft('d="M14.6 8.2 L8.2 12.6 L5 19.6 L10.4 22.4 L10.4 34 H29.6 V22.4 L35 19.6 L31.8 12.6 L25.4 8.2 Q23 11 20 11 Q17 11 14.6 8.2 Z"')} fill="url(#fbEnamel)"/>
+      <path d="M15.4 8.6 Q20 13 24.6 8.6" fill="none" stroke="#FFFDF6" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M10.4 22.2 H6.4 M29.6 22.2 H33.6" stroke="#FFFDF6" stroke-width="1.4"/>
+      <text x="20" y="29" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="900" font-size="10" fill="#FFFDF6">1</text>
+      ${khi(12.4, 14.4, 2.4, 3.6, 0.35)}
+    `,
+  },
+  {
+    id: 'fb_whistle',
+    pack: 'football',
+    label: 'Whistle',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <rect ${soft('x="4.2" y="18.2" width="6.6" height="4.4" rx="1.4"')} fill="#3A3733"/>
+      <rect ${soft('x="9.4" y="15.4" width="17.8" height="9.6" rx="4.4"')} fill="url(#scSteel)"/>
+      <rect x="15.6" y="16.6" width="7.4" height="1.8" rx=".9" fill="#5A6268"/>
+      <circle cx="13" cy="20.2" r="1.3" fill="#5A6268"/>
+      <circle ${soft('cx="31.4" cy="20.2" r="4.4"')} fill="none" stroke="url(#scGold)" stroke-width="1.8"/>
+      <path d="M30 18.2 a3 3 0 1 0 0 4" fill="none" stroke="#8C6A14" stroke-width=".7"/>
+      ${khi(11.6, 17, 2, 1, 0.55)}
+    `,
+  },
+  {
+    id: 'fb_scarf',
+    pack: 'football',
+    label: 'Scarf',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <defs>
+        <clipPath id="fbScarfClip">
+          <path d="M7 15.4 Q13.6 12 20 15.6 Q26.4 19.2 33 15.6 V23.4 Q26.4 27 20 23.4 Q13.6 19.8 7 23.4 Z"/>
+        </clipPath>
+      </defs>
+      <path ${soft('d="M7 15.4 Q13.6 12 20 15.6 Q26.4 19.2 33 15.6 V23.4 Q26.4 27 20 23.4 Q13.6 19.8 7 23.4 Z"')} fill="url(#nyNavy)"/>
+      <g clip-path="url(#fbScarfClip)">
+        <rect x="10" y="10" width="4.6" height="20" fill="#FFFDF6" transform="rotate(9 12 20)"/>
+        <rect x="19" y="10" width="4.6" height="20" fill="url(#fbEnamel)" transform="rotate(9 21 20)"/>
+        <rect x="27.4" y="10" width="4.6" height="20" fill="#FFFDF6" transform="rotate(9 29 20)"/>
+      </g>
+      <path d="M7.4 22.6 l-2.4 2.6 M9.6 23.2 l-2 2.4 M11.8 23.8 l-1.8 2.4 M14 24.2 l-1.6 2.4 M31.6 16.4 l2.4 -2.6 M29.8 17.6 l2.2 -2.4 M28 18.8 l2 -2.4" stroke="#FFFDF6" stroke-width="1.1" stroke-linecap="round"/>
+      ${khi(15, 16.6, 3.4, 1.1, 0.4)}
+    `,
+  },
+  {
+    id: 'fb_foamfinger',
+    pack: 'football',
+    label: 'Foam finger',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <rect ${soft('x="13" y="17" width="15" height="16" rx="5"')} fill="url(#fbEnamel)"/>
+      <rect ${soft('x="16.8" y="5" width="7.2" height="14" rx="3.6"')} fill="url(#fbEnamel)"/>
+      <circle ${soft('cx="27.6" cy="20.6" r="3.2"')} fill="url(#fbEnamel)"/>
+      <circle ${soft('cx="27.8" cy="24.8" r="3"')} fill="url(#fbEnamel)"/>
+      <circle ${soft('cx="27.4" cy="28.4" r="2.8"')} fill="url(#fbEnamel)"/>
+      <text x="20.2" y="29.8" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="900" font-size="9" fill="#FFFDF6">1</text>
+      <circle cx="16.8" cy="21.4" r=".6" fill="#8E2119" opacity=".5"/>
+      <circle cx="24" cy="19.4" r=".6" fill="#8E2119" opacity=".5"/>
+      <circle cx="18.6" cy="26.6" r=".6" fill="#8E2119" opacity=".5"/>
+      ${khi(18.4, 8, 1.6, 2, 0.4)}
+      ${khi(15.4, 21.4, 2.2, 1.2, 0.35)}
+    `,
+  },
+  {
+    id: 'fb_ticket',
+    pack: 'football',
+    label: 'Match ticket',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <rect ${soft('x="4.6" y="12.4" width="30.8" height="17.2" rx="3"')} fill="url(#fbTan)"/>
+      <path d="M26 12.4 V29.6" stroke="#8F6A3D" stroke-width=".8" stroke-dasharray="1.6 1.4"/>
+      <text x="15.2" y="20.2" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="900" font-size="3.4" fill="#5A4020">ADMIT</text>
+      <text x="15.2" y="24" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="900" font-size="3.4" fill="#5A4020">ONE</text>
+      ${star5(30, 21, 4.2, 1.8, '#5A4020')}
+      <path d="M6.8 26.6 h14" stroke="#8F6A3D" stroke-width=".7" opacity=".6"/>
+      ${khi(7.4, 14.2, 2, .9, 0.4)}
+    `,
+  },
+  {
+    id: 'fb_boot',
+    pack: 'football',
+    label: 'Football boot',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <path ${soft('d="M7.4 29.6 H32.4 Q34.4 29.6 34.4 31.8 Q34.4 34 31.6 34 H9.4 Q6.8 34 6.8 31.6 Z"')} fill="#2B2620"/>
+      <path ${soft('d="M9 29.6 V22.4 Q9 16.6 15.2 15.4 L21.6 14.2 Q26.6 13.8 29.6 17.6 L33 22.2 V29.6 Z"')} fill="url(#fbEnamel)"/>
+      <path d="M27.4 17.4 Q31.4 19 33 22.2 V26 H27.4 Z" fill="#FFFDF6" opacity=".92"/>
+      <path d="M13.4 19.2 L19.6 16.8 M15 22.2 L21.4 19.8 M17 25.2 L23.2 22.8" stroke="#FFFDF6" stroke-width="1.1" stroke-linecap="round"/>
+      <rect x="10" y="33.4" width="2.6" height="1.4" rx=".6" fill="#3A3733"/>
+      <rect x="15" y="33.4" width="2.6" height="1.4" rx=".6" fill="#3A3733"/>
+      <rect x="20" y="33.4" width="2.6" height="1.4" rx=".6" fill="#3A3733"/>
+      <rect x="25" y="33.4" width="2.6" height="1.4" rx=".6" fill="#3A3733"/>
+      ${khi(11.4, 20.4, 1.8, 3.4, 0.35)}
+    `,
+  },
+  {
+    id: 'fb_trophy',
+    pack: 'football',
+    label: 'Trophy',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <path d="M12.4 10 C6.4 10 6.4 18 12.4 18 M27.6 10 C33.6 10 33.6 18 27.6 18" fill="none" stroke="url(#scGold)" stroke-width="2.4"/>
+      <rect ${soft('x="11.4" y="6.4" width="17.2" height="3" rx="1.2"')} fill="url(#scGold)"/>
+      <path ${soft('d="M12.6 8.4 H27.4 V14.6 Q27.4 22.4 20 22.4 Q12.6 22.4 12.6 14.6 Z"')} fill="url(#scGold)"/>
+      <rect x="18.2" y="22.4" width="3.6" height="5.6" fill="url(#scGold)"/>
+      <path ${soft('d="M13.4 28 H26.6 L28 33 H12 Z"')} fill="url(#scGold)"/>
+      ${star5(20, 14.4, 4.4, 1.9, '#FFF4C2')}
+      ${khi(15.6, 10.6, 2.6, 1.4, 0.65)}
+    `,
+  },
+  {
+    id: 'fb_cap',
+    pack: 'football',
+    label: 'Team cap',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <path ${soft('d="M10.4 24.4 Q10.4 12 20 12 Q29.6 12 29.6 24.4 Z"')} fill="url(#fbEnamel)"/>
+      <path ${soft('d="M10 24.2 Q5.4 24.4 4.6 27.4 Q11 30 20.4 28.8 L29.6 24.2 Z"')} fill="#8E2119"/>
+      <circle ${soft('cx="20" cy="11.4" r="1.6"')} fill="#8E2119"/>
+      <path d="M20 12 V24.4 M14.4 13.4 Q13.4 19 13.4 24.4 M25.6 13.4 Q26.6 19 26.6 24.4" stroke="rgba(255,255,255,.3)" stroke-width=".7"/>
+      ${star5(20, 19.8, 3.6, 1.5, '#FFFDF6')}
+      ${khi(14, 15, 2.2, 2.6, 0.35)}
+    `,
+  },
+  {
+    id: 'fb_pennant',
+    pack: 'football',
+    label: 'Pennant',
+    type: 'object',
+    style: 'resin',
+    svg: `
+      <rect ${soft('x="6.6" y="5.6" width="2" height="29.4" rx="1"')} fill="url(#scSteel)"/>
+      <circle ${soft('cx="7.6" cy="5" r="1.6"')} fill="url(#scGold)"/>
+      <path ${soft('d="M9.4 9.2 L34.4 14.4 L9.4 23.6 Z"')} fill="url(#fbGrass)"/>
+      <path d="M9.4 9.2 L13.6 10.1 V22.7 L9.4 23.6 Z" fill="#FFFDF6" opacity=".9"/>
+      ${star5(22, 16, 4.2, 1.8, '#FFFDF6')}
+      ${khi(10.8, 12, 1.6, 5, 0.3)}
     `,
   },
 

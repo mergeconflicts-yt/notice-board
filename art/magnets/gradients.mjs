@@ -97,4 +97,78 @@ export const GRADIENTS = `
 <linearGradient id="ktMilk" x1="0" y1="0" x2="1" y2="1">
   <stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#F3F7FA"/><stop offset="1" stop-color="#D8E4EC"/>
 </linearGradient>
+
+<!-- Diwali: terracotta clay, brass, marigold and warm flame -->
+<linearGradient id="dvClay" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#F0AE79"/><stop offset=".5" stop-color="#C96D42"/><stop offset="1" stop-color="#8E3A21"/>
+</linearGradient>
+<linearGradient id="dvBrass" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#FFF1BE"/><stop offset=".45" stop-color="#DCA94A"/><stop offset="1" stop-color="#8C5A14"/>
+</linearGradient>
+<linearGradient id="dvMarigold" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#FFE39A"/><stop offset=".5" stop-color="#F5A623"/><stop offset="1" stop-color="#C46A0A"/>
+</linearGradient>
+<radialGradient id="dvMarigoldRadial" cx=".35" cy=".3" r=".85">
+  <stop offset="0" stop-color="#FFF0BC"/><stop offset=".55" stop-color="#F7B23B"/><stop offset="1" stop-color="#C46A0A"/>
+</radialGradient>
+<linearGradient id="dvPlum" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#8E3A5E"/><stop offset=".5" stop-color="#5A1E3A"/><stop offset="1" stop-color="#2E0D1D"/>
+</linearGradient>
+<linearGradient id="dvLeaf" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#A8DB8A"/><stop offset=".5" stop-color="#4F9A44"/><stop offset="1" stop-color="#2C6B2B"/>
+</linearGradient>
+<linearGradient id="dvCream" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#FFF8E8"/><stop offset=".55" stop-color="#F4E4C1"/><stop offset="1" stop-color="#D8BF92"/>
+</linearGradient>
+<radialGradient id="dvFlame" cx=".4" cy=".35" r=".8">
+  <stop offset="0" stop-color="#FFFBE0"/><stop offset=".4" stop-color="#FFC93C"/><stop offset=".75" stop-color="#F08A1C"/><stop offset="1" stop-color="#D4520E"/>
+</radialGradient>
+
+<!-- Christmas: pine, candy red, gingerbread and warm cream -->
+<linearGradient id="cmPine" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#4E9366"/><stop offset=".5" stop-color="#22623F"/><stop offset="1" stop-color="#0E3A26"/>
+</linearGradient>
+<linearGradient id="cmRed" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#F4857C"/><stop offset=".5" stop-color="#C8392F"/><stop offset="1" stop-color="#7E1A16"/>
+</linearGradient>
+<linearGradient id="cmCream" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#FFFCF3"/><stop offset=".55" stop-color="#F4E8D0"/><stop offset="1" stop-color="#D9C6A0"/>
+</linearGradient>
+<linearGradient id="cmGinger" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#F5CE8C"/><stop offset=".5" stop-color="#C98A45"/><stop offset="1" stop-color="#8F5A25"/>
+</linearGradient>
+<linearGradient id="cmSnow" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#EAF4FA"/><stop offset="1" stop-color="#BFD8E8"/>
+</linearGradient>
+
+<!-- New Year countdown: midnight navy, metallic gold and party colours -->
+<linearGradient id="nyNavy" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#46679E"/><stop offset=".5" stop-color="#223A6B"/><stop offset="1" stop-color="#0E1B3A"/>
+</linearGradient>
+<linearGradient id="nyGold" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#FFF4C2"/><stop offset=".45" stop-color="#E4B94F"/><stop offset="1" stop-color="#9A6A12"/>
+</linearGradient>
+<linearGradient id="nyPink" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#FFC2D0"/><stop offset=".5" stop-color="#E86A8A"/><stop offset="1" stop-color="#A83B55"/>
+</linearGradient>
+<linearGradient id="nyTeal" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#9AEEE2"/><stop offset=".5" stop-color="#2A9D8F"/><stop offset="1" stop-color="#14635C"/>
+</linearGradient>
+<linearGradient id="nyPurple" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#D3C2F5"/><stop offset=".5" stop-color="#8468BD"/><stop offset="1" stop-color="#4A357A"/>
+</linearGradient>
+
+<!-- Matchday: pitch green, leather, tan card and enamel red -->
+<linearGradient id="fbGrass" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#8FD47A"/><stop offset=".5" stop-color="#439B4A"/><stop offset="1" stop-color="#1F6330"/>
+</linearGradient>
+<linearGradient id="fbLeather" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#FFFDF6"/><stop offset=".55" stop-color="#F0E7D6"/><stop offset="1" stop-color="#C9BCA2"/>
+</linearGradient>
+<linearGradient id="fbTan" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#F3DDB4"/><stop offset=".5" stop-color="#D2AC72"/><stop offset="1" stop-color="#9A7340"/>
+</linearGradient>
+<linearGradient id="fbEnamel" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#F37A6E"/><stop offset=".5" stop-color="#C33A30"/><stop offset="1" stop-color="#7C1C17"/>
+</linearGradient>
 `;

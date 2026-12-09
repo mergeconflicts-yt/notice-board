@@ -465,3 +465,29 @@ implemented slightly differently. Appended as work proceeds.
     at the owner's request, and the now-unreachable `hideDecorations` state and
     rendering guards were deleted. The sheet can grow to 75% of the screen for
     the longer grouped list.
+
+## Shop packs
+
+53. **Four design packs built plus the featured bundle.** Diwali (6 magnets:
+    clay diya, marigold, paper lantern, rangoli, sparkler, ladoo tray),
+    Christmas morning (7: tree, wrapped gift, candy cane, gingerbread,
+    stocking, bauble, holly), New Year countdown (6: party hat, midnight clock,
+    balloon, confetti popper, party blower, NEW YEAR badge) and Matchday
+    football (10: ball, shirt, whistle, scarf, foam finger, ticket, boot,
+    trophy, cap, pennant). Each has a door finish and three papers in
+    `pack_catalog.spec`; the art follows the resin guide (original SVG, one
+    top-left light, shared gradients, no brands or crests). Baked to
+    `dist/packs/<pack>/v1` and uploaded to the local `packs` bucket; the
+    catalogue, art and bundle rows live in `supabase/seed.sql` only (never
+    hosted). Product ids are `com.fridgeboard.diwali`, `.christmas`,
+    `.new_year`, `.football` and `.collection`; local dev falls back to
+    `price_label` and still grants every pack, so the shop preview shows
+    Owned/Use rather than prices until those entitlements are removed for a
+    test account. Festivals are `kind = 'theme'` with no `available_from/until`
+    window locally, as agreed, so they stay reviewable; add real windows in the
+    hosted admin data when the season is set. The featured bundle
+    `collection` covers the eight packs that exist today (`starter`,
+    `star_chart`, `kitchen`, `cute` plus the four new ones) at `$7.99`, not the
+    design's 12-pack `$9.99`, because the remaining catalogue packs do not
+    exist yet. Follow-up: add a `kind = 'festival'` sale window if the store
+    should stop selling after the date while owners keep the pack (PRD P-7).
