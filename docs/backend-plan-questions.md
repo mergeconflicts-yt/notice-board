@@ -690,3 +690,10 @@ implemented slightly differently. Appended as work proceeds.
     copies the pack's door into `door_pack`; Starter clears it. Unowned paid
     door finishes are still listed with a star; tapping one opens that pack's
     detail page so it can be bought.
+
+66. **Guests cannot buy packs (2026-12-11).** The shop and pack detail show
+    “Sign in to buy” for anonymous users and send them to Profile → Save your
+    account (the same user id is linked, so boards are kept). Restore is gated
+    the same way. Server-side, `store_apply` ignores anonymous accounts and
+    `store_transfer` refuses an anonymous destination, so an old client or a
+    stray RevenueCat delivery cannot create guest ownership.

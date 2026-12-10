@@ -18,6 +18,7 @@ import { useSession } from '../../store/session';
 import { useToast } from '../../store/toast';
 import { useMyBoards } from '../../hooks/useBoards';
 import { recallBoard } from '../../lib/lastBoard';
+import { canUseStore } from '../../lib/purchaseGate';
 import { boardCanUse, friendlyMessage, getPacks, getShop } from '../../lib/api';
 import {
   configureStore,
@@ -353,6 +354,7 @@ export default function ShopScreen() {
     );
 
   const buyPack = async (pack: ShopPack, pricing: PackPricing) => {
+    if (!canUseStore(user)) return;
     if (!storeConfigured) {
       showToast("Purchases aren't available in this build.");
       return;
@@ -378,6 +380,7 @@ export default function ShopScreen() {
 
   const buyBundle = async () => {
     if (!featured || !bundlePricing) return;
+    if (!canUseStore(user)) return;
     if (!storeConfigured) {
       showToast("Purchases aren't available in this build.");
       return;
@@ -403,6 +406,7 @@ export default function ShopScreen() {
 
   const restore = async () => {
     if (restoring) return;
+    if (!canUseStore(user)) return;
     setRestoring(true);
     try {
       if (!storeConfigured) throw new Error('store_unavailable');

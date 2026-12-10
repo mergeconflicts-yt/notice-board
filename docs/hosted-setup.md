@@ -381,6 +381,10 @@ pruned periodically, but it is tiny (one row per delivery). The event id is
 written only after the entitlement write succeeds, so a crash between the two
 steps cannot make the retry look like a duplicate and lose the purchase.
 
+Guests cannot buy packs: the shop sends a guest to Profile → Save your account,
+and `store_apply` / `store_transfer` ignore anonymous accounts server-side.
+Saving the account links the same user id, so later purchases/restores work.
+
 ## Security hardening — 2026-12-10
 
 Migration `20261210000029_security_hardening.sql` (add-only) closes five

@@ -17,6 +17,7 @@ import { useSession } from '../../store/session';
 import { useToast } from '../../store/toast';
 import { useMyBoards } from '../../hooks/useBoards';
 import { recallBoard } from '../../lib/lastBoard';
+import { canUseStore } from '../../lib/purchaseGate';
 import {
   friendlyMessage,
   getBoardContent,
@@ -205,6 +206,7 @@ export default function PackDetailScreen() {
 
   const buy = async () => {
     if (!pack || !pricing) return;
+    if (!canUseStore(user)) return;
     if (!storeConfigured) {
       showToast("Purchases aren't available in this build.");
       return;
@@ -256,7 +258,9 @@ export default function PackDetailScreen() {
           ? 'Only the fridge owner can change the door.'
           : hasPack
             ? 'Shared with everyone on the board and with Family Sharing.'
-            : 'One-time purchase. Shared with everyone on the board and with Family Sharing.';
+            : !user || user.isAnonymous
+              ? 'Sign in to buy. One-time purchase, shared with everyone on the board and with Family Sharing.'
+              : 'One-time purchase. Shared with everyone on the board and with Family Sharing.';
 
   const renderAction = () => {
     if (!pack || !pricing) return null;
@@ -314,6 +318,23 @@ export default function PackDetailScreen() {
           accessibilityLabel={`Use ${pack.name}`}
         >
           <Text style={styles.actionText}>Use</Text>
+        </Pressable>
+      );
+    }
+
+    if (!user || user.isAnonymous) {
+      return (
+        <Pressable
+          onPress={() => canUseStore(user)}
+          style={({ pressed }) => [
+            styles.actionBtn,
+            styles.actionOutline,
+            pressed && styles.actionPressed,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Sign in to buy packs"
+        >
+          <Text style={styles.actionText}>Sign in to buy</Text>
         </Pressable>
       );
     }
