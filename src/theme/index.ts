@@ -6,6 +6,7 @@ export {
   darkDoors,
   doorInk,
   doorSoft,
+  doorTint,
   doorTints,
   handleTints,
   plateTints,
@@ -16,5 +17,6 @@ export {
   noteColorNames,
   offeredBoardColors,
   onTint,
+  onTintSoft,
 } from './colors';
 export { fonts } from './fonts';

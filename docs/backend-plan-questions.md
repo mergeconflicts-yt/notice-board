@@ -672,3 +672,11 @@ implemented slightly differently. Appended as work proceeds.
     error), clearing the open board and local caches. Board snapshots are split
     into encrypted ~300 KB chunks so AsyncStorage's ~2 MB row limit cannot drop
     a large board; boards over 4 MB skip the offline copy.
+
+64. **Pack door finishes apply to the fridge (2026-12-10).** `set_board_theme`
+    already selected an owned theme pack; the board screen now reads that
+    pack's `spec.door` and passes it to both `FridgeDoor` instances. Door text
+    uses the pack's `titleInk` (or a luminance fallback), so dark doors get
+    readable cream copy. The default `starter` theme deliberately keeps the
+    board colour, preserving the colour picker for boards that have not chosen
+    a pack theme; selecting a different owned theme applies its door.

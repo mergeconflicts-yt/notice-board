@@ -13,7 +13,17 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { boardColors, colors, darkDoors, doorInk, doorSoft, fonts } from '../../../theme';
+import {
+  boardColors,
+  colors,
+  darkDoors,
+  doorInk,
+  doorSoft,
+  doorTint,
+  fonts,
+  onTint,
+  onTintSoft,
+} from '../../../theme';
 import { BoardSection, DisplacedMove } from '../../../components/BoardSection';
 import { PinnedStrip } from '../../../components/PinnedStrip';
 import { FridgeDoor } from '../../../components/FridgeDoor';
@@ -37,7 +47,7 @@ import { SHOP_RENDERER } from '../../../lib/shop';
 import { holderStylesForSpec, type HolderStyle } from '../../../components/Pin';
 import { REF_W } from '../../../utils/layout';
 import type { BoardLayout } from '../../../utils/layout';
-import { ItemWithAuthor, Magnet } from '../../../types';
+import { ItemWithAuthor, Magnet, PackSpecDoor } from '../../../types';
 
 /** Share of the board height reserved for the pinned-forever strip. */
 const PINNED_FLEX = 3.2;
@@ -118,6 +128,10 @@ export default function BoardScreen() {
     }, [boardId]),
   );
 
+  const [doorSpec, setDoorSpec] = useState<{
+    packId: string;
+    door: PackSpecDoor | null;
+  } | null>(null);
   useEffect(() => {
     const packId = board?.themePack ?? 'starter';
     let alive = true;
@@ -125,13 +139,42 @@ export default function BoardScreen() {
       .then((detail) => {
         if (alive && detail) {
           setHolderStyle(holderStylesForSpec(detail.pack.spec)[0] ?? 'magnet');
+          // The default starter theme keeps the board colour; an explicitly
+          // chosen theme pack contributes its door finish.
+          setDoorSpec({
+            packId,
+            door: packId === 'starter' ? null : detail.pack.spec.door ?? null,
+          });
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (alive) setDoorSpec({ packId, door: null });
+      });
     return () => {
       alive = false;
     };
   }, [board?.themePack]);
+
+  const activePackDoor =
+    board &&
+    board.themePack !== 'starter' &&
+    doorSpec?.packId === board.themePack
+      ? doorSpec.door
+      : null;
+  const doorTintOverride =
+    board && activePackDoor ? doorTint(board.color, activePackDoor) : undefined;
+  const doorInkColor =
+    activePackDoor && doorTintOverride
+      ? activePackDoor.titleInk ?? onTint(doorTintOverride.base)
+      : doorInk(board?.color ?? 'sage');
+  const doorSoftColor =
+    activePackDoor && doorTintOverride
+      ? onTintSoft(doorTintOverride.base)
+      : doorSoft(board?.color ?? 'sage');
+  const darkDoor =
+    activePackDoor && doorTintOverride
+      ? onTint(doorTintOverride.base) === colors.onPine
+      : darkDoors.has(board?.color ?? 'sage');
   const emptyLayout = useMemo(() => new Map(), []);
   // Tapping a magnet selects it (shows ×); tapping anywhere else clears it.
   const [selectedMagnet, setSelectedMagnet] = useState<string | null>(null);
@@ -605,7 +648,7 @@ export default function BoardScreen() {
     <View style={[styles.safe, { backgroundColor: colors.black }]}>
       <View style={styles.sections}>
         <View style={styles.pinnedSection}>
-          <FridgeDoor color={board.color} placement="top">
+          <FridgeDoor color={board.color} placement="top" tintOverride={doorTintOverride}>
             <View style={styles.header}>
               <Pressable
                 hitSlop={8}
@@ -618,7 +661,7 @@ export default function BoardScreen() {
                 <MaterialCommunityIcons
                   name="fridge-outline"
                   size={22}
-                  color={doorSoft(board.color)}
+                  color={doorSoftColor}
                 />
               </Pressable>
 
@@ -634,8 +677,8 @@ export default function BoardScreen() {
                   style={[
                     styles.boardName,
                     {
-                      color: doorInk(board.color),
-                      textShadowColor: darkDoors.has(board.color)
+                      color: doorInkColor,
+                      textShadowColor: darkDoor
                         ? 'rgba(0,0,0,0.45)'
                         : 'rgba(255,255,255,0.55)',
                     },
@@ -644,7 +687,7 @@ export default function BoardScreen() {
                 >
                   {board.name}
                 </Text>
-                <MaterialCommunityIcons name="chevron-down" size={16} color={doorSoft(board.color)} />
+                <MaterialCommunityIcons name="chevron-down" size={16} color={doorSoftColor} />
               </Pressable>
 
               <Pressable
@@ -659,7 +702,7 @@ export default function BoardScreen() {
             </View>
             <View style={styles.taglineRow}>
               <Text
-                style={[styles.tagline, { color: doorSoft(board.color) }]}
+                style={[styles.tagline, { color: doorSoftColor }]}
                 numberOfLines={1}
               >
                 📌 Pin here forever
@@ -686,20 +729,20 @@ export default function BoardScreen() {
         </View>
 
         <View style={styles.restSection}>
-          <FridgeDoor color={board.color} placement="bottom">
+          <FridgeDoor color={board.color} placement="bottom" tintOverride={doorTintOverride}>
             {isEmpty ? (
               <View
                 style={styles.empty}
                 onLayout={(e) => setEmptyDoorW(e.nativeEvent.layout.width)}
               >
                 <Text style={styles.emptyHand}>✍️</Text>
-                <Text style={[styles.emptyTitle, { color: doorInk(board.color) }]}>Leave the first note</Text>
-                <Text style={[styles.emptySub, { color: doorSoft(board.color) }]}>Pin something up — everyone here will see it.</Text>
+                <Text style={[styles.emptyTitle, { color: doorInkColor }]}>Leave the first note</Text>
+                <Text style={[styles.emptySub, { color: doorSoftColor }]}>Pin something up — everyone here will see it.</Text>
                 <Pressable
                   onPress={() => setSheetOpen(true)}
                   style={[styles.emptyBtn, { backgroundColor: boardColors[board.color] }]}
                 >
-                  <Text style={[styles.emptyBtnText, { color: doorInk(board.color) }]}>+ Add note</Text>
+                  <Text style={[styles.emptyBtnText, { color: doorInkColor }]}>+ Add note</Text>
                 </Pressable>
                 {emptyDoorW > 0 ? (
                   <MagnetLayer
@@ -849,7 +892,7 @@ export default function BoardScreen() {
                 {
                   width: previewSize + 24,
                   height: previewSize + 24,
-                  borderColor: doorInk(board.color),
+                  borderColor: doorInkColor,
                 },
               ]}
             >

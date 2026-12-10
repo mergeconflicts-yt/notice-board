@@ -1,4 +1,4 @@
-import { BoardColor, ItemColor } from '../types';
+import { BoardColor, ItemColor, PackSpecDoor } from '../types';
 
 /**
  * The single source of truth for colour. Components never hardcode a hex or
@@ -207,6 +207,11 @@ export function onTint(bg: string): string {
   return luminance(bg) < 0.3 ? colors.onPine : colors.ink;
 }
 
+/** Softer variant for secondary door copy (tagline, empty hint, chevrons). */
+export function onTintSoft(bg: string): string {
+  return luminance(bg) < 0.3 ? colors.onPineSoft : colors.inkSoft;
+}
+
 export const boardColorKeys = Object.keys(boardColors) as BoardColor[];
 
 /** Colors offered in the colour pickers, in display order. The rest
@@ -256,6 +261,20 @@ export const doorTints: Record<BoardColor, { light: string; base: string; shade:
   vintage_blush: { light: '#F2B3BD', base: '#EAA3AC', shade: '#D18B94' },
   vintage_powder: { light: '#B9CFE8', base: '#A8C1DC', shade: '#8FA9C2' },
 };
+
+/** A theme pack's door finish, with the board tint filling any missing stop. */
+export function doorTint(
+  color: BoardColor,
+  door?: PackSpecDoor | null,
+): { light: string; base: string; shade: string } {
+  const tint = doorTints[color];
+  if (!door) return tint;
+  return {
+    light: door.light ?? tint.light,
+    base: door.base ?? tint.base,
+    shade: door.shade ?? tint.shade,
+  };
+}
 
 /** Handle face per door colour: a deeper enamel tone that belongs with the
  *  door instead of generic steel. */
