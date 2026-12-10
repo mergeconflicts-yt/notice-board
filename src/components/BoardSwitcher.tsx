@@ -26,14 +26,14 @@ import { useToast } from '../store/toast';
 import {
   deleteBoard as apiDeleteBoard,
   friendlyMessage,
+  getDoorOptions,
   getInviteLink,
-  getOwnedDoors,
   leaveBoard as apiLeaveBoard,
   renameBoard as apiRenameBoard,
   resetInviteLink,
   setBoardDoor,
   setBoardPlainDoor,
-  type OwnedDoor,
+  type DoorOption,
 } from '../lib/api';
 import { inviteCodeMessage, inviteMessage } from '../lib/inviteLinks';
 import { forgetBoard } from '../lib/lastBoard';
@@ -78,7 +78,7 @@ export function BoardSwitcher({ visible, currentBoardId, onClose }: Props) {
   } = useBoard(currentBoardId);
   const me = useSession((s) => s.user);
   const [optimisticColor, setOptimisticColor] = useState<BoardColor | null>(null);
-  const [doorOptions, setDoorOptions] = useState<OwnedDoor[]>([]);
+  const [doorOptions, setDoorOptions] = useState<DoorOption[]>([]);
   const [doorLoading, setDoorLoading] = useState(false);
   const [savingDoor, setSavingDoor] = useState(false);
   const [optimisticDoor, setOptimisticDoor] = useState<string | null | undefined>(undefined);
@@ -109,7 +109,7 @@ export function BoardSwitcher({ visible, currentBoardId, onClose }: Props) {
     void (async () => {
       setDoorLoading(true);
       try {
-        const options = await getOwnedDoors(currentBoardId);
+        const options = await getDoorOptions(currentBoardId);
         if (alive) setDoorOptions(options);
       } catch {
         // Keep the last list; the Plain option still works.
@@ -607,16 +607,28 @@ export function BoardSwitcher({ visible, currentBoardId, onClose }: Props) {
                       })}
                       {doorOptions.map((option) => {
                         const active = currentDoor === option.id;
+                        const premium = !option.owned;
                         const base =
                           option.door.base ?? boardColors[currentColor ?? 'sage'];
                         return (
                           <Pressable
                             key={option.id}
-                            onPress={() => void pickDoor(option.id)}
+                            onPress={() => {
+                              if (premium) {
+                                closeSheet();
+                                router.push(
+                                  `/shop/${option.id}?boardId=${currentBoardId}`,
+                                );
+                                return;
+                              }
+                              void pickDoor(option.id);
+                            }}
                             disabled={savingDoor}
                             style={styles.doorOption}
                             accessibilityRole="button"
-                            accessibilityLabel={`Door finish ${option.door.name ?? option.name}`}
+                            accessibilityLabel={`Door finish ${option.door.name ?? option.name}${
+                              premium ? ', premium, opens pack details' : ''
+                            }`}
                             accessibilityState={{ selected: active }}
                           >
                             <View
@@ -632,6 +644,15 @@ export function BoardSwitcher({ visible, currentBoardId, onClose }: Props) {
                                   size={16}
                                   color={onTint(base)}
                                 />
+                              ) : null}
+                              {premium ? (
+                                <View style={styles.doorStar}>
+                                  <MaterialCommunityIcons
+                                    name="star"
+                                    size={9}
+                                    color={colors.ink}
+                                  />
+                                </View>
                               ) : null}
                             </View>
                             <Text
@@ -938,6 +959,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   doorSwatchActive: { borderWidth: 2, borderColor: colors.accent },
+  doorStar: {
+    position: 'absolute',
+    top: 3,
+    right: 3,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: colors.brandYellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   doorLabel: {
     fontFamily: fonts.ui.semibold,
     fontSize: 11,

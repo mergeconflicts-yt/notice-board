@@ -688,4 +688,6 @@ implemented slightly differently. Appended as work proceeds.
     `set_board_plain_door` (sets `boards.color`, clears `door_pack`); choosing
     a pack calls `set_board_door` and changes only the door, so pin holders do
     not change. Shop → Use on this fridge remains the full-theme shortcut and
-    copies the pack's door into `door_pack`; Starter clears it.
+    copies the pack's door into `door_pack`; Starter clears it. Unowned paid
+    door finishes are still listed with a star; tapping one opens that pack's
+    detail page so it can be bought.

@@ -1,6 +1,6 @@
 -- Board door finish setting (migration 20261210000035_board_door_pack).
 begin;
-select plan(16);
+select plan(18);
 
 insert into auth.users (id, aud, role) values
   ('a0000000-0000-0000-0000-0000000000e1', 'authenticated', 'authenticated'), -- owner
@@ -32,8 +32,26 @@ insert into public.user_entitlements (user_id, pack_id, source) values
 select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-0000000000e2', true);
 set role authenticated;
 select is(
-  jsonb_array_length(public.get_owned_doors('b0000000-0000-0000-0000-0000000000e1')),
-  1, 'a member sees only usable door finishes');
+  (select count(*)::integer
+   from jsonb_array_elements(
+     public.get_door_options('b0000000-0000-0000-0000-0000000000e1')
+   ) o
+   where o ->> 'id' in ('door_owned', 'door_unowned')),
+  2, 'the picker returns owned and premium finishes');
+select is(
+  (select (o ->> 'owned')::boolean
+   from jsonb_array_elements(
+     public.get_door_options('b0000000-0000-0000-0000-0000000000e1')
+   ) o
+   where o ->> 'id' = 'door_owned'),
+  true, 'an owned finish is marked owned');
+select is(
+  (select (o ->> 'owned')::boolean
+   from jsonb_array_elements(
+     public.get_door_options('b0000000-0000-0000-0000-0000000000e1')
+   ) o
+   where o ->> 'id' = 'door_unowned'),
+  false, 'an unowned finish is marked premium');
 reset role;
 
 select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-0000000000e1', true);

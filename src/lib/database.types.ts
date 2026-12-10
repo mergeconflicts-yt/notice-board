@@ -1107,7 +1107,7 @@ export type Database = {
         Args: { p_pack_id: string; p_region: string | null; p_renderer: number }
         Returns: Json
       }
-      get_owned_doors: {
+      get_door_options: {
         Args: { p_board_id: string }
         Returns: Json
       }

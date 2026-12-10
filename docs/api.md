@@ -115,7 +115,7 @@ the last two entries can't both recompute `keep_until` from stale state.
 | `set_board_theme(p_board_id, p_pack_id)` | owner | pack must be usable via `board_can_use`; also applies the pack's door finish (Starter/plain clears it) |
 | `set_board_door(p_board_id, p_pack_id?)` | owner | changes only `door_pack`; NULL restores the plain board colour; pack must have `spec.door` and be usable |
 | `set_board_plain_door(p_board_id, p_color)` | owner | sets the plain board colour and clears `door_pack` in one step |
-| `get_owned_doors(p_board_id)` → `[{id, name, door}]` | member | usable theme packs with a door finish, for the settings sheet |
+| `get_door_options(p_board_id)` → `[{id, name, door, owned, premium}]` | member | door finishes for the settings sheet: owned/free plus unowned premium packs (star + pack detail) |
 
 ### Shop / packs
 | Function | Access | Notes |

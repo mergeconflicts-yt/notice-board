@@ -729,15 +729,21 @@ export async function setBoardTheme(boardId: string, packId: string): Promise<vo
   if (error) raise(error);
 }
 
-export type OwnedDoor = { id: string; name: string; door: PackSpecDoor };
+export type DoorOption = {
+  id: string;
+  name: string;
+  door: PackSpecDoor;
+  owned: boolean;
+  premium: boolean;
+};
 
-/** Door finishes this board can use (owned/free theme packs with spec.door). */
-export async function getOwnedDoors(boardId: string): Promise<OwnedDoor[]> {
-  const { data, error } = await supabase.rpc('get_owned_doors' as never, {
+/** Door finishes for the settings picker: owned/free plus premium to preview. */
+export async function getDoorOptions(boardId: string): Promise<DoorOption[]> {
+  const { data, error } = await supabase.rpc('get_door_options' as never, {
     p_board_id: boardId,
   } as never);
   if (error) raise(error);
-  return Array.isArray(data) ? (data as OwnedDoor[]) : [];
+  return Array.isArray(data) ? (data as DoorOption[]) : [];
 }
 
 /** Owner-only door finish. `null` restores the plain board colour. */
