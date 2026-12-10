@@ -41,6 +41,8 @@ export type Board = {
   timezone: string;
   /** Door theme pack id; owner-set (H-1). Defaults to 'starter'. */
   themePack: string;
+  /** Door finish pack id; NULL = plain board colour. */
+  doorPack: string | null;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;

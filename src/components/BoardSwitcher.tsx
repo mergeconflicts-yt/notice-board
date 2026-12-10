@@ -17,7 +17,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, boardColors, doorInk, fonts } from '../theme';
+import { colors, boardColors, doorInk, fonts, onTint } from '../theme';
 import { Avatar } from './Avatar';
 import { BoardColorPicker } from './BoardColorPicker';
 import { useMyBoards } from '../hooks/useBoards';
@@ -28,9 +28,12 @@ import {
   deleteBoard as apiDeleteBoard,
   friendlyMessage,
   getInviteLink,
+  getOwnedDoors,
   leaveBoard as apiLeaveBoard,
   renameBoard as apiRenameBoard,
   resetInviteLink,
+  setBoardDoor,
+  type OwnedDoor,
 } from '../lib/api';
 import { inviteCodeMessage, inviteMessage } from '../lib/inviteLinks';
 import { forgetBoard } from '../lib/lastBoard';
@@ -76,6 +79,10 @@ export function BoardSwitcher({ visible, currentBoardId, onClose }: Props) {
   const me = useSession((s) => s.user);
   const [optimisticColor, setOptimisticColor] = useState<BoardColor | null>(null);
   const [savingColor, setSavingColor] = useState(false);
+  const [doorOptions, setDoorOptions] = useState<OwnedDoor[]>([]);
+  const [doorLoading, setDoorLoading] = useState(false);
+  const [savingDoor, setSavingDoor] = useState(false);
+  const [optimisticDoor, setOptimisticDoor] = useState<string | null | undefined>(undefined);
   const [renaming, setRenaming] = useState(false);
   const [draftName, setDraftName] = useState('');
   const [savingName, setSavingName] = useState(false);
@@ -87,18 +94,34 @@ export function BoardSwitcher({ visible, currentBoardId, onClose }: Props) {
   const listedBoard = boards.find((b) => b.id === currentBoardId);
   const currentBoard = loadedBoard ?? listedBoard ?? null;
   const currentColor = optimisticColor ?? currentBoard?.color ?? null;
+  const currentDoor =
+    optimisticDoor !== undefined ? optimisticDoor : currentBoard?.doorPack ?? null;
 
   const myMembership = me ? currentMembers.find((m) => m.userId === me.id) : undefined;
   const isOwner = myMembership?.role === 'owner';
   const memberCount = currentMembers.length || listedBoard?.memberCount || 0;
 
   useEffect(() => {
-    if (visible) {
-      // The board list is loaded lazily by useMyBoards({ enabled: visible });
-      // only the board's members/colour need a fresh read when the sheet opens.
-      void refreshMeta();
-    }
-  }, [visible, refreshMeta]);
+    if (!visible) return;
+    // The board list is loaded lazily by useMyBoards({ enabled: visible });
+    // board meta and owned door finishes refresh when the sheet opens.
+    void refreshMeta();
+    let alive = true;
+    void (async () => {
+      setDoorLoading(true);
+      try {
+        const options = await getOwnedDoors(currentBoardId);
+        if (alive) setDoorOptions(options);
+      } catch {
+        // Keep the last list; the Plain option still works.
+      } finally {
+        if (alive) setDoorLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [visible, refreshMeta, currentBoardId]);
 
   const closeSheet = () => {
     setRenaming(false);
@@ -133,6 +156,23 @@ export function BoardSwitcher({ visible, currentBoardId, onClose }: Props) {
       useToast.getState().show(friendlyMessage(e));
     } finally {
       setSavingColor(false);
+    }
+  };
+
+  const pickDoor = async (packId: string | null) => {
+    if (!currentBoard || !isOwner || savingDoor || currentDoor === packId) return;
+    setOptimisticDoor(packId);
+    setSavingDoor(true);
+    try {
+      await setBoardDoor(currentBoard.id, packId);
+      useToast.getState().show(packId ? 'Door updated' : 'Plain door restored');
+      await refreshMeta();
+      setOptimisticDoor(undefined);
+    } catch (e) {
+      setOptimisticDoor(undefined);
+      useToast.getState().show(friendlyMessage(e));
+    } finally {
+      setSavingDoor(false);
     }
   };
 
@@ -519,6 +559,105 @@ export function BoardSwitcher({ visible, currentBoardId, onClose }: Props) {
                     />
                   </View>
                   <View style={styles.divider} />
+                  <View style={styles.doorBlock}>
+                    <View style={styles.colorHead}>
+                      <Text style={styles.settingLabel}>Door finish</Text>
+                      {savingDoor || doorLoading ? (
+                        <ActivityIndicator size="small" color={colors.inkSoft} />
+                      ) : null}
+                    </View>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.doorRow}
+                    >
+                      <Pressable
+                        onPress={() => void pickDoor(null)}
+                        disabled={savingDoor}
+                        style={styles.doorOption}
+                        accessibilityRole="button"
+                        accessibilityLabel="Plain door colour"
+                        accessibilityState={{ selected: currentDoor === null }}
+                      >
+                        <View
+                          style={[
+                            styles.doorSwatch,
+                            { backgroundColor: boardColors[currentColor ?? 'sage'] },
+                            currentDoor === null && styles.doorSwatchActive,
+                          ]}
+                        >
+                          {currentDoor === null ? (
+                            <MaterialCommunityIcons
+                              name="check"
+                              size={16}
+                              color={doorInk(currentColor ?? 'sage')}
+                            />
+                          ) : null}
+                        </View>
+                        <Text
+                          style={[
+                            styles.doorLabel,
+                            currentDoor === null && styles.doorLabelActive,
+                          ]}
+                          numberOfLines={1}
+                        >
+                          Plain
+                        </Text>
+                      </Pressable>
+                      {doorOptions.map((option) => {
+                        const active = currentDoor === option.id;
+                        const base =
+                          option.door.base ?? boardColors[currentColor ?? 'sage'];
+                        return (
+                          <Pressable
+                            key={option.id}
+                            onPress={() => void pickDoor(option.id)}
+                            disabled={savingDoor}
+                            style={styles.doorOption}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Door finish ${option.door.name ?? option.name}`}
+                            accessibilityState={{ selected: active }}
+                          >
+                            <View
+                              style={[
+                                styles.doorSwatch,
+                                { backgroundColor: base },
+                                active && styles.doorSwatchActive,
+                              ]}
+                            >
+                              {active ? (
+                                <MaterialCommunityIcons
+                                  name="check"
+                                  size={16}
+                                  color={onTint(base)}
+                                />
+                              ) : null}
+                            </View>
+                            <Text
+                              style={[
+                                styles.doorLabel,
+                                active && styles.doorLabelActive,
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {option.door.name ?? option.name}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </ScrollView>
+                    {!doorLoading && doorOptions.length === 0 ? (
+                      <Text style={styles.doorHint}>
+                        Buy a pack with a door finish to unlock more.
+                      </Text>
+                    ) : null}
+                    {currentDoor !== null ? (
+                      <Text style={styles.doorHint}>
+                        Choose Plain to use the fridge colour.
+                      </Text>
+                    ) : null}
+                  </View>
+                  <View style={styles.divider} />
                 </>
               ) : null}
 
@@ -791,6 +930,27 @@ const styles = StyleSheet.create({
   rolePillTextMember: { color: colors.inkSoft },
   colorBlock: { paddingVertical: 13, gap: 10 },
   colorHead: { flexDirection: 'row', alignItems: 'center' },
+  doorBlock: { paddingVertical: 13, gap: 10 },
+  doorRow: { flexDirection: 'row', gap: 12, paddingRight: 8 },
+  doorOption: { width: 76, alignItems: 'center', gap: 5 },
+  doorSwatch: {
+    width: 44,
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  doorSwatchActive: { borderWidth: 2, borderColor: colors.accent },
+  doorLabel: {
+    fontFamily: fonts.ui.semibold,
+    fontSize: 11,
+    color: colors.inkSoft,
+    textAlign: 'center',
+  },
+  doorLabelActive: { color: colors.ink },
+  doorHint: { fontFamily: fonts.ui.regular, fontSize: 12, color: colors.inkFaint },
   nameEditor: { paddingVertical: 13, gap: 10 },
   nameInput: {
     height: 44,

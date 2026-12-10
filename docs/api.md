@@ -112,7 +112,9 @@ the last two entries can't both recompute `keep_until` from stale state.
 | `move_magnet(p_id, p_x, p_y, p_item_id?, p_expected_version?)` | member | any member may move; `version_conflict` on stale version |
 | `remove_magnet(p_id)` | placer or owner | other members get `not_allowed`; orphaned magnets (`placed_by` NULL) are owner-only |
 | `board_can_use(p_board_id, p_pack_id)` | member | `starter` is free; paid packs need a live entitlement from a current member; strangers get `false` |
-| `set_board_theme(p_board_id, p_pack_id)` | owner | pack must be usable via `board_can_use` |
+| `set_board_theme(p_board_id, p_pack_id)` | owner | pack must be usable via `board_can_use`; also applies the pack's door finish (Starter/plain clears it) |
+| `set_board_door(p_board_id, p_pack_id?)` | owner | changes only `door_pack`; NULL restores the plain board colour; pack must have `spec.door` and be usable |
+| `get_owned_doors(p_board_id)` → `[{id, name, door}]` | member | usable theme packs with a door finish, for the settings sheet |
 
 ### Shop / packs
 | Function | Access | Notes |

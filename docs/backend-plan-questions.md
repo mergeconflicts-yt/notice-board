@@ -680,3 +680,11 @@ implemented slightly differently. Appended as work proceeds.
     readable cream copy. The default `starter` theme deliberately keeps the
     board colour, preserving the colour picker for boards that have not chosen
     a pack theme; selecting a different owned theme applies its door.
+
+65. **Door finish has its own settings-tray picker (2026-12-10).**
+    `boards.door_pack` is independent of `theme_pack`: the fridge settings
+    sheet now shows a Door finish row with Plain (board colour) plus every
+    usable theme pack that has `spec.door`. The owner taps a swatch and
+    `set_board_door` updates only the door, so choosing a door does not change
+    pin holders. Shop → Use on this fridge remains the full-theme shortcut and
+    copies the pack's door into `door_pack`; Starter clears it.

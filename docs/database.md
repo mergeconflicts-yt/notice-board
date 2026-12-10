@@ -25,8 +25,9 @@ through `SECURITY DEFINER` functions; reads use tables/views under RLS.
 
 ### `boards`
 `id`, `name` (1–60), `color` (`sage|blue|clay|cream|charcoal`), `timezone`,
-`created_by → profiles ON DELETE SET NULL`, `created_at/updated_at`,
-`deleted_at` (soft delete).
+`theme_pack` (holder/pin theme), `door_pack` (`NULL` = plain colour, else an
+owned pack's `spec.door`), `created_by → profiles ON DELETE SET NULL`,
+`created_at/updated_at`, `deleted_at` (soft delete).
 
 ### `board_members`
 PK (`board_id`, `user_id`). `role`, `joined_at`. `board_id → boards CASCADE`,

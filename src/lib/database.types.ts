@@ -199,6 +199,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           deleted_at: string | null
+          door_pack: string | null
           id: string
           name: string
           theme_pack: string
@@ -210,6 +211,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           deleted_at?: string | null
+          door_pack?: string | null
           id?: string
           name: string
           theme_pack?: string
@@ -221,6 +223,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           deleted_at?: string | null
+          door_pack?: string | null
           id?: string
           name?: string
           theme_pack?: string
@@ -233,6 +236,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boards_door_pack_fkey"
+            columns: ["door_pack"]
+            isOneToOne: false
+            referencedRelation: "pack_catalog"
             referencedColumns: ["id"]
           },
         ]
@@ -1097,6 +1107,10 @@ export type Database = {
         Args: { p_pack_id: string; p_region: string | null; p_renderer: number }
         Returns: Json
       }
+      get_owned_doors: {
+        Args: { p_board_id: string }
+        Returns: Json
+      }
       is_shop_tester: { Args: never; Returns: boolean }
       edit_entry: { Args: { p_id: string; p_text: string }; Returns: undefined }
       edit_item: {
@@ -1484,6 +1498,10 @@ export type Database = {
       run_list_lifetime: { Args: { p_item_id: string }; Returns: undefined }
       set_board_theme: {
         Args: { p_board_id: string; p_pack_id: string }
+        Returns: undefined
+      }
+      set_board_door: {
+        Args: { p_board_id: string; p_pack_id: string | null }
         Returns: undefined
       }
       set_done: { Args: { p_done: boolean; p_id: string }; Returns: undefined }

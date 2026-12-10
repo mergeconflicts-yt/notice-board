@@ -128,10 +128,6 @@ export default function BoardScreen() {
     }, [boardId]),
   );
 
-  const [doorSpec, setDoorSpec] = useState<{
-    packId: string;
-    door: PackSpecDoor | null;
-  } | null>(null);
   useEffect(() => {
     const packId = board?.themePack ?? 'starter';
     let alive = true;
@@ -139,13 +135,26 @@ export default function BoardScreen() {
       .then((detail) => {
         if (alive && detail) {
           setHolderStyle(holderStylesForSpec(detail.pack.spec)[0] ?? 'magnet');
-          // The default starter theme keeps the board colour; an explicitly
-          // chosen theme pack contributes its door finish.
-          setDoorSpec({
-            packId,
-            door: packId === 'starter' ? null : detail.pack.spec.door ?? null,
-          });
         }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [board?.themePack]);
+
+  // Door finish is its own owner-set field; NULL means the board colour.
+  const [doorSpec, setDoorSpec] = useState<{
+    packId: string;
+    door: PackSpecDoor | null;
+  } | null>(null);
+  useEffect(() => {
+    const packId = board?.doorPack;
+    if (!packId) return;
+    let alive = true;
+    void getPackDetail(packId, SHOP_RENDERER, null)
+      .then((detail) => {
+        if (alive) setDoorSpec({ packId, door: detail?.pack.spec.door ?? null });
       })
       .catch(() => {
         if (alive) setDoorSpec({ packId, door: null });
@@ -153,12 +162,10 @@ export default function BoardScreen() {
     return () => {
       alive = false;
     };
-  }, [board?.themePack]);
+  }, [board?.doorPack]);
 
   const activePackDoor =
-    board &&
-    board.themePack !== 'starter' &&
-    doorSpec?.packId === board.themePack
+    board?.doorPack && doorSpec?.packId === board.doorPack
       ? doorSpec.door
       : null;
   const doorTintOverride =

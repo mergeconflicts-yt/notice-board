@@ -43,6 +43,7 @@ select ok(
         'block_member', 'unblock_member', 'list_blocked', 'remove_and_block',
         'board_can_use', 'place_magnet', 'move_magnet', 'remove_magnet',
         'set_board_theme',
+        'set_board_door', 'get_owned_doors',
         'is_shop_tester', 'get_shop', 'get_pack_detail'
       )
   ),

@@ -21,6 +21,7 @@ import {
   PackDetail,
   PackDetailPack,
   PackSpec,
+  PackSpecDoor,
   PaperOption,
   ShopBundleItem,
   ShopCardArt,
@@ -185,6 +186,7 @@ function mapBoard(row: any): Board {
     color: row.color as BoardColor,
     timezone: row.timezone,
     themePack: row.theme_pack ?? 'starter',
+    doorPack: row.door_pack ?? null,
     createdBy: row.created_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -724,6 +726,29 @@ export async function setBoardTheme(boardId: string, packId: string): Promise<vo
     p_board_id: boardId,
     p_pack_id: packId,
   });
+  if (error) raise(error);
+}
+
+export type OwnedDoor = { id: string; name: string; door: PackSpecDoor };
+
+/** Door finishes this board can use (owned/free theme packs with spec.door). */
+export async function getOwnedDoors(boardId: string): Promise<OwnedDoor[]> {
+  const { data, error } = await supabase.rpc('get_owned_doors' as never, {
+    p_board_id: boardId,
+  } as never);
+  if (error) raise(error);
+  return Array.isArray(data) ? (data as OwnedDoor[]) : [];
+}
+
+/** Owner-only door finish. `null` restores the plain board colour. */
+export async function setBoardDoor(
+  boardId: string,
+  packId: string | null,
+): Promise<void> {
+  const { error } = await supabase.rpc('set_board_door' as never, {
+    p_board_id: boardId,
+    p_pack_id: packId,
+  } as never);
   if (error) raise(error);
 }
 
