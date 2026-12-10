@@ -259,7 +259,7 @@ export default function PackDetailScreen() {
           : hasPack
             ? 'Shared with everyone on the board and with Family Sharing.'
             : !user || user.isAnonymous
-              ? 'Sign in to buy. One-time purchase, shared with everyone on the board and with Family Sharing.'
+              ? 'Save your account to buy. One-time purchase, shared with everyone on the board and with Family Sharing.'
               : 'One-time purchase. Shared with everyone on the board and with Family Sharing.';
 
   const renderAction = () => {

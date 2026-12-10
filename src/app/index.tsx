@@ -240,7 +240,7 @@ export default function StartScreen() {
                   }}
                   hitSlop={8}
                 >
-                  <Text style={styles.promptSave}>Save account</Text>
+                  <Text style={styles.promptSave}>Save your account</Text>
                 </Pressable>
               </View>
             </View>
