@@ -280,21 +280,21 @@ export default function BoardScreen() {
       // remember where, so the door scrolls the fresh magnet into view.
       const x = 0.25 + Math.random() * 0.5;
       const y = 40 + Math.random() * 120;
-      void decorations
-        .place({
-          artId,
-          x,
-          y,
-          itemId: null,
-          rotation: Math.round((Math.random() * 20 - 10) * 10) / 10,
-        })
-        .then(() => {
-          setSelectedMagnet(null);
-          setTrayOpen(false);
-          setDecorateMode(false);
-          setMagnetFocus({ x, y });
-        })
-        .catch(() => {});
+      // `place` adds the optimistic magnet synchronously, then persists in the
+      // background. Close the tray right away so the tap feels instant instead
+      // of waiting for the server round-trip.
+      const pending = decorations.place({
+        artId,
+        x,
+        y,
+        itemId: null,
+        rotation: Math.round((Math.random() * 20 - 10) * 10) / 10,
+      });
+      setSelectedMagnet(null);
+      setTrayOpen(false);
+      setDecorateMode(false);
+      setMagnetFocus({ x, y });
+      void pending.catch(() => {});
     },
     [decorations],
   );
