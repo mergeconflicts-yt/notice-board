@@ -199,9 +199,9 @@ export default function PackDetailScreen() {
     (member) => member.userId === user?.id && member.role === 'owner',
   );
 
-  // Tall enough for full-size sample papers and their text, but capped at 70%
-  // of the screen so the pack contents are always reachable.
-  const previewHeight = Math.min(620, height * 0.7);
+  // Keep the sample fridge short enough that the pack name/content below is
+  // reachable without a scroll: at most 60% of the screen.
+  const previewHeight = Math.min(620, height * 0.6);
 
   const buy = async () => {
     if (!pack || !pricing) return;
