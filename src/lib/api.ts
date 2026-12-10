@@ -48,7 +48,8 @@ export type ApiErrorCode =
   | 'invite_invalid'
   | 'not_allowed'
   | 'not_entitled'
-  | 'board_full';
+  | 'board_full'
+  | 'board_member_limit';
 
 export class ApiError extends Error {
   constructor(
@@ -81,6 +82,7 @@ const CODES: ApiErrorCode[] = [
   'not_allowed',
   'not_entitled',
   'board_full',
+  'board_member_limit',
 ];
 
 function classify(message: string | undefined): ApiErrorCode | 'unknown' {
@@ -127,6 +129,8 @@ export function friendlyMessage(error: unknown): string {
       return 'Someone on this fridge needs to unlock that pack first.';
     case 'board_full':
       return 'This fridge is full. Take one off to add another.';
+    case 'board_member_limit':
+      return 'This fridge already has the maximum number of people.';
     case 'network':
       return 'Can\'t reach the fridge. Check your connection.';
     default:
@@ -219,6 +223,37 @@ function mapItem(row: any): ItemWithAuthor {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     author,
+  };
+}
+
+/** Content-free removal tombstone: enough for catch-up to drop the post. */
+function mapRemoval(row: any): ItemWithAuthor {
+  return {
+    id: row.item_id,
+    boardId: row.board_id,
+    type: 'note',
+    color: 'butter',
+    paperStyle: null,
+    body: null,
+    title: null,
+    eventAt: null,
+    place: null,
+    photoPath: null,
+    sharedFromApp: null,
+    sharedFromAuthor: null,
+    layout: null,
+    pinned: false,
+    keepUntil: null,
+    doneAt: null,
+    doneBy: null,
+    createdBy: null,
+    updatedBy: null,
+    deletedAt: row.deleted_at,
+    deletedBy: null,
+    version: 1,
+    createdAt: row.updated_at,
+    updatedAt: row.updated_at,
+    author: null,
   };
 }
 
@@ -362,27 +397,53 @@ export async function getBoardContent(
   return { items: (items.data ?? []).map(mapItem), entries };
 }
 
-/** Items changed since a cursor — INCLUDING deleted/expired ones, so a
- *  catch-up can remove them (the live filter would hide the deletion). */
+/** Items changed since a cursor, plus content-free removal tombstones. Live
+ *  rows are the only readable `items` rows (RLS); a removed/expired post is
+ *  represented by its `item_removals` row so catch-up can drop it without
+ *  regaining its text or photo path. */
 export async function getItemsSince(boardId: string, since: string): Promise<ItemWithAuthor[]> {
-  const { data, error } = await supabase
-    .from('items')
-    .select(ITEM_SELECT)
-    .eq('board_id', boardId)
-    .gt('updated_at', since)
-    .order('created_at', { ascending: true });
-  if (error) raise(error);
-  return (data ?? []).map(mapItem);
+  const [items, removals] = await Promise.all([
+    supabase
+      .from('items')
+      .select(ITEM_SELECT)
+      .eq('board_id', boardId)
+      .gt('updated_at', since)
+      .order('created_at', { ascending: true }),
+    supabase
+      .from('item_removals')
+      .select('item_id, board_id, deleted_at, updated_at')
+      .eq('board_id', boardId)
+      .gt('updated_at', since),
+  ]);
+  if (items.error) raise(items.error);
+  if (removals.error) raise(removals.error);
+  return [
+    ...(items.data ?? []).map(mapItem),
+    ...(removals.data ?? []).map(mapRemoval),
+  ];
 }
 
+const ENTRIES_PAGE = 1000;
+
+/** All live list entries for a board. RLS already scopes this to live parent
+ *  items (removed/expired lists are excluded); pages keep PostgREST's
+ *  `max_rows = 1000` from silently truncating a large board. */
 export async function getEntries(boardId: string): Promise<ListEntry[]> {
-  const { data, error } = await supabase
-    .from('list_entries')
-    .select('*')
-    .eq('board_id', boardId)
-    .order('position', { ascending: true });
-  if (error) raise(error);
-  return (data ?? []).map(mapEntry);
+  const all: ListEntry[] = [];
+  for (let from = 0; ; from += ENTRIES_PAGE) {
+    const { data, error } = await supabase
+      .from('list_entries')
+      .select('*')
+      .eq('board_id', boardId)
+      .order('position', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, from + ENTRIES_PAGE - 1);
+    if (error) raise(error);
+    const rows = data ?? [];
+    all.push(...rows.map(mapEntry));
+    if (rows.length < ENTRIES_PAGE) break;
+  }
+  return all;
 }
 
 export async function getRemovedItems(boardId: string): Promise<ItemWithAuthor[]> {
@@ -1233,7 +1294,11 @@ export async function confirmEmailChange(email: string, token: string): Promise<
 // Storage (signed URLs for private buckets)
 // ---------------------------------------------------------------------------
 
-export async function signedPhotoUrl(path: string, expiresIn = 86400): Promise<string | null> {
+/** Signed URL for a private board photo. Kept short (15 minutes) so a URL
+ *  copied off the device (or held by someone removed from the board) expires
+ *  quickly; the app downloads into its own local cache and renders that file
+ *  instead of keeping the URL. */
+export async function signedPhotoUrl(path: string, expiresIn = 900): Promise<string | null> {
   const { data, error } = await supabase.storage.from('board-photos').createSignedUrl(path, expiresIn);
   if (error || !data?.signedUrl) return null;
   return data.signedUrl;

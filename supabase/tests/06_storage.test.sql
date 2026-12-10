@@ -24,9 +24,14 @@ insert into public.photo_upload_intents (path, board_id, item_id, user_id) value
    'b0000000-0000-0000-0000-000000000051', 'c0000000-0000-0000-0000-000000000051',
    'a0000000-0000-0000-0000-000000000051');
 
--- Fixture objects (superuser bypasses RLS).
+-- Fixture objects (superuser bypasses RLS). The photo needs a live item so the
+-- storage policy (which also checks item state) admits it.
+insert into public.items (id, board_id, type, photo_path, created_by) values
+  ('c0000000-0000-0000-0000-000000000051', 'b0000000-0000-0000-0000-000000000051',
+   'photo', 'b0000000-0000-0000-0000-000000000051/c0000000-0000-0000-0000-000000000051/photo.jpg',
+   'a0000000-0000-0000-0000-000000000051');
 insert into storage.objects (bucket_id, name, owner) values
-  ('board-photos', 'b0000000-0000-0000-0000-000000000051/i1/photo.jpg',
+  ('board-photos', 'b0000000-0000-0000-0000-000000000051/c0000000-0000-0000-0000-000000000051/photo.jpg',
    'a0000000-0000-0000-0000-000000000051'),
   ('board-photos', 'not-a-uuid/i1/photo.jpg',
    'a0000000-0000-0000-0000-000000000051'),

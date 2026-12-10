@@ -10,6 +10,7 @@ import { IdentitySheet } from '../components/IdentitySheet';
 import { useSession } from '../store/session';
 import { useMyBoards } from '../hooks/useBoards';
 import { forgetBoard, recallBoard } from '../lib/lastBoard';
+import { clearBoardDataCache } from '../lib/boardDataCache';
 import { claimLaunchAutoOpen, consumeLaunchAutoOpen } from '../lib/launchAutoOpen';
 
 export default function StartScreen() {
@@ -95,13 +96,14 @@ export default function StartScreen() {
     if (boards.some((b) => b.id === lastBoardId)) return;
     let alive = true;
     void (async () => {
+      await clearBoardDataCache(user?.id ?? null, lastBoardId);
       await forgetBoard();
       if (alive) setLastBoardId(null);
     })();
     return () => {
       alive = false;
     };
-  }, [lastBoardId, boards, boardsLoading, boardsRefreshed, boardsError]);
+  }, [lastBoardId, boards, boardsLoading, boardsRefreshed, boardsError, user?.id]);
 
   const dismissSavePrompt = () => {
     setShowSavePrompt(false);
@@ -164,7 +166,14 @@ export default function StartScreen() {
           {hasBoards ? (
             <View style={styles.boardsBlock}>
               <Text style={styles.boardsLabel}>Your fridges</Text>
-              {orderedBoards.map((b) => {
+              <ScrollView
+                style={styles.boardList}
+                contentContainerStyle={styles.boardListContent}
+                nestedScrollEnabled
+                bounces={false}
+                showsVerticalScrollIndicator
+              >
+                {orderedBoards.map((b) => {
                 const isLast = b.id === lastBoardId;
                 const count = b.memberCount;
                 const meta = isLast
@@ -213,7 +222,8 @@ export default function StartScreen() {
                     </Text>
                   </Pressable>
                 );
-              })}
+                })}
+              </ScrollView>
             </View>
           ) : null}
           {showSavePrompt && user?.isAnonymous ? (
@@ -281,6 +291,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   boardsBlock: { gap: 8, marginBottom: 8 },
+  boardList: { maxHeight: 300 },
+  boardListContent: { gap: 8, paddingBottom: 2 },
   boardsLabel: {
     fontFamily: fonts.ui.bold,
     fontSize: 12,

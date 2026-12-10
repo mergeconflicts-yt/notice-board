@@ -1,22 +1,23 @@
 // Edge Function: upload-photo.
 //
 // The ONLY writer of board-photos bytes: the storage policy admits no direct
-// client uploads. The app sends the raw picked image; this function decodes
-// it (rejecting anything that is not decodable image data), downsizes to a
-// 2048px longest side, and re-encodes as JPEG — the re-encode is what strips
-// EXIF/GPS and normalises arbitrary input bytes into real image data. The
-// output is stored at the caller's live intent path and the intent's
-// byte_size is recorded for the per-account storage quota.
+// client uploads. The app prepares a ≤2048px JPEG before upload; this function
+// validates the JPEG structure, strips EXIF/XMP/IPTC/comments, parses the real
+// dimensions, and decodes the exact bytes to prove they are genuinely image
+// data. Non-JPEG or oversized payloads are rejected. The output is stored at
+// the caller's live intent path and the intent's byte_size is recorded for the
+// per-account storage quota.
+//
+// There is deliberately no full decode/resize/re-encode fallback: it exceeded
+// the hosted edge CPU ceiling, and no client sends those inputs.
 //
 // Auth: caller JWT (verify_jwt on), intent must belong to the caller.
 // Retryable: re-uploading to the same intent path overwrites (upsert).
 import { createClient } from 'jsr:@supabase/supabase-js@2.116.0';
-import { Image } from 'jsr:@cross/image';
 import { stripJpegMetadata } from '../_shared/jpeg.ts';
 
 const BUCKET = 'board-photos';
 const MAX_SIDE = 2048;
-const JPEG_QUALITY = 80;
 const MAX_INPUT_BYTES = 10 * 1024 * 1024;
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -99,126 +100,51 @@ Deno.serve(async (req: Request) => {
 
   const bytes = new Uint8Array(await file.arrayBuffer());
 
-  // Fast path: the client always sends ≤2048px JPEGs, and the full pixel
-  // pipeline (pure-JS decode → resize → re-encode) burns >2.7 CPU-seconds
-  // and trips the hosted edge CPU ceiling (WORKER_RESOURCE_LIMIT; local dev
-  // has no such limit, which is why it passed there). Header-validating and
-  // segment-stripping the JPEG is O(bytes) milliseconds with identical
-  // privacy guarantees for this input class: real dimensions parsed from
-  // SOF, EXIF/XMP/IPTC/comments dropped. A decode-only pass over the exact
-  // bytes being stored (~200ms measured for 2048px) then proves they are
-  // genuinely decodable — structure alone is not proof, and undecodable
-  // bytes are rejected, never stored. Anything else (non-JPEG, oversized,
-  // malformed/undecodable) falls through to the full pipeline below, which
-  // rejects what it cannot decode.
-  if (bytes.length > 2 && bytes[0] === 0xff && bytes[1] === 0xd8) {
-    const fast = stripJpegMetadata(bytes);
-    if (fast && Math.max(fast.width, fast.height) <= MAX_SIDE) {
-      // Dynamic import (unchanged): a static CJS import trips a TDZ cycle
-      // ("Cannot access 'jpeg' before initialization") under the edge
-      // bundler — see the fallback path below.
-      const { default: jpeg } = await import('npm:jpeg-js@0.4.4');
-      let decoded;
-      try {
-        decoded = jpeg.decode(fast.bytes);
-      } catch (e) {
-        console.error('upload-photo fast-path decode failed:', (e as Error)?.message ?? String(e));
-        return bad('invalid_input');
-      }
-      if (decoded.width !== fast.width || decoded.height !== fast.height) {
-        console.error(
-          `upload-photo SOF/decode dimension mismatch: sof=${fast.width}x${fast.height} decoded=${decoded.width}x${decoded.height}`,
-        );
-        return bad('invalid_input');
-      }
-      const { error: uploadError } = await admin.storage
-        .from(BUCKET)
-        .upload(path, fast.bytes, { contentType: 'image/jpeg', upsert: true });
-      if (uploadError) {
-        console.error('upload-photo storage write failed:', uploadError.message);
-        return bad('could not upload photo', 500);
-      }
-      const { error: sizeError } = await admin
-        .from('photo_upload_intents')
-        .update({ byte_size: fast.bytes.length })
-        .eq('path', path);
-      if (sizeError) {
-        console.error('upload-photo byte_size update failed:', sizeError.message);
-        return bad('could not upload photo', 500);
-      }
-      return Response.json({ path, byte_size: fast.bytes.length });
-    }
+  // The client always sends a ≤2048px JPEG (preparePhoto does the resize and
+  // encode). Keep only the cheap, safe path: validate the JPEG structure, strip
+  // EXIF/XMP/IPTC/comments, parse the real dimensions, then decode the exact
+  // bytes once to prove they are genuinely decodable. No full re-encode/resize
+  // fallback — it burned the hosted CPU ceiling and no client sends those
+  // inputs. Non-JPEG or oversized payloads are rejected.
+  if (bytes.length <= 2 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
+    return bad('invalid_input');
+  }
+  const fast = stripJpegMetadata(bytes);
+  if (!fast || Math.max(fast.width, fast.height) > MAX_SIDE) {
+    return bad('invalid_input');
   }
 
-  // Decode: rejects anything that is not image data (arbitrary bytes labelled
-  // as JPEG fail here). JPEGs go through jpeg-js, NOT @cross/image's
-  // built-in JPEG decoder: cross corrupts iOS-encoder output (optimized
-  // Huffman tables + restart intervals) — strict mode throws "Invalid
-  // Huffman code", tolerant mode emits stride-shifted color bands (repro
-  // 2026-09-29 via the debug-photo route: psychedelic horizontal bands).
-  // jpeg-js handles both correctly. Every other format keeps the cross
-  // decoder (PNG round-trips byte-clean). NOTE: the options object is the
-  // SECOND argument (format-or-options); a third argument would be silently
-  // ignored and tolerant decoding would stay on.
-  let image;
+  // Dynamic import: a static CJS import trips a TDZ cycle
+  // ("Cannot access 'jpeg' before initialization") under the edge bundler.
+  const { default: jpeg } = await import('npm:jpeg-js@0.4.4');
+  let decoded;
   try {
-    if (bytes.length > 2 && bytes[0] === 0xff && bytes[1] === 0xd8) {
-      // Dynamic import: the static CJS interop hits a TDZ cycle
-      // ("Cannot access 'jpeg' before initialization") under the edge bundler.
-      const { default: jpeg } = await import('npm:jpeg-js@0.4.4');
-      const decoded = jpeg.decode(bytes);
-      image = Image.fromRGBA(decoded.width, decoded.height, new Uint8Array(decoded.data));
-    } else {
-      image = await Image.decode(bytes, {
-        tolerantDecoding: true,
-        runtimeDecoding: 'never',
-      });
-    }
+    decoded = jpeg.decode(fast.bytes);
   } catch (e) {
     console.error('upload-photo decode failed:', (e as Error)?.message ?? String(e));
     return bad('invalid_input');
   }
-
-  // Strip all metadata (EXIF/GPS) BEFORE resize: resize preserves metadata
-  // and encode writes it back, so clearing must happen first. A fresh empty
-  // object with merge=false replaces rather than merges. (Images built from
-  // raw pixels above carry no metadata; the wipe is for the PNG path.)
-  image.setMetadata({}, false);
-
-  // Downsize to the same 2048px longest side the client targets, then
-  // re-encode as JPEG: the output carries no EXIF/GPS and is real image data.
-  const longest = Math.max(image.width, image.height);
-  if (longest > MAX_SIDE) {
-    const scale = MAX_SIDE / longest;
-    image.resize({
-      width: Math.max(1, Math.round(image.width * scale)),
-      height: Math.max(1, Math.round(image.height * scale)),
-    });
-  }
-  let jpeg: Uint8Array;
-  try {
-    jpeg = await image.encode('jpeg', { quality: JPEG_QUALITY });
-  } catch (e) {
-    console.error('upload-photo encode failed:', (e as Error)?.message ?? e);
-    return bad('could not upload photo', 500);
+  if (decoded.width !== fast.width || decoded.height !== fast.height) {
+    console.error(
+      `upload-photo SOF/decode dimension mismatch: sof=${fast.width}x${fast.height} decoded=${decoded.width}x${decoded.height}`,
+    );
+    return bad('invalid_input');
   }
 
   const { error: uploadError } = await admin.storage
     .from(BUCKET)
-    .upload(path, jpeg, { contentType: 'image/jpeg', upsert: true });
+    .upload(path, fast.bytes, { contentType: 'image/jpeg', upsert: true });
   if (uploadError) {
     console.error('upload-photo storage write failed:', uploadError.message);
     return bad('could not upload photo', 500);
   }
-
   const { error: sizeError } = await admin
     .from('photo_upload_intents')
-    .update({ byte_size: jpeg.length })
+    .update({ byte_size: fast.bytes.length })
     .eq('path', path);
   if (sizeError) {
     console.error('upload-photo byte_size update failed:', sizeError.message);
     return bad('could not upload photo', 500);
   }
-
-  return Response.json({ path, byte_size: jpeg.length });
+  return Response.json({ path, byte_size: fast.bytes.length });
 });

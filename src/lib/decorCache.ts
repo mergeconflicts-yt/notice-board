@@ -1,8 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { LargeSecureStore } from './secureStore';
 import type { Magnet, PackArt } from '../types';
 
 /** Offline copies for the decorations layer. Pack art is public and global;
- *  magnet positions are per user + board, like the board snapshot. */
+ *  magnet positions are per user + board, like the board snapshot, and can
+ *  carry a gift note — so those rows are encrypted at rest. */
 const ART_KEY = 'notice.packArt.v1';
 const MAGNET_PREFIX = 'notice.magnets.v1';
 
@@ -46,7 +48,7 @@ export async function readMagnetsCache(
   boardId: string,
 ): Promise<Magnet[] | null> {
   try {
-    const raw = await AsyncStorage.getItem(magnetKey(userId, boardId));
+    const raw = await LargeSecureStore.getItem(magnetKey(userId, boardId));
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return null;
@@ -71,7 +73,7 @@ export async function writeMagnetsCache(
   magnets: Magnet[],
 ): Promise<void> {
   try {
-    await AsyncStorage.setItem(magnetKey(userId, boardId), JSON.stringify(magnets));
+    await LargeSecureStore.setItem(magnetKey(userId, boardId), JSON.stringify(magnets));
   } catch {
     // Best-effort offline copy.
   }
@@ -82,7 +84,7 @@ export async function clearMagnetsCache(
   boardId: string,
 ): Promise<void> {
   try {
-    await AsyncStorage.removeItem(magnetKey(userId, boardId));
+    await LargeSecureStore.removeItem(magnetKey(userId, boardId));
   } catch {
     // Nothing to clear.
   }

@@ -43,9 +43,13 @@ select lives_ok(
   $$select public.post_item('c0000000-0000-0000-0000-000000000024', (select id from t_b),
     'date', 'sky', null, 'Party', '2026-10-02T15:00:00Z', 'Park', null, false, null)$$,
   'post date');
+-- Inspect as the table owner: this fixed date is already in the past, so the
+-- live-only items policy would hide it from an authenticated reader.
+reset role;
 select is(
   (select keep_until from public.items where id = 'c0000000-0000-0000-0000-000000000024'),
   '2026-10-03T00:00:00+00'::timestamptz, 'date keep_until is the day after the event');
+set role authenticated;
 select throws_ok(
   $$select public.post_item('c0000000-0000-0000-0000-000000000025', (select id from t_b),
     'photo', 'paper', 'cap', null, null, null, null, false, null)$$,

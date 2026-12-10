@@ -28,7 +28,8 @@ select ok(
       and has_function_privilege('authenticated', p.oid, 'execute')
       and p.proname not in (
         -- policy helpers
-        'is_member', '_path_board_id',
+        'is_member', '_path_board_id', 'can_access_pack',
+        'item_is_live', 'photo_path_is_live',
         -- API
         'update_profile', 'create_board', 'rename_board', 'delete_board',
         'leave_board', 'remove_member',

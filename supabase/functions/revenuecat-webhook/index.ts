@@ -8,9 +8,16 @@
 //
 // RevenueCat retries failed deliveries (non-2xx) up to 5 times with the same
 // event id and timestamp, so:
-//   - a duplicate event id is acknowledged without applying it twice;
+//   - the event id is recorded only AFTER the entitlement write succeeds, so a
+//     crash between the two steps makes the retry re-apply (idempotently)
+//     rather than dismissing the purchase as a duplicate;
+//   - a duplicate event id that was recorded is acknowledged without applying;
 //   - `store_apply` ignores events older than the last one already applied,
 //     which stops a retried INITIAL_PURCHASE from undoing a later refund.
+//
+// Only PRODUCTION events may grant packs: SANDBOX/TestFlight deliveries are
+// acknowledged but ignored unless REVENUECAT_ALLOW_SANDBOX is set for a
+// local/staging run.
 //
 // Configure the webhook in RevenueCat with either the bearer token
 // (REVENUECAT_WEBHOOK_SECRET) or HMAC signing
@@ -75,6 +82,15 @@ function sourceForStore(store: string | undefined): 'app_store' | 'play' | null 
   if (store === 'PLAY_STORE') return 'play';
   if (store === 'APP_STORE' || store === 'MAC_APP_STORE') return 'app_store';
   return null;
+}
+
+/** Sandbox/TestFlight events must never grant real packs. Allow them only in
+ *  local/staging runs, where REVENUECAT_ALLOW_SANDBOX is set explicitly. */
+function environmentAllowed(environment: string | undefined): boolean {
+  if (environment === 'PRODUCTION') return true;
+  if (environment !== 'SANDBOX') return false;
+  const override = (Deno.env.get('REVENUECAT_ALLOW_SANDBOX') ?? '').toLowerCase();
+  return override === '1' || override === 'true';
 }
 
 /** RevenueCat's optional HMAC header: t=<unix>,v1=<hmac_sha256_hex>. */
@@ -145,37 +161,63 @@ Deno.serve(async (req: Request) => {
     return json(400, { error: 'invalid_event' });
   }
 
+  // TEST deliveries are a dashboard ping and change nothing.
+  if (event.type === 'TEST') return json(200, { ok: true, test: true });
+
+  // App Store review / TestFlight purchases arrive as SANDBOX. Acknowledge
+  // them so RevenueCat stops retrying, but never write an entitlement.
+  if (!environmentAllowed(event.environment)) {
+    return json(200, {
+      ok: true,
+      ignored: `environment:${event.environment ?? 'unknown'}`,
+    });
+  }
+
   const admin = createClient(
     Deno.env.get('SUPABASE_URL')!,
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
   );
 
-  // Claim the event id. Empty data means another delivery already applied it.
-  const { data: claimed, error: claimError } = await admin
+  const eventRow = {
+    event_id: event.id,
+    type: event.type,
+    app_user_id: event.app_user_id ?? null,
+    product_id: event.product_id ?? null,
+    event_timestamp_ms: event.event_timestamp_ms ?? 0,
+    environment: event.environment ?? null,
+  };
+
+  // Check for a completed delivery first (cheap retry path). The event id is
+  // only recorded AFTER the entitlement write succeeds: if the function dies
+  // between applying and recording, the retry re-applies the event (the SQL
+  // helpers are idempotent) instead of being dismissed as a duplicate and
+  // losing the purchase.
+  const { data: seen, error: seenError } = await admin
     .from('store_events')
-    .upsert(
-      {
-        event_id: event.id,
-        type: event.type,
-        app_user_id: event.app_user_id ?? null,
-        product_id: event.product_id ?? null,
-        event_timestamp_ms: event.event_timestamp_ms ?? 0,
-        environment: event.environment ?? null,
-      },
-      { onConflict: 'event_id', ignoreDuplicates: true },
-    )
-    .select('event_id');
-
-  if (claimError) {
-    console.error('store_events insert failed:', claimError.message);
-    return json(500, { error: 'could_not_record_event' });
+    .select('event_id')
+    .eq('event_id', event.id)
+    .maybeSingle();
+  if (seenError) {
+    console.error('store_events lookup failed:', seenError.message);
+    return json(500, { error: 'could_not_check_event' });
   }
-  if (!claimed || claimed.length === 0) return json(200, { ok: true, duplicate: true });
+  if (seen) return json(200, { ok: true, duplicate: true });
 
-  // Release the claim if applying fails, so RevenueCat's retry can work.
-  const release = () => admin.from('store_events').delete().eq('event_id', event.id);
-  const fail = async (reason: string) => {
-    await release();
+  const finish = async (body: Record<string, unknown>): Promise<Response> => {
+    const { error } = await admin
+      .from('store_events')
+      .upsert(eventRow, { onConflict: 'event_id', ignoreDuplicates: true });
+    if (error) {
+      // The write already happened; a retry re-applies it idempotently and
+      // records it then.
+      console.error('store_events insert failed:', error.message);
+      return json(500, { error: 'could_not_record_event' });
+    }
+    return json(200, body);
+  };
+
+  const fail = (reason: string): Response => {
+    // Nothing was recorded, so RevenueCat's retry can apply the event.
     console.error(`revenuecat ${event.type} ${event.id}: ${reason}`);
     return json(500, { error: reason });
   };
@@ -185,7 +227,7 @@ Deno.serve(async (req: Request) => {
 
   if (event.type === 'TRANSFER') {
     const to = pickUserId(...(event.transferred_to ?? []), event.app_user_id);
-    if (!to) return json(200, { ok: true, ignored: 'no_destination_user' });
+    if (!to) return finish({ ok: true, ignored: 'no_destination_user' });
 
     const froms = (event.transferred_from ?? []).filter(
       (id) => UUID_RE.test(id) && id !== to,
@@ -200,29 +242,27 @@ Deno.serve(async (req: Request) => {
       if (error) return fail('transfer_failed');
       moved += 1;
     }
-    return json(200, { ok: true, transfer: froms.length, moved });
+    return finish({ ok: true, transfer: froms.length, moved });
   }
-
-  if (event.type === 'TEST') return json(200, { ok: true, test: true });
 
   const grant = GRANT.has(event.type);
   const revoke = REVOKE.has(event.type);
-  if (!grant && !revoke) return json(200, { ok: true, ignored: event.type });
+  if (!grant && !revoke) return finish({ ok: true, ignored: event.type });
 
   // A subscription cancellation keeps access until it expires. One-time packs
   // have no expiration, so a cancellation is the refund that ends ownership.
   if (event.type === 'CANCELLATION' && event.expiration_at_ms != null) {
-    return json(200, { ok: true, ignored: 'subscription_cancellation' });
+    return finish({ ok: true, ignored: 'subscription_cancellation' });
   }
 
   const productIds = [event.product_id].filter(
     (id): id is string => typeof id === 'string' && id.length > 0,
   );
-  if (productIds.length === 0) return json(200, { ok: true, ignored: 'no_product' });
-  if (!source) return json(200, { ok: true, ignored: `store:${event.store ?? 'unknown'}` });
+  if (productIds.length === 0) return finish({ ok: true, ignored: 'no_product' });
+  if (!source) return finish({ ok: true, ignored: `store:${event.store ?? 'unknown'}` });
 
   const userId = pickUserId(event.app_user_id, event.original_app_user_id, ...(event.aliases ?? []));
-  if (!userId) return json(200, { ok: true, ignored: 'no_app_user_id' });
+  if (!userId) return finish({ ok: true, ignored: 'no_app_user_id' });
 
   const { data, error } = await admin.rpc('store_apply', {
     p_user_id: userId,
@@ -235,5 +275,5 @@ Deno.serve(async (req: Request) => {
 
   if (error) return fail('store_apply_failed');
 
-  return json(200, { ok: true, applied: grant ? 'grant' : 'revoke', packs: data ?? 0 });
+  return finish({ ok: true, applied: grant ? 'grant' : 'revoke', packs: data ?? 0 });
 });

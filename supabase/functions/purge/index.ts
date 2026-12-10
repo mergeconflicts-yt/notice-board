@@ -2,7 +2,8 @@
 // pg_cron via pg_net). Nightly, it:
 //   1. hard-deletes items soft-deleted > 30 days ago (and their photos);
 //   2. hard-deletes boards soft-deleted > 30 days ago (cascade);
-//   3. sweeps orphan photo files older than 24h;
+//   3. sweeps orphan photo files older than 24h via the storage metadata RPC
+//      (no recursive bucket listing);
 //   4. sweeps avatar files that are no longer a user's current avatar.
 // It stops starting new work after ~100s and reports partial results via
 // `timedOut`, so a huge backlog degrades to several nights instead of a
@@ -32,18 +33,26 @@ function chunk<T>(items: T[], size: number): T[][] {
 }
 
 /** Every object in a bucket, recursing folders; carries created_at so callers
- *  don't need a second List() per file. */
-async function listAll(admin: SupabaseClient, bucket: string, prefix = ''): Promise<Obj[]> {
+ *  don't need a second List() per file. `shouldStop` lets a caller with a
+ *  deadline stop starting new folder listings and use the partial result. */
+async function listAll(
+  admin: SupabaseClient,
+  bucket: string,
+  prefix = '',
+  shouldStop?: () => boolean,
+): Promise<Obj[]> {
   const out: Obj[] = [];
   let offset = 0;
   for (;;) {
+    if (shouldStop?.()) break;
     const { data, error } = await admin.storage.from(bucket).list(prefix, { limit: 100, offset });
     if (error) throw error;
     if (!data || data.length === 0) break;
     for (const entry of data) {
+      if (shouldStop?.()) return out;
       const path = prefix ? `${prefix}/${entry.name}` : entry.name;
       if (entry.id == null) {
-        out.push(...(await listAll(admin, bucket, path)));
+        out.push(...(await listAll(admin, bucket, path, shouldStop)));
       } else {
         out.push({ path, createdAt: entry.created_at ? Date.parse(entry.created_at) : Date.now() });
       }
@@ -108,37 +117,38 @@ Deno.serve(async (req: Request) => {
     }
 
     // --- 3. Orphan photos ------------------------------------------------
-    // Paths and their authoritative row count arrive from one snapshot; abort
-    // if they disagree (a truncated list would delete live photos).
-    type InUseSnapshot = { paths: string[]; total: number | string };
-    const { data: inUseRows, error: inUseError } = await admin.rpc('photo_paths_in_use');
-    if (inUseError) throw new Error(`photo_paths_in_use failed: ${inUseError.message}`);
-    const snapshot = ((inUseRows ?? []) as InUseSnapshot[])[0];
-    const used = new Set<string>(snapshot?.paths ?? []);
-    const total = Number(snapshot?.total ?? 0);
-    if (used.size !== total) {
-      throw new Error(`in-use path count mismatch (${used.size} vs ${total})`);
-    }
-    const orphanCutoff = Date.now() - ORPHAN_HOURS * 3600 * 1000;
+    // Ask the storage metadata table for orphans directly (no recursive bucket
+    // walk: that was one list call per item folder and timed out on large
+    // buckets). Batches keep a backlog to a few nights instead of one timeout.
+    const orphanCutoff = new Date(Date.now() - ORPHAN_HOURS * 3600 * 1000).toISOString();
     let orphans = 0;
     if (outOfTime()) {
       timedOut = true;
     } else {
-      const toRemove = (await listAll(admin, PHOTOS))
-        .filter((o) => !used.has(o.path) && o.createdAt <= orphanCutoff)
-        .map((o) => o.path);
-      if (toRemove.length > 0) {
-        orphans = await removeObjects(admin, PHOTOS, toRemove);
+      for (let batch = 0; batch < 20; batch++) {
+        if (outOfTime()) {
+          timedOut = true;
+          break;
+        }
+        const { data, error } = await admin.rpc('orphan_photo_paths', {
+          p_cutoff: orphanCutoff,
+          p_limit: BATCH,
+        });
+        if (error) throw new Error(`orphan_photo_paths failed: ${error.message}`);
+        const paths = (data ?? []) as string[];
+        if (paths.length === 0) break;
+        orphans += await removeObjects(admin, PHOTOS, paths);
         // Drop the accounting rows for the objects just deleted, so quota
         // stops counting bytes that no longer exist (the hourly sweep would
         // otherwise keep them up to 25h past expiry).
-        for (const part of chunk(toRemove, CHUNK)) {
+        for (const part of chunk(paths, CHUNK)) {
           const { error: intentError } = await admin
             .from('photo_upload_intents')
             .delete()
             .in('path', part);
           if (intentError) throw new Error(`intent cleanup failed: ${intentError.message}`);
         }
+        if (paths.length < BATCH) break;
       }
     }
 
@@ -150,7 +160,8 @@ Deno.serve(async (req: Request) => {
     // profile row may briefly lag a fresh upload. Only well-formed ids hit
     // the profiles lookup: a non-uuid folder would throw 22P02 on the uuid
     // cast and 500 the whole run.
-    const avatarObjects = await listAll(admin, AVATARS);
+    const avatarObjects = await listAll(admin, AVATARS, '', outOfTime);
+    if (outOfTime()) timedOut = true;
     const folders = [...new Set(avatarObjects.map((o) => o.path.split('/')[0]).filter(Boolean))];
     const avatarCutoff = Date.now() - ORPHAN_HOURS * 3600 * 1000;
     let avatars = 0;

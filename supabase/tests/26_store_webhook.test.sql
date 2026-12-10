@@ -87,7 +87,7 @@ values ('test_store_promo', 'theme', 'Promo pack', 'live');
 select is(
   public.store_apply('a0000000-0000-0000-0000-0000000000a9', array['com.test.store.a'],
     true, 'app_store', 'txn-deleted', 3600),
-  0, 'a deleted account is a no-op');
+  0, 'a deleted account gets no live entitlement');
 
 -- --- Transfer -------------------------------------------------------------
 insert into public.user_entitlements (user_id, pack_id, source)

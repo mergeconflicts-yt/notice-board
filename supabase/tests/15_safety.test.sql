@@ -173,10 +173,10 @@ select lives_ok(
 select lives_ok(
   $$select public.remove_and_block('c0000000-0000-0000-0000-000000000092')$$,
   'remove_and_block runs');
+reset role;
 select is(
   (select deleted_at is not null from public.items where id = 'c0000000-0000-0000-0000-000000000092'),
   true, 'spam post soft-deleted');
-reset role;
 select is(
   (select count(*)::integer from public.post_reports where item_id = 'c0000000-0000-0000-0000-000000000092'),
   0, 'spam post reports cleared');

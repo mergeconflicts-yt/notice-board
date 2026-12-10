@@ -1,10 +1,14 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { LargeSecureStore } from './secureStore';
 import type { Board, BoardMember, ItemWithAuthor, ListEntry } from '../types';
 
 /**
  * Last-known board snapshot, so a cold start with no server still paints the
  * fridge. Keyed by user + board: an account switch can never read the previous
  * account's notes, and the store reset on sign-out drops the in-memory view.
+ *
+ * The snapshot contains note text and member names, so it is encrypted at rest
+ * with the same keychain-held key as the session (LargeSecureStore). Sign-out
+ * and account deletion also delete the ciphertext keys themselves.
  *
  * Only the data needed to draw the board is stored; writes still require the
  * server, and a real access failure clears the snapshot.
@@ -18,7 +22,7 @@ function boardsKey(userId: string | null): string {
 
 export async function readBoardsCache(userId: string | null): Promise<Board[] | null> {
   try {
-    const raw = await AsyncStorage.getItem(boardsKey(userId));
+    const raw = await LargeSecureStore.getItem(boardsKey(userId));
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return null;
@@ -46,7 +50,7 @@ export async function writeBoardsCache(
   boards: Board[],
 ): Promise<void> {
   try {
-    await AsyncStorage.setItem(
+    await LargeSecureStore.setItem(
       boardsKey(userId),
       JSON.stringify({ boards, savedAt: Date.now() }),
     );
@@ -86,7 +90,7 @@ export async function readBoardCache(
   boardId: string,
 ): Promise<BoardCacheSnapshot | null> {
   try {
-    const raw = await AsyncStorage.getItem(cacheKey(userId, boardId));
+    const raw = await LargeSecureStore.getItem(cacheKey(userId, boardId));
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     return isSnapshot(parsed, boardId) ? parsed : null;
@@ -101,7 +105,7 @@ export async function writeBoardCache(
   data: Omit<BoardCacheSnapshot, 'savedAt'>,
 ): Promise<void> {
   try {
-    await AsyncStorage.setItem(
+    await LargeSecureStore.setItem(
       cacheKey(userId, boardId),
       JSON.stringify({ ...data, savedAt: Date.now() }),
     );
@@ -112,8 +116,21 @@ export async function writeBoardCache(
 
 export async function clearBoardCache(userId: string | null, boardId: string): Promise<void> {
   try {
-    await AsyncStorage.removeItem(cacheKey(userId, boardId));
+    await LargeSecureStore.removeItem(cacheKey(userId, boardId));
   } catch {
     // Nothing to do; the key will overwrite next time.
   }
+}
+
+/** Remove one board from the cached list (leave/delete/access lost), so an
+ *  offline launch cannot still offer a board the user no longer belongs to. */
+export async function removeBoardFromListCache(
+  userId: string | null,
+  boardId: string,
+): Promise<void> {
+  const boards = await readBoardsCache(userId);
+  if (!boards) return;
+  const next = boards.filter((board) => board.id !== boardId);
+  if (next.length === boards.length) return;
+  await writeBoardsCache(userId, next);
 }

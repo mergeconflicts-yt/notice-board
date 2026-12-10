@@ -21,10 +21,14 @@ select lives_ok(
   $$select public.post_item('c0000000-0000-0000-0000-0000000000c1', (select id from t_taipei),
     'date', 'sky', null, 'Party', '2026-10-02T23:00:00Z', null, null, false, null)$$,
   'post a date at 23:00Z (07:00 Taipei)');
+-- Inspect as the table owner: this fixed date is already in the past, so the
+-- live-only items policy would hide it from an authenticated reader.
+reset role;
 select is(
   (select keep_until from public.items where id = 'c0000000-0000-0000-0000-0000000000c1'),
   '2026-10-03T16:00:00+00'::timestamptz,
   'expires at the next day 00:00 Taipei (16:00Z)');
+set role authenticated;
 
 -- Unknown time zone is rejected.
 select throws_ok(

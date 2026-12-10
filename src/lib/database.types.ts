@@ -405,6 +405,52 @@ export type Database = {
           },
         ]
       }
+      item_removals: {
+        Row: {
+          board_id: string
+          deleted_at: string
+          deleted_by: string | null
+          item_id: string
+          updated_at: string
+        }
+        Insert: {
+          board_id: string
+          deleted_at?: string
+          deleted_by?: string | null
+          item_id: string
+          updated_at?: string
+        }
+        Update: {
+          board_id?: string
+          deleted_at?: string
+          deleted_by?: string | null
+          item_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "item_removals_board_id_fkey"
+            columns: ["board_id"]
+            isOneToOne: false
+            referencedRelation: "boards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "item_removals_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "item_removals_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: true
+            referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       list_entries: {
         Row: {
           board_id: string

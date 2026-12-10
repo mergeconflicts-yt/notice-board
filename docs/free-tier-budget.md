@@ -11,7 +11,7 @@ shrink without notice.
 | Resource | Free allowance | Our usage (est.) | Headroom |
 |---|---|---|---|
 | Database | 500 MB | Users + boards + items are rows of text: < 5 MB at 25 users, < 50 MB at 250 | ~100× |
-| File storage | 1 GB | Photos ~300–600 KB @1600px/q75, 2-week retention; app-enforced 256 MB/account + 768 MB/project caps sit *inside* the 1 GB | Hard-capped by our own quotas |
+| File storage | 1 GB | Photos ~300–600 KB @1600px/q75, 2-week retention; app-enforced 64 MB/guest + 512 MB shared guest budget, 256 MB/account for identified users, and a 768 MB/project cap sit *inside* the 1 GB | Hard-capped by our own quotas |
 | Bandwidth / egress | 5 GB/mo | Photo views dominate: ~10 users × 10 photos/day × 400 KB ≈ 1.2 GB/mo. Heavy-photo growth (25 users × 20/day) ≈ 6 GB/mo — **first ceiling** | ~4×, then Pro |
 | Monthly active users | 50,000 | Tens | ~1000× |
 | Edge Function invocations | 500K/mo ($2 per 1M over) | Uploads (hundreds/mo) + 4 nightly cron runs + rare deletes ≈ < 10K/mo | ~50× |

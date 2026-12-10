@@ -349,10 +349,9 @@ export default function BoardScreen() {
     })();
   }, [items, photoUrls, applyUrls]);
 
-  // Cached URIs are stable disk files, so re-resolving is a cheap hit — but
-  // re-resolve everything well before the underlying signed URLs would age
-  // out anyway: every 12 hours and on foreground (which also retries
-  // previously failed paths).
+  // Cached URIs are stable disk files, so re-resolving is a cheap hit; run it
+  // periodically and on foreground (which also retries previously failed paths
+  // and recovers from an OS cache purge).
   useEffect(() => {
     const refreshAll = () => {
       attemptedRef.current.clear();
@@ -361,7 +360,7 @@ export default function BoardScreen() {
         true,
       );
     };
-    const timer = setInterval(refreshAll, 12 * 60 * 60 * 1000);
+    const timer = setInterval(refreshAll, 45 * 60 * 1000);
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'active') refreshAll();
     });

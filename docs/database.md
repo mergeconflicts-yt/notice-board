@@ -30,7 +30,8 @@ through `SECURITY DEFINER` functions; reads use tables/views under RLS.
 
 ### `board_members`
 PK (`board_id`, `user_id`). `role`, `joined_at`. `board_id → boards CASCADE`,
-`user_id → profiles CASCADE`. Only the RPCs create rows.
+`user_id → profiles CASCADE`. Only the RPCs create rows. `accept_invite` caps a
+board at 20 members (checked under the board lock).
 
 ### `items`
 `id uuid PK` (**client-generated** — safe retries), `board_id`, `type`,
@@ -42,6 +43,16 @@ PK (`board_id`, `user_id`). `role`, `joined_at`. `board_id → boards CASCADE`,
 `unique (id, board_id)` is the target of `list_entries`' composite FK.
 `photo_path` (`NULL`, else `<=200` chars and `<board_id>/<item_id>/<file>`).
 Checks: date needs `event_at`, photo needs `photo_path`, note needs a body.
+Soft-deleted rows are **not readable** by clients; only the author/remover or
+an owner can fetch them through `list_removed_items` for 30 days. `post_item`
+caps a board at 500 live items; retries of an existing id still succeed.
+
+### `item_removals`
+`item_id PK → items CASCADE`, `board_id → boards CASCADE`, `deleted_at`,
+`deleted_by → profiles SET NULL`, `updated_at`. A content-free tombstone
+written/removed by an `items.deleted_at` trigger. Board members can select it
+(and it is on Realtime) so open screens drop a removed post without being able
+to read its text, title or photo path.
 
 ### `list_entries`
 `id uuid PK` (client-generated), `item_id` + `board_id` with a **composite FK**
@@ -84,8 +95,9 @@ and `rate_limits` have no grants at all.
 |---|---|---|
 | `boards` | `is_member(id)` | members only |
 | `board_members` | `is_member(board_id)` | members of that board only |
-| `items` | `is_member(board_id)` | members only |
-| `list_entries` | `is_member(board_id)` | members only |
+| `items` | live + `is_member(board_id)` | live, unexpired rows only |
+| `item_removals` | `is_member(board_id)` | content-free tombstones only |
+| `list_entries` | live parent + `is_member(board_id)` | entries of live items only |
 | `profiles` | self or shares a board | attribution without a user directory |
 
 `public.is_member(board)` is `SECURITY DEFINER` and ignores soft-deleted
@@ -98,14 +110,17 @@ It is rebuilt in `..._item_position` so its expanded columns also carry
 
 | Bucket | Visibility | Access |
 |---|---|---|
-| `board-photos` | private | path `<board_id>/<item_id>/<uuid>.jpg`; read = board member; no client insert/update/delete (only the service-role `upload-photo` function writes, and purge deletes) |
+| `board-photos` | private | path `<board_id>/<item_id>/<uuid>.jpg`; read = member of the board **and** a live item with that exact path; no client insert/update/delete (only the service-role `upload-photo` function writes, and purge deletes) |
 | `avatars` | private | path `<user_id>/<uuid>.jpg`; read = self or someone sharing a board; no client writes (write policies dropped — uploads unused) |
 
 Photo bytes are resized/re-encoded client-side (stripping EXIF) before upload.
 Intent issuance is limited to 20/hour and 20 pending per account, 500 live
-photos per board, 256 MB per account, and 768 MB project-wide.
-Display uses 24h signed URLs (re-signed every 12h / on foreground, so images
-aren't reloaded often).
+photos per board, 64 MB per anonymous account (256 MB per identified account),
+and 768 MB project-wide. Anonymous accounts share a 512 MB project budget, so
+disposable guests cannot consume the whole photo quota. Photo-intent rows
+survive profile deletion (`user_id` becomes `NULL`) while their bytes exist.
+Display uses 15-minute signed URLs (re-signed on a cache miss / foreground, so
+images aren't reloaded often).
 
 ## Functions
 
@@ -127,17 +142,25 @@ delta reads.
 Internal (no client grants): `hit_rate_limit`, `promote_longest_member`,
 `run_list_lifetime`, `expire_items`, `cleanup_rate_limits`,
 `purge_stale_invites`, `run_edge_job`, `invite_key`, `pick_invite_code`,
-`normalise_invite_code`, `default_keep_until`. `is_member`/`_path_board_id` are
-granted to `authenticated` only (RLS/storage policies run as the caller).
-Service-role only (the Edge jobs): `expired_for_purge`, `photo_paths_in_use`,
-`project_photo_bytes_used`, `purge_items`, `purge_boards`,
-`inactive_anonymous_user_ids`, `is_inactive_anonymous_user`, `job_failures`,
-`http_failures`.
+`normalise_invite_code`, `default_keep_until`, `store_target_packs`.
+`is_member`/`_path_board_id`/`can_access_pack`/`item_is_live`/
+`photo_path_is_live` are granted to `authenticated` only (RLS/storage policies
+run as the caller).
+Service-role only (the Edge jobs and RevenueCat webhook): `expired_for_purge`,
+`photo_paths_in_use`, `project_photo_bytes_used`, `purge_items`,
+`purge_boards`, `inactive_anonymous_user_ids`, `is_inactive_anonymous_user`,
+`job_failures`, `http_failures`, `store_apply`, `store_transfer`,
+`orphan_photo_paths`.
 
 ## Triggers
 
 - `touch_updated_at` on profiles/boards/items/list_entries.
 - `on_auth_user_created` → insert a `profiles` row.
+- `trg_track_item_removal` (after update of `items.deleted_at`) → insert/delete
+  the content-free `item_removals` tombstone.
+- `profiles_archive_store_entitlements` (before delete on profiles) → copy live
+  store entitlements to `store_entitlement_history`, so Restore can still find
+  them after a guest sign-out deletes the account.
 
 ## Scheduled jobs (`pg_cron` + `pg_net`)
 

@@ -34,6 +34,7 @@ import {
 } from '../lib/api';
 import { inviteCodeMessage, inviteMessage } from '../lib/inviteLinks';
 import { forgetBoard } from '../lib/lastBoard';
+import { clearBoardDataCache } from '../lib/boardDataCache';
 import { BoardColor } from '../types';
 
 type Props = {
@@ -66,7 +67,7 @@ export function BoardSwitcher({ visible, currentBoardId, onClose }: Props) {
     reload,
     error: boardsError,
     loading: boardsLoading,
-  } = useMyBoards();
+  } = useMyBoards({ enabled: visible });
   const {
     board: loadedBoard,
     members: currentMembers,
@@ -93,10 +94,11 @@ export function BoardSwitcher({ visible, currentBoardId, onClose }: Props) {
 
   useEffect(() => {
     if (visible) {
-      void reload();
+      // The board list is loaded lazily by useMyBoards({ enabled: visible });
+      // only the board's members/colour need a fresh read when the sheet opens.
       void refreshMeta();
     }
-  }, [visible, reload, refreshMeta]);
+  }, [visible, refreshMeta]);
 
   const closeSheet = () => {
     setRenaming(false);
@@ -225,7 +227,9 @@ export function BoardSwitcher({ visible, currentBoardId, onClose }: Props) {
 
   const leaveCurrent = async () => {
     if (!currentBoard) return;
-    await apiLeaveBoard(currentBoard.id);
+    const boardId = currentBoard.id;
+    await apiLeaveBoard(boardId);
+    await clearBoardDataCache(useSession.getState().user?.id ?? null, boardId);
     await forgetBoard();
     closeSheet();
     await reload();
@@ -256,7 +260,9 @@ export function BoardSwitcher({ visible, currentBoardId, onClose }: Props) {
         style: 'destructive',
         onPress: async () => {
           try {
-            await apiDeleteBoard(currentBoard.id);
+            const boardId = currentBoard.id;
+            await apiDeleteBoard(boardId);
+            await clearBoardDataCache(useSession.getState().user?.id ?? null, boardId);
             await forgetBoard();
             closeSheet();
             await reload();
@@ -309,41 +315,55 @@ export function BoardSwitcher({ visible, currentBoardId, onClose }: Props) {
           >
             <Text style={styles.label}>Your fridges</Text>
             <View style={styles.group}>
-              {boards.map((b, i) => {
-                const isCurrent = b.id === currentBoardId;
-                const count = isCurrent
-                  ? currentMembers.length || b.memberCount
-                  : b.memberCount;
-                const chipColor = isCurrent ? (optimisticColor ?? b.color) : b.color;
-                return (
-                  <Pressable
-                    key={b.id}
-                    style={[styles.row, i === boards.length - 1 && styles.rowLast]}
-                    onPress={() => goBoard(b.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Open ${b.name}`}
-                  >
-                    <View style={[styles.chip, { backgroundColor: boardColors[chipColor] }]}>
-                      <Text style={[styles.chipText, { color: doorInk(chipColor) }]}>
-                        {boardAcronym(b.name)}
-                      </Text>
-                    </View>
-                    <View style={styles.rowText}>
-                      <Text style={styles.name} numberOfLines={1}>
-                        {b.name}
-                      </Text>
-                      {count != null ? (
-                        <Text style={styles.sub}>
-                          {count} {count === 1 ? 'person' : 'people'}
-                        </Text>
-                      ) : null}
-                    </View>
-                    {b.id === currentBoardId ? (
-                      <MaterialCommunityIcons name="check" size={24} color={colors.accent} />
-                    ) : null}
-                  </Pressable>
-                );
-              })}
+              {boards.length > 0 ? (
+                <ScrollView
+                  style={styles.fridgeList}
+                  contentContainerStyle={styles.fridgeListContent}
+                  nestedScrollEnabled
+                  bounces={false}
+                  showsVerticalScrollIndicator
+                >
+                  {boards.map((b, i) => {
+                    const isCurrent = b.id === currentBoardId;
+                    const count = isCurrent
+                      ? currentMembers.length || b.memberCount
+                      : b.memberCount;
+                    const chipColor = isCurrent ? (optimisticColor ?? b.color) : b.color;
+                    return (
+                      <Pressable
+                        key={b.id}
+                        style={[styles.row, i === boards.length - 1 && styles.rowLast]}
+                        onPress={() => goBoard(b.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open ${b.name}`}
+                      >
+                        <View style={[styles.chip, { backgroundColor: boardColors[chipColor] }]}>
+                          <Text style={[styles.chipText, { color: doorInk(chipColor) }]}>
+                            {boardAcronym(b.name)}
+                          </Text>
+                        </View>
+                        <View style={styles.rowText}>
+                          <Text style={styles.name} numberOfLines={1}>
+                            {b.name}
+                          </Text>
+                          {count != null ? (
+                            <Text style={styles.sub}>
+                              {count} {count === 1 ? 'person' : 'people'}
+                            </Text>
+                          ) : null}
+                        </View>
+                        {b.id === currentBoardId ? (
+                          <MaterialCommunityIcons
+                            name="check"
+                            size={24}
+                            color={colors.accent}
+                          />
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              ) : null}
               {boards.length === 0 ? (
                 <View style={styles.emptyRow}>
                   {boardsLoading ? (
@@ -720,6 +740,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     overflow: 'hidden',
   },
+  fridgeList: { maxHeight: 280 },
+  fridgeListContent: { paddingBottom: 1 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

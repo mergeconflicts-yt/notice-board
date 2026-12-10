@@ -15,7 +15,7 @@ import { signedPhotoUrl } from './api';
  * signed URL (rotates every signing: new token + expiry each time).
  *
  * Why: expo-image caches by URI, so every re-sign (app start, foreground,
- * 12h refresh) used to re-download every photo on the board. Rendering the
+ * periodic refresh) used to re-download every photo on the board. Rendering the
  * cached `file://` URI instead means each photo downloads once and then
  * loads instantly — including offline — until evicted. OS cache purges and
  * missing files degrade to a re-download, never a blank that can't recover.
@@ -232,6 +232,32 @@ export async function dropCachedPhoto(storagePath: string): Promise<void> {
       delete index[storagePath];
       await writeIndex(index);
     }
+  });
+}
+
+/**
+ * Drop cached photos for one board (all storage paths start with its id).
+ * Called when a board is left/deleted, or when the server says the caller has
+ * lost access — the local files are private content and must not outlive the
+ * membership.
+ */
+export async function clearBoardPhotoCache(boardId: string): Promise<void> {
+  const prefix = `${boardId}/`;
+  await withIndex(async () => {
+    const index = await readIndex();
+    let changed = false;
+    for (const [path, entry] of Object.entries(index)) {
+      if (!path.startsWith(prefix)) continue;
+      inFlight.delete(path);
+      try {
+        await deleteAsync(`${dirUri()}${entry.file}`, { idempotent: true });
+      } catch {
+        // Already gone — dropping the index entry still removes access.
+      }
+      delete index[path];
+      changed = true;
+    }
+    if (changed) await writeIndex(index);
   });
 }
 

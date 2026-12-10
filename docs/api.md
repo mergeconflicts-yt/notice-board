@@ -40,7 +40,7 @@ of any per-action bucket (`post_item`, `add_entry`, invites).
 | Board | `boards` by id |
 | Members | `board_members` + embedded `profiles` |
 | Board content | `items` where live, + `list_entries` for the board |
-| Removed posts | RPC `list_removed_items` |
+| Removed posts | RPC `list_removed_items` (own removals; owners see all) |
 
 `src/lib/api.ts`: `getMyBoards`, `getBoard`, `getMembers`,
 `getBoardContent(boardId, since?)`, `getRemovedItems`.
@@ -79,12 +79,12 @@ of any per-action bucket (`post_item`, `add_entry`, invites).
 | `get_invite_link(p_board_id)` → `{token, code, expires_at}` | member | decrypts the shared link, rotating if expired |
 | `reset_invite_link(p_board_id)` | owner | revoke active invite |
 | `preview_invite(p_token_or_code)` → `{board_name, invited_by, member_first_names, member_count}` | any user | no board content; rate limit 10/h |
-| `accept_invite(p_token_or_code, p_display_name?)` → `board_id \| NULL` | any user | idempotent; same limits |
+| `accept_invite(p_token_or_code, p_display_name?)` → `board_id \| NULL` | any user | idempotent; same limits; a board is capped at 20 members (`board_member_limit`), but an existing member re-accepting still succeeds |
 
 ### Items
 | Function | Access | Notes |
 |---|---|---|
-| `post_item(p_id, p_board_id, p_type, p_color, p_body, p_title, p_event_at, p_place, p_photo_path, p_pinned, p_entries)` → item | member | idempotent on `p_id`; photo paths must come from a live `start_photo_upload` intent for the same item (consumed on link, so forged or replayed paths are rejected); validates photo path `<board_id>/<item_id>/…` and that fields match the type (finite `event_at`, dates only); title list/date, place date; rate limit 300/h |
+| `post_item(p_id, p_board_id, p_type, p_color, p_body, p_title, p_event_at, p_place, p_photo_path, p_pinned, p_entries)` → item | member | idempotent on `p_id`; photo paths must come from a live `start_photo_upload` intent for the same item (consumed on link, so forged or replayed paths are rejected); validates photo path `<board_id>/<item_id>/…` and that fields match the type (finite `event_at`, dates only); title list/date, place date; rate limit 300/h; 500 live items/board (`board_full`, existing-id retries still pass) |
 | `edit_item(p_id, p_expected_version, p_body, p_title, p_event_at, p_place, p_color)` | author | `version_conflict` on stale version; same type rules; a date's lifetime is recomputed only when `event_at` changes |
 | `set_pinned(p_id, p_pinned)` | member | pinned = `keep_until NULL`; no-op if already in that state |
 | `set_done(p_id, p_done)` | member | notes/dates only; first done wins; no-op if already in that state |
@@ -93,7 +93,7 @@ of any per-action bucket (`post_item`, `add_entry`, invites).
 | `remove_item(p_id)` | author or owner | soft delete; members otherwise get `not_allowed`; former-member posts (`created_by` NULL) are owner-only |
 | `restore_item(p_id)` | deleter or owner | restore within 30 days; other members get `not_allowed`; expiry-purge rows (`deleted_by` NULL) are owner-only |
 | `post_shared_item(…, p_shared_from_app?, p_shared_from_author?)` → item | member | wraps `post_item` with all its validation, then stamps attribution only onto the caller's own row; reusing another member's id fails with `invalid_input` |
-| `list_removed_items(p_board_id)` | member | last 30 days |
+| `list_removed_items(p_board_id)` | member | last 30 days; the caller's own removals, or every removed post for a board owner |
 
 ### List entries| Function | Access | Notes |
 |---|---|---|
@@ -118,7 +118,7 @@ the last two entries can't both recompute `keep_until` from stale state.
 | Function | Access | Notes |
 |---|---|---|
 | `get_shop(p_renderer, p_region)` → `{categories, packs, hiddenForUpdate}` | any user | server-side visibility/sort; returns live packs plus hidden owned packs (`hidden: true`) for the Owned chip; featured bundles include `bundleItems` |
-| `get_pack_detail(p_pack_id, p_renderer, p_region)` → `{pack, art}` | any user | same visibility as `get_shop` (hidden owned packs open too); adds `spec` and every live/draft-visible art row |
+| `get_pack_detail(p_pack_id, p_renderer, p_region)` → `{pack, art}` | any user | same visibility as `get_shop` (hidden owned packs open too); evaluated directly for the requested pack instead of building the whole shop; adds `spec` and every live/draft-visible art row |
 | `is_shop_tester()` | authenticated | policy helper for the `shop_testers` allow-list; drafts are visible only to these accounts |
 | `store_apply(p_user_id, p_product_ids, p_grant, p_source, p_txn, p_event_ms)` | service_role | RevenueCat webhook only: grants/revokes packs by store product, expands bundles, ignores older events |
 | `store_transfer(p_from, p_to, p_event_ms)` | service_role | RevenueCat webhook only: moves live store entitlements to the destination user |
@@ -126,21 +126,22 @@ the last two entries can't both recompute `keep_until` from stale state.
 ### Photo uploads
 | Function | Access | Notes |
 |---|---|---|
-| `start_photo_upload(p_board_id, p_item_id)` → path | member | issues a one-time intent path; 20 intents/hour/account, ≤20 pending/user, ≤500 live photos/board, 256 MB/account, 768 MB/project |
+| `start_photo_upload(p_board_id, p_item_id)` → path | member | issues a one-time intent path; 20 intents/hour/account, ≤20 pending/user, ≤500 live photos/board, 64 MB/anonymous account (256 MB identified), 512 MB shared guest budget, 768 MB/project |
 
 Every photo upload is bound to a server-issued intent and the bytes go
 through the `upload-photo` Edge Function — never a direct storage write (the
-`board-photos` policy admits no client writes). The function decodes the
-upload (rejecting non-images), downsizes to 2048px, re-encodes as JPEG
-(stripping EXIF/GPS), stores it at the intent path, and records `byte_size`
-for the account and project quotas. `post_item` consumes the intent when the photo is linked.
+`board-photos` policy admits no client writes). The client prepares a ≤2048px
+JPEG first; the function validates/strips metadata and decodes the exact bytes
+to prove they are image data, then stores them at the intent path and records
+`byte_size` for the account and project quotas. Non-JPEG or oversized payloads
+are rejected; there is no server-side resize/re-encode fallback. `post_item`
+consumes the intent when the photo is linked.
 Intent issuance is serialized across accounts before the project ceiling is checked.
-Client-side resize/re-encode still runs first to keep oversized originals
-off the network; the server re-validates regardless.
 
 ## Realtime
 
-Publication `supabase_realtime` carries `items`, `list_entries`, and `boards`.
+Publication `supabase_realtime` carries `items`, `item_removals` (content-free
+removal tombstones), `list_entries`, and `boards`.
 `board_members` is deliberately **not** published: Supabase doesn't apply RLS
 to DELETE events, so every subscriber would learn who left any board. The app
 opens one channel per board, filtered by `board_id=eq.<id>`, applies row

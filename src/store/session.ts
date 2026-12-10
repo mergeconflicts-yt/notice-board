@@ -7,6 +7,7 @@ import { KeychainError, LargeSecureStore } from '../lib/secureStore';
 import { forgetBoard } from '../lib/lastBoard';
 import { resetAllBoardStores } from '../lib/boardStores';
 import { clearPhotoCache } from '../lib/photoCache';
+import { clearUserCaches } from '../lib/userCache';
 import {
   ApiError,
   deleteAccount as apiDeleteAccount,
@@ -379,6 +380,7 @@ export const useSession = create<SessionState>((set) => ({
       const {
         data: { user },
       } = await supabase.auth.getUser();
+      const userId = user?.id ?? useSession.getState().user?.id ?? null;
       const isGuest = !user || (user as { is_anonymous?: boolean }).is_anonymous === true;
       if (isGuest && user) {
         try {
@@ -401,10 +403,10 @@ export const useSession = create<SessionState>((set) => ({
       await clearMarker();
       await clearCachedUser();
       await forgetBoard();
-      // Drop every cached board store so the next account starts clean.
+      // Drop every cached board artefact, not just the in-memory stores: the
+      // AsyncStorage snapshots contain note text and member names.
       resetAllBoardStores();
-      // Board photos are private to the abandoned identity: wipe the disk
-      // cache too, instead of leaving it for the next account (or the OS).
+      await clearUserCaches(userId);
       await clearPhotoCache();
       set({ user: null, status: 'loading', error: null, markerAnon: null });
     } finally {
@@ -420,6 +422,7 @@ export const useSession = create<SessionState>((set) => ({
     // stored session is removed locally only: if the server user is already
     // gone, a server round-trip 403s (user_not_found) while keeping the
     // stored session, and the next init() would land on the same dead identity.
+    const userId = useSession.getState().user?.id ?? null;
     intentionalSignOut = true;
     try {
       await supabase.auth.signOut({ scope: 'local' });
@@ -427,6 +430,7 @@ export const useSession = create<SessionState>((set) => ({
       await clearCachedUser();
       await forgetBoard();
       resetAllBoardStores();
+      await clearUserCaches(userId);
       await clearPhotoCache();
       await useSession.getState().init();
     } finally {
@@ -435,6 +439,7 @@ export const useSession = create<SessionState>((set) => ({
   },
 
   deleteAccount: async () => {
+    const userId = useSession.getState().user?.id ?? null;
     intentionalSignOut = true;
     try {
       await apiDeleteAccount();
@@ -443,6 +448,7 @@ export const useSession = create<SessionState>((set) => ({
       await clearCachedUser();
       await forgetBoard();
       resetAllBoardStores();
+      await clearUserCaches(userId);
       await clearPhotoCache();
     } finally {
       intentionalSignOut = false;
@@ -462,11 +468,20 @@ useSession.subscribe((state, prev) => {
 supabase.auth.onAuthStateChange((event, session) => {
   if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
     if (session?.user) {
-      void writeMarker(session.user.id, session.user.is_anonymous === true);
-      void loadProfile(session.user.id)
+      const sessionUser = session.user;
+      // An account switch without an explicit sign-out must not leave the
+      // previous identity's encrypted board rows or photos on disk.
+      void readMarker().then((prev) => {
+        if (prev && prev.id !== sessionUser.id) {
+          void clearUserCaches(prev.id);
+          void clearPhotoCache();
+        }
+      });
+      void writeMarker(sessionUser.id, sessionUser.is_anonymous === true);
+      void loadProfile(sessionUser.id)
         .then((profile) => {
           if (profile) {
-            const isAnon = session.user.is_anonymous === true;
+            const isAnon = sessionUser.is_anonymous === true;
             const showName = nameCheck && !isAnon && profile.displayName === 'Someone';
             if (showName) nameCheck = false;
             useSession.setState({
@@ -482,9 +497,13 @@ supabase.auth.onAuthStateChange((event, session) => {
   }
   if (event === 'SIGNED_OUT') {
     // Never let a cached profile or board survive a session ending, even one
-    // we didn't initiate (a failed refresh).
+    // we didn't initiate (a failed refresh). The user id is read before the
+    // state is cleared so the per-user AsyncStorage keys can be removed too.
+    const userId = useSession.getState().user?.id ?? null;
     void clearCachedUser();
     resetAllBoardStores();
+    void clearUserCaches(userId);
+    void clearPhotoCache();
     if (intentionalSignOut) {
       intentionalSignOut = false;
       return;
@@ -498,10 +517,8 @@ supabase.auth.onAuthStateChange((event, session) => {
           markerAnon: marker.isAnonymous,
         });
       } else {
-        // No marker, so no restore is possible: the identity behind any
-        // cached board photos is unrecoverable — wipe them rather than
-        // leaving another account's photos on disk.
-        void clearPhotoCache();
+        // No marker, so no restore is possible: keep the signed-out gate.
+        useSession.setState({ user: null, status: 'signedout', markerAnon: null });
       }
     });
   }

@@ -108,10 +108,12 @@ implemented slightly differently. Appended as work proceeds.
     accept) is therefore charged exactly once; the 11th wrong guess raises
     `rate_limited`. Unusable invitations return empty/NULL rather than raising
     so the count commits (see #6).
-18. **Photo signed URLs last 24 hours** (was 1h), to cut load/flicker; the
-    board re-signs every 12h / on foreground and only signs missing paths.
-    Trade-off: a removed member keeps read access to photos they already have
-    a signed URL for, for up to 24h. Shorten the expiry if that matters more.
+18. **Photo signed URLs last 15 minutes** (was 24h, briefly 1h). The board
+    downloads through the short URL into the on-disk photo cache and renders
+    the file, re-signing only cache misses. Trade-off: a removed/blocked
+    member's already-issued URL now dies quickly instead of lasting a day;
+    the storage policy also refuses new URLs once the item is removed or the
+    membership is gone.
 19. **`board_members` removed from Realtime.** Supabase does not apply RLS to
     DELETE events, so publishing the table leaked who left any board to every
     subscriber. The member list refreshes on focus/foreground instead.
@@ -593,15 +595,19 @@ implemented slightly differently. Appended as work proceeds.
 58. **Offline board snapshots (2026-12-10).** A cold start with the server
     down now paints the last notes instead of an empty fridge.
     `src/lib/boardCache.ts` stores `board`, `members`, `items` and `entries`
-    per user + board in AsyncStorage. `useBoard` hydrates that snapshot before
-    the network request, writes it after a successful load, keeps it current
-    from a debounced store subscription (realtime edits, ticks, pins) and
-    clears it when a read proves access is gone. `useMyBoards` caches the board
-    list per user too, so home can still restore the remembered fridge and the
-    last-board restore no longer forgets the id when the list request fails.
-    Expired items are filtered on hydrate; photos already render from the on-disk
-    `photoCache`. Writes, papers and decoration positions still need the
-    server/pack catalogue; this pass is about keeping the notes readable.
+    per user + board, encrypted with the same keychain-held key as the session
+    (`LargeSecureStore`). `useBoard` hydrates that snapshot before the network
+    request, writes it after a successful load, keeps it current from a
+    debounced store subscription (realtime edits, ticks, pins) and clears it
+    when a read proves access is gone. Sign-out, account deletion, "start
+    fresh" and account switches delete every per-user cache key (board list,
+    snapshot, papers, magnets, recent decorations, shop) plus the photo cache.
+    `useMyBoards` caches the board list per user too, so home can still restore
+    the remembered fridge and the last-board restore no longer forgets the id
+    when the list request fails. Expired items are filtered on hydrate; photos
+    already render from the on-disk `photoCache`. Writes, papers and decoration
+    positions still need the server/pack catalogue; this pass is about keeping
+    the notes readable.
 
 59. **Decorate tray is a pack browser (2026-12-10).** The tray opens with a
     horizontal strip of pack icons (Recent first, then each pack with art).
@@ -616,3 +622,42 @@ implemented slightly differently. Appended as work proceeds.
     the fridge inside a dashed outline with a yellow `Preview` pill, which
     opens the pack detail — it is never written to `board_magnets`. The footer
     shows the 24-magnet board limit.
+
+60. **Data-security hardening (2026-12-10).** Review findings 6–11:
+    - Board snapshots are encrypted at rest and every per-user cache is
+      deleted on sign-out/account deletion; leave/delete/access-lost clears
+      that board's snapshot, papers, magnets, photos and list-cache row.
+    - `items_select` now exposes live, unexpired rows only. Removed/expired
+      posts reach open boards through `item_removals` (ids only, also on
+      Realtime) instead of the full row, so note text/title/photo paths are
+      no longer readable for 30 days. `list_entries` follows its parent, and
+      `list_removed_items` only returns posts the caller removed (owners see
+      all, because they can restore any).
+    - `board-photos` reads require a live item with that exact path, and
+      signed URLs live 15 minutes instead of 24 hours.
+    - `pack_art_select` requires `pack_art.status = 'live'`; the shop tester
+      path still sees drafts through `get_pack_detail`.
+    - `store_apply` / `store_transfer` pin `set search_path = ''` (migration
+      `20261210000029_security_hardening.sql`).
+
+61. **Load hardening (2026-12-10).** `items.photo_path` is indexed for the
+    upload-accounting joins and hourly intent sweep. `run_list_lifetime` only
+    writes when `keep_until` changes, so ticking a pinned or already-open list
+    no longer emits a realtime item event. `getEntries` pages in 1,000-row
+    chunks (PostgREST `max_rows` no longer silently truncates). Boards are
+    capped at 20 members and 500 live items, both checked under a per-board
+    lock; retries/existing members remain idempotent at the cap.
+    `get_pack_detail` evaluates one pack instead of building the full shop.
+    `store_events` is purged after 90 days by a daily `purge-store-events`
+    cron job.
+
+62. **Client/Edge load hardening (2026-12-10).** Board foreground and
+    channel-resubscribe both request a delta catch-up, now coalesced in the
+    board store. `keepLonger`/`editList` use the same delta sync instead of a
+    full board reload. `useMyBoards` skips the first focus (the mount effect
+    already fetched), coalesces concurrent/short-interval loads, and can stay
+    idle until enabled; `BoardSwitcher` loads lazily when its sheet opens.
+    The nightly purge asks `orphan_photo_paths(cutoff, limit)` for batches from
+    the Storage metadata table instead of walking every item folder, and the
+    avatar walk honours the same deadline. `upload-photo` dropped the heavy
+    decode/resize/re-encode fallback; the client always sends a prepared JPEG.

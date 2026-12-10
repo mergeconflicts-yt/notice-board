@@ -44,3 +44,11 @@ export async function writePapersCache(
     // Best-effort offline copy.
   }
 }
+
+export async function clearPapersCache(userId: string | null, boardId: string): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(key(userId, boardId));
+  } catch {
+    // Nothing to clear.
+  }
+}

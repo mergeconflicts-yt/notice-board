@@ -30,7 +30,8 @@ import {
 } from '../lib/api';
 import { useToast } from '../store/toast';
 import { useSession } from '../store/session';
-import { clearBoardCache, readBoardCache, writeBoardCache } from '../lib/boardCache';
+import { readBoardCache, writeBoardCache } from '../lib/boardCache';
+import { clearBoardDataCache } from '../lib/boardDataCache';
 import { createBoardStoreRegistry, registerBoardStoreReset } from '../lib/boardStores';
 import { Board, BoardMember, ItemWithAuthor, ListEntry } from '../types';
 
@@ -201,7 +202,7 @@ export type BoardStore = {
 
 /** Internal store shape (adds the delta catch-up used by the channel). */
 type BoardStoreInternal = BoardStore & {
-  catchUp: () => void;
+  catchUp: () => Promise<void>;
   expireLocal: () => void;
   /** Re-read the full entry set (authoritative after a parent list update). */
   refreshEntries: () => void;
@@ -215,6 +216,10 @@ function createBoardStore(boardId: string) {
   let loaded = false;
   let hydrated = false;
   let hydratePromise: Promise<void> | null = null;
+  // Foreground and channel-resubscribe can both ask for catch-up; coalesce
+  // them (and ask the caller to await the same work).
+  let catchUpPromise: Promise<void> | null = null;
+  let lastCatchUpAt = 0;
 
   return createStore<BoardStoreInternal>((set, get) => {
     const onError = (e: unknown) => {
@@ -265,6 +270,11 @@ function createBoardStore(boardId: string) {
                 !item.deletedAt &&
                 (!item.keepUntil || new Date(item.keepUntil).getTime() > now),
             );
+            // Never resurrect entries whose parent post was removed/expired:
+            // they are not rendered, and keeping them would leave deleted list
+            // text in the encrypted snapshot.
+            const liveItemIds = new Set(items.map((item) => item.id));
+            const entries = cached.entries.filter((entry) => liveItemIds.has(entry.itemId));
             const members = current.members.length > 0 ? current.members : cached.members;
             set({
               board: current.board ?? cached.board,
@@ -273,12 +283,12 @@ function createBoardStore(boardId: string) {
                 current.items.length > 0
                   ? current.items
                   : items.map((item) => resolveAuthor(item, members)),
-              entries: current.entries.length > 0 ? current.entries : cached.entries,
+              entries: current.entries.length > 0 ? current.entries : entries,
               loading: false,
               error: null,
             });
             if (current.items.length === 0) {
-              lastSeen = advanceCursor(null, items, cached.entries);
+              lastSeen = advanceCursor(null, items, entries);
               loaded = true;
             }
           }
@@ -288,6 +298,47 @@ function createBoardStore(boardId: string) {
         });
       }
       return hydratePromise;
+    };
+
+    /** Delta sync used by foreground/channel resubscribe and after mutations
+     *  that change server-computed fields. Coalesces duplicate triggers; a
+     *  forced call (keepLonger/editList) waits for any in-flight read and then
+     *  does one fresh pass. Full reload is only used when there is no cursor. */
+    const syncDelta = async (force = false): Promise<void> => {
+      if (!loaded) {
+        // The initial load is still running (or failed). A mutation that needs
+        // an authoritative sync falls back to a full reload; background
+        // catch-up stays quiet.
+        if (force) await get().reload();
+        return;
+      }
+      if (!lastSeen) {
+        await get().reload();
+        return;
+      }
+      if (catchUpPromise) {
+        if (!force) return catchUpPromise;
+        await catchUpPromise;
+      }
+      if (!force && Date.now() - lastCatchUpAt < 2000) return;
+      lastCatchUpAt = Date.now();
+      const since = deltaSince(lastSeen);
+      const run = Promise.all([getItemsSince(boardId, since), getEntries(boardId)])
+        .then(([deltaItems, allEntries]) => {
+          const state = get();
+          set({
+            items: mergeDeltaItems(state.items, deltaItems, state.members),
+            entries: allEntries,
+          });
+          lastSeen = advanceCursor(lastSeen, deltaItems, allEntries);
+        })
+        .catch(() => {});
+      catchUpPromise = run;
+      try {
+        await run;
+      } finally {
+        if (catchUpPromise === run) catchUpPromise = null;
+      }
     };
 
     return {
@@ -328,10 +379,11 @@ function createBoardStore(boardId: string) {
           }
         } catch (e) {
           if (isAccessLost(e)) {
-            // Access is gone: drop the cache so it cannot survive into the
-            // next account, and force the next read to load from scratch.
+            // Access is gone: drop every cached artefact for the board so it
+            // cannot survive into a later membership or account, and force
+            // the next read to load from scratch.
             const userId = useSession.getState().user?.id ?? null;
-            void clearBoardCache(userId, boardId);
+            void clearBoardDataCache(userId, boardId);
             loaded = false;
             lastSeen = null;
             set({ ...EMPTY_BOARD_STATE, error: friendlyMessage(e) });
@@ -369,43 +421,34 @@ function createBoardStore(boardId: string) {
             });
           }
         } catch (e) {
-          // Access lost: don't keep showing a board the caller can't read.
+          // Access lost: don't keep showing a board the caller can't read,
+          // and drop its offline copies.
           // Any other failure keeps the current view; focus/reload retries.
-          if (isAccessLost(e)) set(EMPTY_BOARD_STATE);
+          if (isAccessLost(e)) {
+            const userId = useSession.getState().user?.id ?? null;
+            void clearBoardDataCache(userId, boardId);
+            set(EMPTY_BOARD_STATE);
+          }
         }
       },
 
-      catchUp: () => {
-        // Before the first load there is nothing to diff against; the initial
-        // reload covers it.
-        if (!loaded) return;
-        // An empty board has no timestamp to diff from — full reload.
-        if (!lastSeen) {
-          void get().reload();
-          return;
-        }
-        const since = deltaSince(lastSeen);
-        void Promise.all([getItemsSince(boardId, since), getEntries(boardId)])
-          .then(([deltaItems, allEntries]) => {
-            const state = get();
-            set({
-              items: mergeDeltaItems(state.items, deltaItems, state.members),
-              entries: allEntries,
-            });
-            lastSeen = advanceCursor(lastSeen, deltaItems, allEntries);
-          })
-          .catch(() => {});
-      },
+      catchUp: () => syncDelta(),
 
       // A post whose keep_until lapses while the board is open must disappear
-      // without waiting for a reload.
+      // without waiting for a reload. Drop its list entries too, so expired
+      // text is not kept in the snapshot.
       expireLocal: () =>
         set((s) => {
           const now = Date.now();
           const next = s.items.filter(
             (i) => !(i.keepUntil && new Date(i.keepUntil).getTime() <= now),
           );
-          return next.length === s.items.length ? s : { items: next };
+          if (next.length === s.items.length) return s;
+          const live = new Set(next.map((i) => i.id));
+          return {
+            items: next,
+            entries: s.entries.filter((e) => live.has(e.itemId)),
+          };
         }),
 
       // Authoritative entries after a parent list update. Realtime DELETE
@@ -479,11 +522,12 @@ function createBoardStore(boardId: string) {
         ),
 
       editList: async (item, batch) => {
-        // One atomic RPC for the title/colour AND all entry changes; on success
-        // re-read so the local entry set exactly matches the server.
+        // One atomic RPC for the title/colour AND all entry changes; then sync
+        // the item delta and authoritative entry set instead of reloading the
+        // whole board.
         try {
           await apiEditList(item, batch);
-          await get().reload();
+          await syncDelta(true);
         } catch (e) {
           onError(e);
           throw e;
@@ -505,9 +549,8 @@ function createBoardStore(boardId: string) {
         // the server's keep_cycle math, so the new date shows instantly.
         // When a full +7d step no longer fits under the cap the server wraps
         // back to the type default (unknowable here for dates — it needs the
-        // board timezone), so keep the current date and let the reload after
-        // snap to the reset value. A reload after reconciles the exact
-        // server timestamp.
+        // board timezone), so keep the current date; the delta sync below
+        // snaps to the server's exact value without reloading the board.
         const nowMs = Date.now();
         const curMs = item.keepUntil ? new Date(item.keepUntil).getTime() : NaN;
         let optimisticMs: number;
@@ -516,7 +559,7 @@ function createBoardStore(boardId: string) {
         } else {
           const base = Math.max(curMs, nowMs);
           // The server wraps instead of extending when a full step no longer
-          // fits: hold the current date; the reload below snaps to the reset.
+          // fits: hold the current date; the delta below snaps to the reset.
           optimisticMs = base + 7 * 86400000 > nowMs + 30 * 86400000 ? curMs : base + 7 * 86400000;
         }
         await patchItem(
@@ -524,7 +567,7 @@ function createBoardStore(boardId: string) {
           { keepUntil: new Date(optimisticMs).toISOString() },
           () => apiKeepLonger(item.id),
         );
-        await get().reload();
+        await syncDelta(true);
       },
 
       moveItem: (item, x, y) =>
@@ -665,12 +708,34 @@ function startBoard(store: BoardStoreApi, boardId: string): () => void {
     )
     .on(
       'postgres_changes',
+      { event: '*', schema: 'public', table: 'item_removals', filter: `board_id=eq.${boardId}` },
+      (payload) => {
+        // Removed rows are no longer readable directly (items RLS); this
+        // content-free tombstone is how an open board learns to drop one.
+        // DELETE means the post was restored — the items UPDATE re-adds it,
+        // so it must not be treated as another removal.
+        if (payload.eventType === 'DELETE') return;
+        const row = payload.new as { item_id?: string };
+        const itemId = row.item_id;
+        if (!itemId) return;
+        store.setState((s) => ({
+          items: s.items.filter((i) => i.id !== itemId),
+          entries: s.entries.filter((e) => e.itemId !== itemId),
+        }));
+        (store.getState() as BoardStoreInternal).refreshEntries();
+      },
+    )
+    .on(
+      'postgres_changes',
       { event: '*', schema: 'public', table: 'boards', filter: `id=eq.${boardId}` },
       (payload) => {
         if (payload.eventType === 'DELETE') return;
         const row = payload.new as { deleted_at?: string | null };
         if (row.deleted_at) {
           store.setState({ board: null });
+          // The board is gone for everyone; drop its local copies too.
+          const userId = useSession.getState().user?.id ?? null;
+          void clearBoardDataCache(userId, boardId);
           return;
         }
         // The row is raw; refetch to map it (and pick up name/colour).
@@ -696,11 +761,13 @@ function startBoard(store: BoardStoreApi, boardId: string): () => void {
       },
     )
     .subscribe((status) => {
-      if (status === 'SUBSCRIBED') store.getState().catchUp();
+      if (status === 'SUBSCRIBED') void store.getState().catchUp();
     });
 
   const appSub = AppState.addEventListener('change', (next) => {
-    if (next === 'active') void store.getState().reload();
+    // Foreground is a delta catch-up, not a full board reload. The channel may
+    // also resubscribe and request one; syncDelta coalesces the two.
+    if (next === 'active') void store.getState().catchUp();
   });
 
   // Drop locally-expired posts while the board stays open.

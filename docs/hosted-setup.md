@@ -344,7 +344,8 @@ Open:
 
 The server half is in the repo: `supabase/functions/revenuecat-webhook` verifies
 the delivery and writes `user_entitlements`; `deno check`, the pgTAP suite and a
-local end-to-end run pass (purchase, duplicate, refund, bundle, transfer).
+local end-to-end run pass (purchase, duplicate, refund, bundle, sandbox
+rejection, transfer).
 `scripts/test-revenuecat-webhook.sh` repeats that local run against the edge
 runtime (see the header of the script for the two commands).
 
@@ -367,11 +368,129 @@ Still to do in the RevenueCat dashboard and stores, in order:
    `REVENUECAT_WEBHOOK_SECRET` (or enable HMAC signing and set
    `REVENUECAT_WEBHOOK_SIGNING_SECRET`). The function answers 401 until one is
    configured on the project.
-6. Run `deploy.yml` (it deploys the function and sets the secret), then buy one
-   pack in sandbox and confirm the entitlement row and the Owned state.
+6. Run `deploy.yml` (it deploys the function and sets the secret), then send a
+   TEST delivery from the RevenueCat dashboard (it is acknowledged, changes
+   nothing). A sandbox/TestFlight purchase is intentionally acknowledged but
+   ignored (no entitlement) unless the function has
+   `REVENUECAT_ALLOW_SANDBOX=1`; use that only on a local/staging function,
+   never on the shared hosted project. A real grant is confirmed with a
+   production store purchase.
 
 `store_events` keeps every processed event id for idempotency/audit; it can be
-pruned periodically, but it is tiny (one row per delivery).
+pruned periodically, but it is tiny (one row per delivery). The event id is
+written only after the entitlement write succeeds, so a crash between the two
+steps cannot make the retry look like a duplicate and lose the purchase.
+
+## Security hardening — 2026-12-10
+
+Migration `20261210000029_security_hardening.sql` (add-only) closes five
+findings from the December review:
+
+- **Paper author check.** `post_item_with_paper` can no longer rewrite
+  `paper_style`/`version` on another member's item id; only the author may set
+  a paper, and a retry no longer bumps the version again.
+- **Guest photo storage.** Anonymous accounts now have a 64 MiB personal photo
+  cap (identified accounts keep 256 MiB) and share a 512 MiB project budget,
+  leaving 256 MiB of the 768 MiB photo quota reserved for identified accounts.
+  Photo-intent rows also survive profile deletion (`user_id` becomes NULL), so
+  bytes that still exist keep counting instead of a deleted guest resetting
+  usage.
+- **Sandbox purchases.** `revenuecat-webhook` accepts only
+  `environment = PRODUCTION`; SANDBOX/TestFlight deliveries get a 200 with
+  `ignored: environment:SANDBOX` and no entitlement. Set
+  `REVENUECAT_ALLOW_SANDBOX=1` only on a local/staging function to exercise
+  sandbox events.
+- **Webhook crash window.** The event id is now recorded after the entitlement
+  write succeeds, and the SQL helpers are idempotent, so a crash between claim
+  and apply makes RevenueCat's retry re-apply instead of counting it as a
+  duplicate and losing the purchase.
+- **Restore after guest sign-out.** Entitlements are archived in
+  `store_entitlement_history` by a `BEFORE DELETE` trigger on `profiles`, and
+  `store_transfer` moves archived rows too. A purchase event that arrives after
+  the account is gone is archived as well, so Restore can still find it.
+
+Still open / verify in a sandbox: buy on a guest, sign out (which deletes the
+guest), sign in on another account and tap Restore. Confirm RevenueCat emits a
+TRANSFER (or a fresh purchase) for the new app user id and the intended packs
+appear. The SQL side is covered by
+`supabase/tests/27_security_hardening.test.sql`; the live store round-trip needs
+a development build. Captcha remains off in the hosted project because the
+WKWebView Turnstile widget cannot solve on-device (see CAPTCHA above); the
+anonymous photo budgets are the storage-abuse cover until a natively
+verifiable captcha exists.
+
+## Data security hardening — 2026-12-10
+
+Migration `20261210000030_data_security.sql` (add-only) closes findings 6–10
+from the December review (11 was already fixed by the previous migration):
+
+- **Cached board data.** Board snapshots are encrypted at rest with the
+  keychain-held session key. Sign-out, account deletion, "start fresh" and an
+  account switch delete every per-user cache (board list, snapshots, papers,
+  magnets, recent decorations, shop) plus the photo cache. Leaving/deleting a
+  board, or losing access to one, clears that board's snapshot, papers,
+  magnets, photos and its row in the cached board list.
+- **Removed posts.** `items_select` exposes live, unexpired rows only.
+  `item_removals` is a content-free tombstone table (also on Realtime) so open
+  boards still drop a removed post without regaining its text, title or photo
+  path. `list_entries` follows its parent item, and `list_removed_items` only
+  returns posts the caller removed; owners see all removed posts because they
+  can restore any.
+- **Photos.** A `board-photos` signed URL now requires a live item with that
+  exact path on the caller's board, and URLs expire in 15 minutes instead of
+  24 hours. The app clears a board's downloaded photos on leave/delete/access
+  lost. URLs issued before this deploy keep their original 24h expiry —
+  Supabase signed URLs cannot be revoked.
+- **Pack art.** Direct `pack_art` reads require `status = 'live'`; the shop
+  tester path still sees draft art through `get_pack_detail`.
+- **Search path.** `store_apply` / `store_transfer` pin
+  `set search_path = ''` (done in `20261210000029_security_hardening.sql`).
+
+## Load hardening — 2026-12-10
+
+Migration `20261210000031_load_hardening.sql` (add-only) closes findings 12–17:
+
+- Indexed `items.photo_path` (upload accounting joins and the hourly intent
+  sweep) and `list_entries (board_id, position, id)` for stable paging.
+- `run_list_lifetime` now writes the item row only when `keep_until` actually
+  changes. Pinned lists and lists with unchecked entries no longer emit a
+  realtime item event on every tick (and open clients no longer re-read all
+  entries).
+- `getEntries` pages through `list_entries` in 1,000-row pages, so
+  PostgREST's `max_rows = 1000` no longer silently truncates a large board.
+  RLS (migration `20261210000030_data_security.sql`) already scopes it to live
+  parent items.
+- Added caps: **20 members/board** and **500 live items/board**. Joins and new
+  posts are checked under a per-board lock; existing members and existing item
+  ids stay idempotent at the cap. New error codes: `board_member_limit` and
+  the existing `board_full`.
+- `get_pack_detail` now evaluates visibility/ownership for the requested pack
+  directly instead of building the full shop JSON.
+- Added `purge_store_events()` (service role, default 90 days) and the daily
+  `purge-store-events` pg_cron job at 04:40.
+
+`supabase/tests/29_load_hardening.test.sql` covers the indexes, list-lifetime
+no-op, both caps, and store-event retention.
+
+## Client / Edge load hardening — 2026-12-10
+
+- Board foreground and channel-resubscribe refreshes are now a coalesced delta
+  catch-up, not a full board reload. `keepLonger` and `editList` also sync the
+  item/entry delta instead of reloading the board.
+- `useMyBoards` does one read per mount: the first focus is skipped, later
+  focuses refresh, and concurrent/fast duplicate loads are coalesced.
+  `BoardSwitcher` uses it lazily (`enabled: visible`), so a hidden sheet no
+  longer reads the board list; opening it does one read (plus the existing
+  board-meta refresh).
+- The nightly purge no longer recursively lists `board-photos`. It calls
+  `orphan_photo_paths(cutoff, limit)` (migration
+  `20261210000032_orphan_photo_paths.sql`), which reads the Storage metadata
+  table, excludes paths referenced by any item, and returns bounded batches.
+  Deletes still go through the Storage API. Avatar listing also honours the
+  purge deadline.
+- `upload-photo` removed the full decode/resize/re-encode fallback. It now
+  accepts only the ≤2048px JPEG the client already prepares, validates/strips
+  metadata, and does one decode pass to prove the bytes are image data.
 
 ## Where to find each setting
 
