@@ -1504,6 +1504,10 @@ export type Database = {
         Args: { p_board_id: string; p_pack_id: string | null }
         Returns: undefined
       }
+      set_board_plain_door: {
+        Args: { p_board_id: string; p_color: string }
+        Returns: undefined
+      }
       set_done: { Args: { p_done: boolean; p_id: string }; Returns: undefined }
       set_entry_checked: {
         Args: { p_checked: boolean; p_id: string }

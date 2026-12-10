@@ -1,6 +1,6 @@
 -- Board door finish setting (migration 20261210000035_board_door_pack).
 begin;
-select plan(12);
+select plan(16);
 
 insert into auth.users (id, aud, role) values
   ('a0000000-0000-0000-0000-0000000000e1', 'authenticated', 'authenticated'), -- owner
@@ -65,6 +65,18 @@ select is(
 select lives_ok(
   $$select public.set_board_theme('b0000000-0000-0000-0000-0000000000e1', 'starter')$$,
   'starter can be applied again');
+select lives_ok(
+  $$select public.set_board_plain_door('b0000000-0000-0000-0000-0000000000e1', 'blue')$$,
+  'the owner can choose a plain door colour');
+select is(
+  (select color from public.boards where id = 'b0000000-0000-0000-0000-0000000000e1'),
+  'blue', 'the plain door sets the board colour');
+select is(
+  (select door_pack from public.boards where id = 'b0000000-0000-0000-0000-0000000000e1'),
+  null::text, 'the plain door clears the pack door');
+select throws_ok(
+  $$select public.set_board_plain_door('b0000000-0000-0000-0000-0000000000e1', 'neon')$$,
+  'P0001', 'invalid_input', 'an unknown plain colour is refused');
 reset role;
 
 select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-0000000000e2', true);

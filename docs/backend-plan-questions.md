@@ -682,9 +682,10 @@ implemented slightly differently. Appended as work proceeds.
     a pack theme; selecting a different owned theme applies its door.
 
 65. **Door finish has its own settings-tray picker (2026-12-10).**
-    `boards.door_pack` is independent of `theme_pack`: the fridge settings
-    sheet now shows a Door finish row with Plain (board colour) plus every
-    usable theme pack that has `spec.door`. The owner taps a swatch and
-    `set_board_door` updates only the door, so choosing a door does not change
-    pin holders. Shop → Use on this fridge remains the full-theme shortcut and
+    `boards.door_pack` is independent of `theme_pack`. The fridge settings
+    sheet has one **Door** section: the offered plain board colours plus every
+    usable theme pack that has `spec.door`. Choosing a plain colour calls
+    `set_board_plain_door` (sets `boards.color`, clears `door_pack`); choosing
+    a pack calls `set_board_door` and changes only the door, so pin holders do
+    not change. Shop → Use on this fridge remains the full-theme shortcut and
     copies the pack's door into `door_pack`; Starter clears it.

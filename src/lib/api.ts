@@ -752,6 +752,18 @@ export async function setBoardDoor(
   if (error) raise(error);
 }
 
+/** Owner-only: select a plain board colour and clear any pack door finish. */
+export async function setBoardPlainDoor(
+  boardId: string,
+  color: BoardColor,
+): Promise<void> {
+  const { error } = await supabase.rpc('set_board_plain_door' as never, {
+    p_board_id: boardId,
+    p_color: color,
+  } as never);
+  if (error) raise(error);
+}
+
 /** Public URL for a pack-art Storage path (the `packs` bucket is public). */
 export function packArtUrl(path: string): string {
   return supabase.storage.from('packs').getPublicUrl(path).data.publicUrl;
