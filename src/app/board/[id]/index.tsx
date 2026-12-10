@@ -24,7 +24,7 @@ import {
   onTint,
   onTintSoft,
 } from '../../../theme';
-import { BoardSection, DisplacedMove } from '../../../components/BoardSection';
+import { BoardSection, BoardDropApi, DisplacedMove } from '../../../components/BoardSection';
 import { PinnedStrip } from '../../../components/PinnedStrip';
 import { FridgeDoor } from '../../../components/FridgeDoor';
 import { MemberDot } from '../../../components/MemberDot';
@@ -101,7 +101,6 @@ export default function BoardScreen() {
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [decorateMode, setDecorateMode] = useState(false);
   const [trayOpen, setTrayOpen] = useState(false);
-  const [pendingMagnetArtId, setPendingMagnetArtId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [magnetPreview, setMagnetPreview] = useState<{
     artId: string;
@@ -118,6 +117,11 @@ export default function BoardScreen() {
   // Width of the empty main door, so door-anchored magnets still render when
   // there are no notes (and therefore no BoardSection canvas).
   const [emptyDoorW, setEmptyDoorW] = useState(0);
+  const emptyDoorRef = useRef<ViewInstance | null>(null);
+  const emptyDoorRectRef = useRef<{ x: number; y: number; w: number; h: number } | null>(
+    null,
+  );
+  const boardDropApiRef = useRef<BoardDropApi | null>(null);
   // Kitchen uses gingham tape, Starter uses round magnets, etc.
   const [holderStyle, setHolderStyle] = useState<HolderStyle>('magnet');
 
@@ -300,46 +304,47 @@ export default function BoardScreen() {
     [decorations],
   );
 
-  const handlePickForPlacement = useCallback(
-    (artId: string) => {
-      setPendingMagnetArtId(artId);
-      setSelectedMagnet(null);
+  const measureEmptyDoor = useCallback(() => {
+    emptyDoorRef.current?.measureInWindow?.((x, y, w, h) => {
+      emptyDoorRectRef.current = { x, y, w, h };
+    });
+  }, []);
+
+  const handleDropMagnetAtScreen = useCallback(
+    (artId: string, screenX: number, screenY: number) => {
+      let point = boardDropApiRef.current?.dropAtScreen(screenX, screenY) ?? null;
+      if (!point) {
+        const rect = emptyDoorRectRef.current;
+        if (
+          rect &&
+          rect.w > 0 &&
+          screenX >= rect.x &&
+          screenX <= rect.x + rect.w &&
+          screenY >= rect.y &&
+          screenY <= rect.y + rect.h
+        ) {
+          point = {
+            x: (screenX - rect.x) / rect.w,
+            y: (screenY - rect.y) / (rect.w / REF_W),
+          };
+        }
+      }
+      if (!point) return;
+
       setTrayOpen(false);
       setDecorateMode(false);
-      const label = artById.get(artId)?.label ?? 'magnet';
-      useToast.getState().show(
-        `Tap the fridge to place “${label}”`,
-        {
-          label: 'Cancel',
-          onPress: () => {
-            setPendingMagnetArtId(null);
-            setTrayOpen(true);
-            setDecorateMode(true);
-          },
-        },
-        30000,
-      );
-    },
-    [artById],
-  );
-
-  const handlePlaceAt = useCallback(
-    (x: number, y: number) => {
-      if (!pendingMagnetArtId) return;
-      const artId = pendingMagnetArtId;
-      setPendingMagnetArtId(null);
-      useToast.getState().hide();
+      setSelectedMagnet(null);
       void decorations
         .place({
           artId,
-          x: Math.min(1, Math.max(0, x)),
-          y: Math.max(0, y),
+          x: Math.min(1, Math.max(0, point.x)),
+          y: Math.max(0, point.y),
           itemId: null,
           rotation: Math.round((Math.random() * 20 - 10) * 10) / 10,
         })
         .catch(() => {});
     },
-    [decorations, pendingMagnetArtId],
+    [decorations],
   );
 
   const handleMoveMagnet = useCallback(
@@ -782,8 +787,12 @@ export default function BoardScreen() {
           <FridgeDoor color={board.color} placement="bottom" tintOverride={doorTintOverride}>
             {isEmpty ? (
               <View
+                ref={emptyDoorRef}
                 style={styles.empty}
-                onLayout={(e) => setEmptyDoorW(e.nativeEvent.layout.width)}
+                onLayout={(e) => {
+                  setEmptyDoorW(e.nativeEvent.layout.width);
+                  measureEmptyDoor();
+                }}
               >
                 <Text style={styles.emptyHand}>✍️</Text>
                 <Text style={[styles.emptyTitle, { color: doorInkColor }]}>Leave the first note</Text>
@@ -817,22 +826,6 @@ export default function BoardScreen() {
                     onPress={() => setSelectedMagnet(null)}
                   />
                 ) : null}
-                {pendingMagnetArtId && emptyDoorW > 0 ? (
-                  <Pressable
-                    style={[StyleSheet.absoluteFill, { zIndex: 10 }]}
-                    onPress={(event) => {
-                      const { locationX, locationY } = event.nativeEvent;
-                      handlePlaceAt(
-                        locationX / emptyDoorW,
-                        locationY / (emptyDoorW / REF_W),
-                      );
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Tap to place ${
-                      artById.get(pendingMagnetArtId)?.label ?? 'magnet'
-                    }`}
-                  />
-                ) : null}
               </View>
             ) : (
               <BoardSection
@@ -844,12 +837,7 @@ export default function BoardScreen() {
                 focusId={focusId}
                 focusPoint={magnetFocus}
                 onFocusShown={clearFocus}
-                placingLabel={
-                  pendingMagnetArtId
-                    ? `Tap to place ${artById.get(pendingMagnetArtId)?.label ?? 'magnet'}`
-                    : null
-                }
-                onPlaceAt={handlePlaceAt}
+                dropApiRef={boardDropApiRef}
                 onOpen={openItem}
               onMove={handleDrop}
               onDragStart={handleDragStart}
@@ -910,10 +898,6 @@ export default function BoardScreen() {
       {!dragActive ? (
         <Pressable
           onPress={() => {
-            if (pendingMagnetArtId) {
-              setPendingMagnetArtId(null);
-              useToast.getState().hide();
-            }
             setSelectedMagnet(null);
             setDecorateMode((v) => !v);
             setTrayOpen((v) => !v);
@@ -1007,7 +991,7 @@ export default function BoardScreen() {
         boardId={boardId}
         art={decorations.art}
         onPlace={handlePlaceMagnet}
-        onPickForPlacement={handlePickForPlacement}
+        onDropOnBoard={handleDropMagnetAtScreen}
         onPreview={(artId, packId) => {
           setMagnetPreview({ artId, packId });
           setTrayOpen(false);

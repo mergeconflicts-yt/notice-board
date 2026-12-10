@@ -1,6 +1,8 @@
+/* eslint-disable react-hooks/immutability -- Reanimated shared values are the
+   UI-thread write channel for the drag ghost; mutating `.value` is required. */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Animated,
+  Animated as RNAnimated,
   BackHandler,
   Easing,
   FlatList,
@@ -12,6 +14,13 @@ import {
   View,
   type ScrollViewInstance,
 } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Reanimated, {
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  type SharedValue,
+} from 'react-native-reanimated';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, fonts } from '../theme';
@@ -30,7 +39,7 @@ type Props = {
   boardId: string;
   art: PackArt[];
   onPlace: (artId: string) => void;
-  onPickForPlacement: (artId: string) => void;
+  onDropOnBoard: (artId: string, screenX: number, screenY: number) => void;
   onClose: () => void;
   onOpenShop: () => void;
   onOpenPack: (packId: string) => void;
@@ -59,6 +68,8 @@ const CELL_GAP = 10;
 const SHEET_PAD = 18;
 /** Target minimum cell width; the grid then shares the row evenly. */
 const CELL_MIN = 84;
+/** Floating magnet size while dragging out of the tray. */
+const DRAG_SIZE = 72;
 
 function packLabel(packId: string): string {
   return packId
@@ -74,59 +85,93 @@ const TrayCell = memo(function TrayCell({
   width,
   premium = false,
   onPlace,
-  onLongPress,
+  draggable = false,
+  dragX,
+  dragY,
+  onDragStart,
+  onDragEnd,
 }: {
   art: PackArt;
   size: number;
   width: number;
   premium?: boolean;
   onPlace: (artId: string) => void;
-  onLongPress?: (artId: string) => void;
+  draggable?: boolean;
+  dragX: SharedValue<number>;
+  dragY: SharedValue<number>;
+  onDragStart: (artId: string, x: number, y: number) => void;
+  onDragEnd: (artId: string, x: number, y: number) => void;
 }) {
-  const longPressRef = useRef(false);
+  const onPlaceRef = useRef(onPlace);
+  useEffect(() => {
+    onPlaceRef.current = onPlace;
+  });
+  const tapHandler = useCallback(() => {
+    onPlaceRef.current(art.artId);
+  }, [art.artId]);
+
+  const pan = useMemo(() => {
+    if (!draggable) return null;
+    return Gesture.Pan()
+      .activateAfterLongPress(300)
+      .minDistance(0)
+      .onStart((event) => {
+        dragX.value = event.absoluteX;
+        dragY.value = event.absoluteY;
+        runOnJS(onDragStart)(art.artId, event.absoluteX, event.absoluteY);
+      })
+      .onUpdate((event) => {
+        dragX.value = event.absoluteX;
+        dragY.value = event.absoluteY;
+      })
+      .onEnd((event) => {
+        runOnJS(onDragEnd)(art.artId, event.absoluteX, event.absoluteY);
+      });
+  }, [art.artId, draggable, dragX, dragY, onDragEnd, onDragStart]);
+
+  const tap = useMemo(
+    () =>
+      Gesture.Tap()
+        .maxDistance(12)
+        // Gesture callbacks run after render, never during it.
+        // eslint-disable-next-line react-hooks/refs
+        .onEnd((_event, success) => {
+          if (success) runOnJS(tapHandler)();
+        }),
+    [tapHandler],
+  );
+
+  const gesture = useMemo(
+    () => (pan ? Gesture.Race(pan, tap) : tap),
+    [pan, tap],
+  );
+
   return (
-    <Pressable
-      onPress={() => {
-        if (longPressRef.current) {
-          longPressRef.current = false;
-          return;
+    <GestureDetector gesture={gesture}>
+      <View
+        style={[styles.cell, { width }]}
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={
+          premium
+            ? `Preview ${art.label}`
+            : `Add ${art.label}. Long-press and drag to place it yourself`
         }
-        onPlace(art.artId);
-      }}
-      onLongPress={
-        onLongPress
-          ? () => {
-              longPressRef.current = true;
-              onLongPress(art.artId);
-              // `onPress` may still fire on release; clear the guard shortly
-              // after so the next normal tap works.
-              setTimeout(() => {
-                longPressRef.current = false;
-              }, 400);
-            }
-          : undefined
-      }
-      delayLongPress={300}
-      style={[styles.cell, { width }]}
-      accessibilityRole="button"
-      accessibilityLabel={
-        premium
-          ? `Preview ${art.label}`
-          : `Add ${art.label}. Long-press to place it yourself`
-      }
-    >
-      {/* Thumbnails never lift, so render them without Reanimated: the board's
-          `Magnet` would mount two animated views + a shared value per cell. */}
-      <MagnetArt art={art} size={size} static />
-      {premium ? (
-        <View style={styles.cellStar}>
-          <MaterialCommunityIcons name="star" size={9} color={colors.ink} />
-        </View>
-      ) : null}
-      <Text numberOfLines={1} style={styles.cellLabel}>
-        {art.label}
-      </Text>
-    </Pressable>
+        onAccessibilityTap={() => onPlace(art.artId)}
+      >
+        {/* Thumbnails never lift, so render them without Reanimated: the board's
+            `Magnet` would mount two animated views + a shared value per cell. */}
+        <MagnetArt art={art} size={size} static />
+        {premium ? (
+          <View style={styles.cellStar}>
+            <MaterialCommunityIcons name="star" size={9} color={colors.ink} />
+          </View>
+        ) : null}
+        <Text numberOfLines={1} style={styles.cellLabel}>
+          {art.label}
+        </Text>
+      </View>
+    </GestureDetector>
   );
 });
 
@@ -138,7 +183,7 @@ export function DecorationsTray({
   boardId,
   art,
   onPlace,
-  onPickForPlacement,
+  onDropOnBoard,
   onClose,
   onOpenShop,
   onOpenPack,
@@ -147,6 +192,16 @@ export function DecorationsTray({
   const [packs, setPacks] = useState<TrayPack[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState('recent');
+  const [dragArt, setDragArt] = useState<PackArt | null>(null);
+  const [slide] = useState(() => new RNAnimated.Value(0));
+  const dragX = useSharedValue(0);
+  const dragY = useSharedValue(0);
+  const ghostStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: dragX.value - DRAG_SIZE / 2 },
+      { translateY: dragY.value - DRAG_SIZE / 2 },
+    ],
+  }));
   const { width } = useWindowDimensions();
 
   useEffect(() => {
@@ -223,15 +278,25 @@ export function DecorationsTray({
     [place, remember],
   );
 
-  const pickForPlacement = useCallback(
-    (artId: string) => {
+  const artById = useMemo(() => new Map(art.map((item) => [item.artId, item])), [art]);
+
+  const beginDrag = useCallback(
+    (artId: string, _x: number, _y: number) => {
+      const item = artById.get(artId);
+      if (!item) return;
       remember(artId);
-      onPickForPlacement(artId);
+      setDragArt(item);
     },
-    [onPickForPlacement, remember],
+    [artById, remember],
   );
 
-  const artById = useMemo(() => new Map(art.map((item) => [item.artId, item])), [art]);
+  const endDrag = useCallback(
+    (artId: string, x: number, y: number) => {
+      onDropOnBoard(artId, x, y);
+      setDragArt(null);
+    },
+    [onDropOnBoard],
+  );
   const itemsByPack = useMemo(() => {
     const map = new Map<string, PackArt[]>();
     art.forEach((item) => {
@@ -351,17 +416,6 @@ export function DecorationsTray({
     [onPreview, placeAndRemember],
   );
 
-  const handleLongItem = useCallback(
-    (section: TraySection, artId: string) => {
-      if (!section.recent && !section.owned) {
-        onPreview(artId, section.id);
-        return;
-      }
-      pickForPlacement(artId);
-    },
-    [onPreview, pickForPlacement],
-  );
-
   const iconFor = (packId: string): PackArt | undefined => {
     const items = itemsByPack.get(packId) ?? [];
     return items.find((item) => item.kind === 'magnet') ?? items[0];
@@ -382,10 +436,10 @@ export function DecorationsTray({
     ({ item: section }: { item: TraySection }) => {
       const premium = !section.recent && !section.owned;
       const sub = section.recent
-        ? 'Tap to add · long-press to place it yourself'
+        ? 'Tap to add · long-press and drag to place'
         : premium
           ? 'Tap a magnet to preview it on your fridge'
-          : 'Tap to add · long-press to place it yourself';
+          : 'Tap to add · long-press and drag to place';
       return (
         <View style={styles.sectionBlock}>
           <View style={styles.sectionHeadRow}>
@@ -419,16 +473,27 @@ export function DecorationsTray({
                 width={cellWidth}
                 premium={premium}
                 onPlace={(artId) => handleItem(section, artId)}
-                onLongPress={
-                  premium ? undefined : (artId) => handleLongItem(section, artId)
-                }
+                draggable={!premium}
+                dragX={dragX}
+                dragY={dragY}
+                onDragStart={beginDrag}
+                onDragEnd={endDrag}
               />
             ))}
           </View>
         </View>
       );
     },
-    [cellArt, cellWidth, handleItem, handleLongItem, onOpenPack],
+    [
+      beginDrag,
+      cellArt,
+      cellWidth,
+      dragX,
+      dragY,
+      endDrag,
+      handleItem,
+      onOpenPack,
+    ],
   );
 
   const getItemLayout = useCallback(
@@ -445,7 +510,6 @@ export function DecorationsTray({
   // the shop's pack pages but stutter inside the modal, so the native modal
   // host (its own presented view controller/window) is the difference, not the
   // list content. In-tree this list behaves like any other app screen.
-  const [slide] = useState(() => new Animated.Value(0));
   const closing = useRef(false);
   const onCloseRef = useRef(onClose);
   useEffect(() => {
@@ -456,7 +520,7 @@ export function DecorationsTray({
     if (!visible) return;
     closing.current = false;
     slide.setValue(0);
-    Animated.timing(slide, {
+    RNAnimated.timing(slide, {
       toValue: 1,
       duration: 240,
       easing: Easing.out(Easing.cubic),
@@ -467,7 +531,7 @@ export function DecorationsTray({
   const requestClose = useCallback(() => {
     if (closing.current) return;
     closing.current = true;
-    Animated.timing(slide, {
+    RNAnimated.timing(slide, {
       toValue: 0,
       duration: 180,
       easing: Easing.in(Easing.cubic),
@@ -500,13 +564,20 @@ export function DecorationsTray({
 
   return (
     <View style={styles.overlay} accessibilityViewIsModal accessibilityLabel="Decorate">
-      <Pressable
-        style={styles.scrim}
-        onPress={requestClose}
-        accessibilityRole="button"
-        accessibilityLabel="Close the decorations tray"
-      />
-      <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
+      {!dragArt ? (
+        <Pressable
+          style={styles.scrim}
+          onPress={requestClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close the decorations tray"
+        />
+      ) : null}
+      <RNAnimated.View
+        style={[
+          styles.sheet,
+          { transform: [{ translateY }], opacity: dragArt ? 0 : 1 },
+        ]}
+      >
         <LinearGradient
           colors={[colors.pine, colors.pineDeep]}
           start={{ x: 0.15, y: 0 }}
@@ -641,13 +712,22 @@ export function DecorationsTray({
           </View>
         )}
 
-      </Animated.View>
+      </RNAnimated.View>
+      {dragArt ? (
+        <Reanimated.View
+          pointerEvents="none"
+          style={[styles.dragGhost, ghostStyle]}
+        >
+          <MagnetArt art={dragArt} size={DRAG_SIZE} />
+        </Reanimated.View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  dragGhost: { position: 'absolute', top: 0, left: 0 },
   scrim: { flex: 1, backgroundColor: colors.scrim },
   sheet: {
     backgroundColor: colors.pine,

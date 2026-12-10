@@ -1,6 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  Pressable,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+  type ReactNode,
+} from 'react';
+import {
   View,
   Text,
   StyleSheet,
@@ -17,6 +24,12 @@ import { ItemWithAuthor, ListEntry } from '../types';
 /** A note the drop displaced, with its new spot in stored coordinates
  *  (x = fraction of width, y = ref points). */
 export type DisplacedMove = { item: ItemWithAuthor; x: number; y: number };
+
+export type BoardDropApi = {
+  /** Convert an absolute screen point into stored magnet coordinates, or null
+   *  when the point is outside this section's visible viewport. */
+  dropAtScreen: (screenX: number, screenY: number) => { x: number; y: number } | null;
+};
 
 /** Canvas-px keep-out around the lower door's chrome handle (FridgeDoor:
  *  left 12, width 13, top 16, height 130; minus the row's 4px side padding).
@@ -66,9 +79,8 @@ type Props = {
   /** Transparent backdrop drawn behind the notes; taps on empty door space
    *  land here (used to clear magnet selection). */
   renderBackdrop?: () => ReactNode;
-  /** When set, a full-canvas tap target arms placement of this magnet. */
-  placingLabel?: string | null;
-  onPlaceAt?: (x: number, y: number) => void;
+  /** Lets an external drag (the tray) resolve a screen drop into this section. */
+  dropApiRef?: MutableRefObject<BoardDropApi | null>;
   /** Id of a just-posted item to reveal once: the section scrolls it into
    *  view, then reports back so the parent clears this one-shot request. */
   focusId?: string | null;
@@ -107,8 +119,7 @@ export function BoardSection({
   resetKey,
   renderOverlay,
   renderBackdrop,
-  placingLabel = null,
-  onPlaceAt,
+  dropApiRef,
   focusId = null,
   focusPoint = null,
   onFocusShown,
@@ -124,6 +135,7 @@ export function BoardSection({
   const viewHRef = useRef(0);
   const scrollYRef = useRef(0);
   const contentHRef = useRef(0);
+  const containerXRef = useRef(0);
   const containerYRef = useRef(0);
   const dragActiveRef = useRef(false);
   const fingerYRef = useRef(0);
@@ -307,13 +319,38 @@ export function BoardSection({
       const node = wrapRef.current as unknown as {
         measureInWindow?: (cb: (x: number, y: number, w: number, h: number) => void) => void;
       } | null;
-      node?.measureInWindow?.((_x, y) => {
+      node?.measureInWindow?.((x, y) => {
+        containerXRef.current = x;
         containerYRef.current = y;
       });
     } catch {
       // measure can throw during unmount — the last known Y is fine.
     }
   };
+
+  useEffect(() => {
+    if (!dropApiRef) return;
+    dropApiRef.current = {
+      dropAtScreen: (screenX, screenY) => {
+        const width = boardW;
+        const viewH = viewHRef.current;
+        if (width <= 0 || viewH <= 0) return null;
+        const top = containerYRef.current;
+        if (screenY < top || screenY > top + viewH) return null;
+        const canvasX = screenX - containerXRef.current - 4;
+        if (canvasX < 0 || canvasX > width) return null;
+        const canvasY = screenY - top + scrollYRef.current;
+        if (canvasY < 0) return null;
+        return {
+          x: Math.min(1, Math.max(0, canvasX / width)),
+          y: Math.max(0, canvasY / (width / REF_W)),
+        };
+      },
+    };
+    return () => {
+      if (dropApiRef.current) dropApiRef.current = null;
+    };
+  }, [boardW, dropApiRef]);
 
   const handleDragStartInner = (item: ItemWithAuthor) => {
     dragActiveRef.current = true;
@@ -444,17 +481,6 @@ export function BoardSection({
             })
           : null}
         {boardW > 0 && renderOverlay ? renderOverlay({ layout, boardW, scale }) : null}
-        {placingLabel && boardW > 0 ? (
-          <Pressable
-            style={[StyleSheet.absoluteFill, { zIndex: 10 }]}
-            onPress={(event) => {
-              const { locationX, locationY } = event.nativeEvent;
-              onPlaceAt?.(locationX / boardW, locationY / scale);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={placingLabel}
-          />
-        ) : null}
       </View>
     </ScrollView>
     </View>
