@@ -3,17 +3,19 @@ import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, usePathname } from 'expo-router';
 import { boardColors, colors, doorInk, doorSoft, fonts } from '../theme';
 import { Button } from '../components/Button';
 import { IdentitySheet } from '../components/IdentitySheet';
 import { useSession } from '../store/session';
 import { useMyBoards } from '../hooks/useBoards';
 import { forgetBoard, recallBoard } from '../lib/lastBoard';
+import { claimLaunchAutoOpen, consumeLaunchAutoOpen } from '../lib/launchAutoOpen';
 
 export default function StartScreen() {
   const user = useSession((s) => s.user);
   const status = useSession((s) => s.status);
+  const pathname = usePathname();
   const setDisplayName = useSession((s) => s.setDisplayName);
   const {
     boards,
@@ -26,6 +28,7 @@ export default function StartScreen() {
   const [identityError, setIdentityError] = useState<string | null>(null);
   const [showSavePrompt, setShowSavePrompt] = useState(false);
   const [lastBoardId, setLastBoardId] = useState<string | null>(null);
+  const [lastBoardLoaded, setLastBoardLoaded] = useState(false);
 
   // Dismissible "save your account" nudge: 2+ boards, or 7 days after first
   // launch (docs/plan.md §8 step 4). Guests only — signed-up users are safe.
@@ -58,13 +61,31 @@ export default function StartScreen() {
       if (status !== 'ready') return;
       let alive = true;
       void recallBoard().then((id) => {
-        if (alive) setLastBoardId(id);
+        if (!alive) return;
+        setLastBoardId(id);
+        setLastBoardLoaded(true);
       });
       return () => {
         alive = false;
       };
     }, [status]),
   );
+
+  // Reopen the last fridge once per launch, the way a returning user expects.
+  // Wait for the remembered id and either a cached entry or a settled list so
+  // an offline launch still works from the snapshot.
+  useEffect(() => {
+    if (pathname !== '/' || !lastBoardLoaded) return;
+    const last = lastBoardId ? boards.find((b) => b.id === lastBoardId) : undefined;
+    if (last) {
+      // A board mount may have consumed the claim first (deep link / quick
+      // tap); then the hub stays put.
+      if (claimLaunchAutoOpen()) router.replace(`/board/${last.id}`);
+      return;
+    }
+    // Nothing remembered, or the list has settled and no longer has it.
+    if (!lastBoardId || boardsRefreshed) consumeLaunchAutoOpen();
+  }, [pathname, lastBoardLoaded, lastBoardId, boards, boardsRefreshed]);
 
   // A board deleted or left elsewhere must stop being offered as the
   // shortcut. Only forget it after a completed successful list omits it, so

@@ -31,6 +31,7 @@ import { usePapers } from '../../../store/papers';
 import { friendlyMessage, getPackDetail, keepLonger as apiKeepLonger, uploadPhoto } from '../../../lib/api';
 import { cachedPhotoUri, dropCachedPhoto } from '../../../lib/photoCache';
 import { rememberBoard } from '../../../lib/lastBoard';
+import { consumeLaunchAutoOpen } from '../../../lib/launchAutoOpen';
 import { consumePinReveal } from '../../../lib/pinReveal';
 import { SHOP_RENDERER } from '../../../lib/shop';
 import { holderStylesForSpec, type HolderStyle } from '../../../components/Pin';
@@ -190,7 +191,9 @@ export default function BoardScreen() {
   };
 
   // Remember this board so a returning launch reopens it (see index.tsx).
+  // Mounting any board also consumes the one-shot launch auto-open.
   useEffect(() => {
+    consumeLaunchAutoOpen();
     void rememberBoard(boardId);
   }, [boardId]);
 
