@@ -291,13 +291,20 @@ function mapPack(row: any): Pack {
 // ---------------------------------------------------------------------------
 
 export async function getMyBoards(): Promise<Board[]> {
+  // One embedded count instead of a getMembers() request per fridge. RLS
+  // already limits both to boards the caller belongs to.
   const { data, error } = await supabase
     .from('boards')
-    .select('*')
+    .select('*, board_members(count)')
     .is('deleted_at', null)
     .order('created_at', { ascending: true });
   if (error) raise(error);
-  return (data ?? []).map(mapBoard);
+  return (data ?? []).map((row) => {
+    const board = mapBoard(row);
+    const embedded = (row as { board_members?: { count: number }[] | null }).board_members;
+    const count = embedded?.[0]?.count;
+    return typeof count === 'number' ? { ...board, memberCount: count } : board;
+  });
 }
 
 export async function getBoard(boardId: string): Promise<Board | null> {

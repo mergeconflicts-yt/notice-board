@@ -45,6 +45,8 @@ export type Board = {
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
+  /** Present on the caller's board list (counted server-side). */
+  memberCount?: number;
 };
 
 export type BoardMember = {

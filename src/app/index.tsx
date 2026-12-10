@@ -1,24 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { router, usePathname } from 'expo-router';
-import { colors, fonts } from '../theme';
+import { router, useFocusEffect } from 'expo-router';
+import { boardColors, colors, doorInk, doorSoft, fonts } from '../theme';
 import { Button } from '../components/Button';
 import { IdentitySheet } from '../components/IdentitySheet';
 import { useSession } from '../store/session';
 import { useMyBoards } from '../hooks/useBoards';
 import { forgetBoard, recallBoard } from '../lib/lastBoard';
 
-// Restore the last board only once per app launch: doing it on every mount of
-// home would trap the user (pressing Back would bounce straight back in).
-let restoredThisLaunch = false;
-
 export default function StartScreen() {
   const user = useSession((s) => s.user);
   const status = useSession((s) => s.status);
-  const pathname = usePathname();
   const setDisplayName = useSession((s) => s.setDisplayName);
   const {
     boards,
@@ -30,6 +25,7 @@ export default function StartScreen() {
   const [identitySaving, setIdentitySaving] = useState(false);
   const [identityError, setIdentityError] = useState<string | null>(null);
   const [showSavePrompt, setShowSavePrompt] = useState(false);
+  const [lastBoardId, setLastBoardId] = useState<string | null>(null);
 
   // Dismissible "save your account" nudge: 2+ boards, or 7 days after first
   // launch (docs/plan.md §8 step 4). Guests only — signed-up users are safe.
@@ -53,26 +49,38 @@ export default function StartScreen() {
     };
   }, [status, boards.length, user]);
 
-  // Returning user: jump straight back into the last board they had open.
-  // Only when home is reached normally (not a deep link) and the board is still
-  // one of theirs; once per launch so Back can still reach home.
+  // Returning users land on the hub instead of being dropped straight into a
+  // fridge: the last board is surfaced as "Jump back in" at the top of the
+  // list, so resuming is still one tap. Re-read on focus, since switching
+  // fridges in the sheet changes which board is "last".
+  useFocusEffect(
+    useCallback(() => {
+      if (status !== 'ready') return;
+      let alive = true;
+      void recallBoard().then((id) => {
+        if (alive) setLastBoardId(id);
+      });
+      return () => {
+        alive = false;
+      };
+    }, [status]),
+  );
+
+  // A board deleted or left elsewhere must stop being offered as the
+  // shortcut. Only forget it after a completed successful list omits it, so
+  // a server outage doesn't erase the resume target.
   useEffect(() => {
-    // Only on the real home route: never hijack a deep link (invite/board).
-    if (pathname !== '/' || status !== 'ready' || boardsLoading || restoredThisLaunch) return;
-    restoredThisLaunch = true;
+    if (!lastBoardId || boardsLoading || !boardsRefreshed || boardsError) return;
+    if (boards.some((b) => b.id === lastBoardId)) return;
+    let alive = true;
     void (async () => {
-      const last = await recallBoard();
-      if (!last) return;
-      if (boards.some((b) => b.id === last)) {
-        router.replace(`/board/${last}`);
-        return;
-      }
-      // The list failed (server unreachable): keep the remembered board for
-      // the next launch instead of treating the failure as "no longer a
-      // member". Only forget it after a completed successful list omits it.
-      if (boardsRefreshed && !boardsError) await forgetBoard();
+      await forgetBoard();
+      if (alive) setLastBoardId(null);
     })();
-  }, [pathname, status, boardsLoading, boards, boardsError, boardsRefreshed]);
+    return () => {
+      alive = false;
+    };
+  }, [lastBoardId, boards, boardsLoading, boardsRefreshed, boardsError]);
 
   const dismissSavePrompt = () => {
     setShowSavePrompt(false);
@@ -80,6 +88,14 @@ export default function StartScreen() {
   };
 
   const needsName = !user || user.displayName === 'Someone';
+
+  // Resume target first, everything else in its usual order.
+  const orderedBoards = lastBoardId
+    ? [...boards].sort((a, b) =>
+        a.id === lastBoardId ? -1 : b.id === lastBoardId ? 1 : 0,
+      )
+    : boards;
+  const hasBoards = orderedBoards.length > 0;
 
   const startCreate = () => {
     // The create screen collects a missing display name inline, so no
@@ -123,6 +139,62 @@ export default function StartScreen() {
         </View>
 
         <View style={styles.footer}>
+          {boardsError ? <Text style={styles.boardsError}>{boardsError}</Text> : null}
+          {hasBoards ? (
+            <View style={styles.boardsBlock}>
+              <Text style={styles.boardsLabel}>Your fridges</Text>
+              {orderedBoards.map((b) => {
+                const isLast = b.id === lastBoardId;
+                const count = b.memberCount;
+                const meta = isLast
+                  ? `Jump back in${
+                      count != null
+                        ? ` · ${count} ${count === 1 ? 'person' : 'people'}`
+                        : ''
+                    }`
+                  : count != null
+                    ? `${count} ${count === 1 ? 'person' : 'people'}`
+                    : null;
+                return (
+                  <Pressable
+                    key={b.id}
+                    style={[
+                      styles.boardRow,
+                      isLast && {
+                        backgroundColor: boardColors[b.color],
+                        borderColor: boardColors[b.color],
+                      },
+                    ]}
+                    onPress={() => router.push(`/board/${b.id}`)}
+                    accessibilityRole="button"
+                    accessibilityLabel={isLast ? `Continue to ${b.name}` : `Open ${b.name}`}
+                  >
+                    <View style={styles.boardRowText}>
+                      <Text
+                        style={[styles.boardRowName, isLast && { color: doorInk(b.color) }]}
+                        numberOfLines={1}
+                      >
+                        {b.name}
+                      </Text>
+                      {meta ? (
+                        <Text
+                          style={[styles.boardRowMeta, isLast && { color: doorSoft(b.color) }]}
+                          numberOfLines={1}
+                        >
+                          {meta}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Text
+                      style={[styles.boardRowChevron, isLast && { color: doorInk(b.color) }]}
+                    >
+                      ›
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
           {showSavePrompt && user?.isAnonymous ? (
             <View style={styles.prompt}>
               <Text style={styles.promptText}>Save your account so you don’t lose your fridges.</Text>
@@ -140,24 +212,6 @@ export default function StartScreen() {
                   <Text style={styles.promptSave}>Save account</Text>
                 </Pressable>
               </View>
-            </View>
-          ) : null}
-          {boardsError ? <Text style={styles.boardsError}>{boardsError}</Text> : null}
-          {boards.length > 0 ? (
-            <View style={styles.boardsBlock}>
-              <Text style={styles.boardsLabel}>Your fridges</Text>
-              {boards.map((b) => (
-                <Pressable
-                  key={b.id}
-                  style={styles.boardRow}
-                  onPress={() => router.push(`/board/${b.id}`)}
-                >
-                  <Text style={styles.boardRowName} numberOfLines={1}>
-                    {b.name}
-                  </Text>
-                  <Text style={styles.boardRowChevron}>›</Text>
-                </Pressable>
-              ))}
             </View>
           ) : null}
           <Button label="Create a fridge" onPress={startCreate} />
@@ -225,7 +279,9 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 16,
   },
-  boardRowName: { flex: 1, fontFamily: fonts.hand.bold, fontSize: 22, color: colors.pine },
+  boardRowText: { flex: 1 },
+  boardRowName: { fontFamily: fonts.hand.bold, fontSize: 22, color: colors.pine },
+  boardRowMeta: { fontFamily: fonts.ui.regular, fontSize: 13, color: colors.inkSoft, marginTop: 1 },
   boardRowChevron: { fontSize: 22, color: colors.inkFaint },
   prompt: {
     backgroundColor: colors.highlight,

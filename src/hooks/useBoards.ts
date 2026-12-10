@@ -17,6 +17,7 @@ export function useMyBoards() {
   const [refreshed, setRefreshed] = useState(false);
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
       const next = await getMyBoards();
       setBoards(next);
@@ -63,10 +64,7 @@ export function useMyBoards() {
     };
   }, [status, userId]);
 
-  const reload = useCallback(() => {
-    setLoading(true);
-    return load();
-  }, [load]);
+  const reload = useCallback(() => load(), [load]);
 
   // A rename/leave/delete elsewhere (or on another device) must show up when
   // the list regains focus — it is not on Realtime.

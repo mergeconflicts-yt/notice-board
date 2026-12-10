@@ -605,7 +605,20 @@ export default function BoardScreen() {
         <View style={styles.pinnedSection}>
           <FridgeDoor color={board.color} placement="top">
             <View style={styles.header}>
-              <View style={styles.headerSpacer} />
+              <Pressable
+                hitSlop={8}
+                onPress={() => router.dismissTo('/')}
+                style={styles.homeBtn}
+                accessibilityRole="button"
+                accessibilityLabel="All fridges"
+                testID="all-fridges"
+              >
+                <MaterialCommunityIcons
+                  name="fridge-outline"
+                  size={22}
+                  color={doorSoft(board.color)}
+                />
+              </Pressable>
 
               <Pressable
                 hitSlop={8}
@@ -905,10 +918,11 @@ const styles = StyleSheet.create({
     height: 56,
   },
   profileBtn: { alignItems: 'center', justifyContent: 'center' },
-  headerSpacer: {
+  homeBtn: {
     width: 36,
     height: 36,
-    marginLeft: -16,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginRight: 8,
   },
   // Fridge brand badge: the board name embossed straight onto the door

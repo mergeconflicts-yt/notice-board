@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { Text, TextInput, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
-import { offeredBoardColors, boardColors, colors, fonts } from '../theme';
+import { colors, fonts } from '../theme';
+import { BoardColorPicker } from '../components/BoardColorPicker';
 import { Button } from '../components/Button';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { createBoard, friendlyMessage } from '../lib/api';
@@ -85,23 +86,7 @@ export default function CreateBoardScreen() {
             </>
           ) : null}
           <Text style={[styles.label, styles.colorLabel]}>Colour</Text>
-          <View
-            style={styles.swatchesWrap}
-          >
-              {offeredBoardColors.map((k) => (
-              <Pressable
-                key={k}
-                onPress={() => setColor(k)}
-                accessibilityLabel={`${k} board colour`}
-                accessibilityState={{ selected: k === color }}
-                style={[
-                  styles.swatch,
-                  { backgroundColor: boardColors[k] },
-                  k === color && styles.swatchActive,
-                ]}
-              />
-            ))}
-          </View>
+          <BoardColorPicker value={color} onChange={setColor} />
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <Button
             label="Create"
@@ -132,10 +117,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: colors.ink,
   },
-  swatches: { flexDirection: 'row', gap: 12 },
-  swatchesWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  swatch: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: 'transparent' },
-  swatchActive: { borderColor: colors.accent },
   error: { fontFamily: fonts.ui.regular, color: colors.danger, fontSize: 13, marginTop: 12 },
   create: { marginTop: 28 },
 });

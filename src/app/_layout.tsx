@@ -77,7 +77,6 @@ export default function RootLayout() {
           options={{ animation: 'fade', gestureEnabled: false }}
         />
         <Stack.Screen name="board/[id]/people" options={{ presentation: 'card' }} />
-        <Stack.Screen name="board/[id]/settings" options={{ presentation: 'card' }} />
         <Stack.Screen
           name="board/[id]/note/[noteId]"
           options={{

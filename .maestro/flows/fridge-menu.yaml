@@ -1,24 +1,19 @@
 appId: host.exp.Exponent
 ---
-# Fridge settings + People: sections render, member list shows our guest.
+# Fridge menu: Current fridge settings render; Members opens the People list.
 - runFlow: ../helpers/_board.yaml
 - tapOn:
     id: switch-fridges
     retryTapIfNoChange: true
-- tapOn:
-    text: "Fridge settings"
-    retryTapIfNoChange: true
 - waitForAnimationToEnd
-- assertVisible: "Fridge colour"
+- assertVisible: "Current fridge"
+- assertVisible: "Members"
 - tapOn:
-    id: row-people
+    text: "Members"
     retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "E2E Guest"
     timeout: 15000
-- tapOn:
-    id: back
-    retryTapIfNoChange: true
 - tapOn:
     id: back
     retryTapIfNoChange: true

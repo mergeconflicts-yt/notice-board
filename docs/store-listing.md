@@ -110,7 +110,7 @@ never used for tracking or advertising. Deletion: in-app Delete account
   Tell review to tap "Use as guest".
 - **UGC moderation** (both stores ask): any member can Report a post to the
   board owner from the post screen; owners can remove posts/members and
-  block rejoin (Fridge settings → Safety). State this in the review notes.
+  block rejoin (from the fridge menu). State this in the review notes.
 - **Export compliance (Apple)**: standard TLS only — exempt, no ERN.
 - **Content rating**: Everyone / 3+ with UGC questionnaire answered per §UGC.
 - **Privacy policy URL**: `https://fridge-board.kranehx.com/privacy.html`.

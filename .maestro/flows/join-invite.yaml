@@ -11,13 +11,7 @@ appId: host.exp.Exponent
     id: switch-fridges
     retryTapIfNoChange: true
 - tapOn:
-    text: "Fridge settings"
-    retryTapIfNoChange: true
-- tapOn:
-    id: row-people
-    retryTapIfNoChange: true
-- tapOn:
-    text: "Get invite link"
+    text: "Invite someone"
     retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{5}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{5}$"
@@ -62,9 +56,6 @@ appId: host.exp.Exponent
 # Leave (joiner is not the owner, so no Delete row): keeps reruns clean.
 - tapOn:
     id: switch-fridges
-    retryTapIfNoChange: true
-- tapOn:
-    text: "Fridge settings"
     retryTapIfNoChange: true
 - tapOn:
     text: "Leave fridge"

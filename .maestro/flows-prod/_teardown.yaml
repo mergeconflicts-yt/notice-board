@@ -1,13 +1,10 @@
 appId: com.fridgeboard.app
 ---
-# Prod helper: board -> switcher -> settings -> delete fridge -> home.
+# Prod helper: board -> switcher -> delete fridge -> home.
 # The confirm alert duplicates the row text, so it is pinned relative to
 # Cancel (which exists only in the alert).
 - tapOn:
     id: switch-fridges
-    retryTapIfNoChange: true
-- tapOn:
-    text: "Fridge settings"
     retryTapIfNoChange: true
 - tapOn:
     text: "Delete fridge"

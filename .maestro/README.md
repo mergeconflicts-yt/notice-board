@@ -62,7 +62,7 @@ and prod flows in `flows-prod/`.
 | `join-invite` | owner copies invite code → fresh guest pastes it → joins → leaves |
 | `join-invalid-code` | bogus code shows the invalid-code error |
 | `photo-composer` | photo tab UI + caption field (see below) |
-| `settings-people` | switcher → settings → people list |
+| `fridge-menu` | switcher → Current fridge → Members → people list |
 | `profile` | identity, sign-out/delete rows |
 
 ## Deliberate gaps
@@ -101,10 +101,10 @@ and prod flows in `flows-prod/`.
 
 Flows prefer visible text. `testID`s exist wherever text is dynamic,
 ambiguous, or shares its row with icons/other text (Maestro matches exact
-element text): `back` (headers), `switch-fridges` (board badge), `pick-date` /
-`pick-time` (composer triggers), `invite-code` (code card), `tab-note` /
-`tab-photo` / `tab-list` / `tab-date` (composer tabs), `row-people` (settings
-  row), `action-keep` / `action-remove` / `action-edit` (note detail buttons), `edit-cancel` (edit sheet),
+element text): `back` (headers), `switch-fridges` (board badge), `all-fridges` (board header
+home), `pick-date` / `pick-time` (composer triggers), `invite-code` (code card),
+`tab-note` / `tab-photo` / `tab-list` / `tab-date` (composer tabs),
+`action-keep` / `action-remove` / `action-edit` (note detail buttons), `edit-cancel` (edit sheet),
 `wheel-Hour-*` / `wheel-Minute-*` (time wheels), `today-btn`, `dt-done`,
 plus `*-field` ids on every text input (placeholders are unreliable
 selectors).

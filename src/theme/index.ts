@@ -1,6 +1,7 @@
 export {
   boardColors,
   boardColorKeys,
+  boardColorNames,
   colors,
   darkDoors,
   doorInk,

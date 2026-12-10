@@ -209,7 +209,7 @@ export function onTint(bg: string): string {
 
 export const boardColorKeys = Object.keys(boardColors) as BoardColor[];
 
-/** Colors offered in the create/settings pickers, in display order. The rest
+/** Colors offered in the colour pickers, in display order. The rest
  *  stay valid (existing boards keep rendering) — just not offered. */
 export const offeredBoardColors: BoardColor[] = [
   'vintage_mint',
@@ -219,6 +219,24 @@ export const offeredBoardColors: BoardColor[] = [
   'sage',
   'vintage_blush',
 ];
+
+/** Human-readable names for colour pickers and screen readers. Keys are the
+ *  stored DB enum — never show those raw. */
+export const boardColorNames: Record<BoardColor, string> = {
+  vintage_mint: 'Vintage mint',
+  vintage_butter: 'Vintage butter',
+  vintage_blush: 'Vintage blush',
+  vintage_powder: 'Vintage powder',
+  charcoal: 'Charcoal',
+  sage: 'Sage',
+  blue: 'Blue',
+  mint: 'Mint',
+  powder: 'Powder blue',
+  cream: 'Cream',
+  butter: 'Butter',
+  clay: 'Clay',
+  blush: 'Blush',
+};
 
 /** Enamel door tints per board colour: light face, base, shaded edge —
  *  the website fridge doors sprayed onto the app board. Bases match

@@ -104,9 +104,9 @@ Cover at least:
   store names, photos and optionally email addresses — all disclosed there.
 - Report and block for posted content: any member can Report a post to the
   board owner from the post screen; owners review reports, remove/keep posts,
-  and block members (blocked users can't rejoin even with a fresh link) in
-  Fridge settings → Safety. Moderation was out of scope in your plan — this
-  is the decided scope.
+  and block members (blocked users can't rejoin even with a fresh link) from
+  the fridge menu. Moderation was out of scope in your plan — this is the
+  decided scope.
 - App Privacy details for the App Store and the Data safety form for Play.
   Ready-to-paste answers plus the support-email, store-button, association
   and screenshot gates live in `docs/store-listing.md` (`sh
