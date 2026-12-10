@@ -598,7 +598,7 @@ export function BoardSwitcher({ visible, currentBoardId, onClose }: Props) {
                                 styles.doorLabel,
                                 active && styles.doorLabelActive,
                               ]}
-                              numberOfLines={1}
+                              numberOfLines={2}
                             >
                               {boardColorNames[color]}
                             </Text>
@@ -639,7 +639,7 @@ export function BoardSwitcher({ visible, currentBoardId, onClose }: Props) {
                                 styles.doorLabel,
                                 active && styles.doorLabelActive,
                               ]}
-                              numberOfLines={1}
+                              numberOfLines={2}
                             >
                               {option.door.name ?? option.name}
                             </Text>
@@ -926,8 +926,8 @@ const styles = StyleSheet.create({
   rolePillTextMember: { color: colors.inkSoft },
   colorHead: { flexDirection: 'row', alignItems: 'center' },
   doorBlock: { paddingVertical: 13, gap: 10 },
-  doorRow: { flexDirection: 'row', gap: 12, paddingRight: 8 },
-  doorOption: { width: 76, alignItems: 'center', gap: 5 },
+  doorRow: { flexDirection: 'row', gap: 6, paddingRight: 8 },
+  doorOption: { width: 64, alignItems: 'center', gap: 4 },
   doorSwatch: {
     width: 44,
     height: 48,
@@ -941,6 +941,8 @@ const styles = StyleSheet.create({
   doorLabel: {
     fontFamily: fonts.ui.semibold,
     fontSize: 11,
+    lineHeight: 13,
+    minHeight: 26,
     color: colors.inkSoft,
     textAlign: 'center',
   },
