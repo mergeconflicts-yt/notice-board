@@ -199,8 +199,9 @@ export default function PackDetailScreen() {
     (member) => member.userId === user?.id && member.role === 'owner',
   );
 
-  // Tall enough for full-size sample papers and their text, not thumbnails.
-  const previewHeight = Math.min(620, height * 0.72);
+  // Tall enough for full-size sample papers and their text, but capped at 70%
+  // of the screen so the pack contents are always reachable.
+  const previewHeight = Math.min(620, height * 0.7);
 
   const buy = async () => {
     if (!pack || !pricing) return;
