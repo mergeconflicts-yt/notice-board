@@ -634,12 +634,13 @@ on conflict (art_id) do update set
   type = excluded.type;
 
 -- ---------------------------------------------------------------------------
--- Local testing only: every account can use every pack.
+-- Local testing only: a small allowlist of packs is owned by every account.
 --
 -- Ownership is enforced in the database (`board_can_use`, `set_board_theme`,
--- `place_magnet`), so the app cannot bypass it. Grant a promo entitlement for
--- every non-bundle pack to every profile, and to every profile created later.
--- `seed.sql` never runs on `db push`, so this stays off the hosted project.
+-- `place_magnet`, `set_board_door`), so the app cannot bypass it. Grant a
+-- `promo` entitlement for the allowlisted packs to every profile, and to every
+-- profile created later. `seed.sql` never runs on `db push`, so this stays off
+-- the hosted project.
 -- Undo with: delete from public.user_entitlements where source = 'promo';
 -- ---------------------------------------------------------------------------
 
@@ -648,9 +649,10 @@ select p.id, pc.id, 'promo'
 from public.profiles p
 cross join public.pack_catalog pc
 where pc.kind <> 'bundle'
+  and pc.id in ('kitchen', 'star_chart', 'football', 'cute')
 on conflict (user_id, pack_id) do update set revoked_at = null;
 
-create or replace function public.dev_grant_all_packs()
+create or replace function public.dev_grant_promo_packs()
 returns trigger
 language plpgsql
 security definer
@@ -660,12 +662,17 @@ begin
   select new.id, pc.id, 'promo'
   from public.pack_catalog pc
   where pc.kind <> 'bundle'
+    and pc.id in ('kitchen', 'star_chart', 'football', 'cute')
   on conflict (user_id, pack_id) do update set revoked_at = null;
   return new;
 end;
 $$;
 
-drop trigger if exists dev_grant_all_packs on public.profiles;
-create trigger dev_grant_all_packs
+drop trigger if exists dev_grant_promo_packs on public.profiles;
+create trigger dev_grant_promo_packs
 after insert on public.profiles
-for each row execute function public.dev_grant_all_packs();
+for each row execute function public.dev_grant_promo_packs();
+
+-- Remove the old local-only trigger/function from earlier seeds.
+drop trigger if exists dev_grant_all_packs on public.profiles;
+drop function if exists public.dev_grant_all_packs();

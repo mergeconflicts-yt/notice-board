@@ -445,17 +445,16 @@ implemented slightly differently. Appended as work proceeds.
     (gingham note, Cloud nine list, Sparkle dust date, heart-dots photo).
     RevenueCat/App Store still needs `com.fridgeboard.cute`; local dev uses the
     `price_label` fallback.
-50. **Local testing: every account owns every pack.** Ownership is enforced in
-    the database (`board_can_use`, `set_board_theme`, `place_magnet`), so a
-    client flag cannot unlock packs. `supabase/seed.sql` therefore grants a
-    `promo` entitlement for every non-bundle pack to every profile, and installs
-    `dev_grant_all_packs()` + an `after insert on public.profiles` trigger so a
-    new guest account is unlocked too. This lives only in `seed.sql` (never run
-    by `db push`). Do not promote the function or trigger into a migration and
-    never run the seed against hosted. Undo locally with
-    `delete from public.user_entitlements where source = 'promo';`. The shop
-    test's `hiddenForUpdate` check now asks for renderer 3 because the seeded
-    Cute pack (`min_renderer` 3) is owned by every local test account.
+50. **Local testing: a small pack allowlist.** Ownership is enforced in the
+    database (`board_can_use`, `set_board_theme`, `place_magnet`,
+    `set_board_door`), so a client flag cannot unlock packs. `supabase/seed.sql`
+    grants `promo` entitlements for `kitchen`, `star_chart`, `football` and
+    `cute` to every profile, and installs `dev_grant_promo_packs()` + an
+    `after insert on public.profiles` trigger so a new guest account gets the
+    same allowlist. Other packs stay locked for testing. This lives only in
+    `seed.sql` (never run by `db push`). Do not promote the function or trigger
+    into a migration and never run the seed against hosted. Undo locally with
+    `delete from public.user_entitlements where source = 'promo';`.
 51. **Paper picker in the note composer.** The composer shows the selected
     paper as a chip (swatch + pack name + chevron; starter colours keep the
     colour name), defaulting to the starter plain Canary sheet. Next to it are
