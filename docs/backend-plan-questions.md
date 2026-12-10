@@ -661,3 +661,14 @@ implemented slightly differently. Appended as work proceeds.
     the Storage metadata table instead of walking every item folder, and the
     avatar walk honours the same deadline. `upload-photo` dropped the heavy
     decode/resize/re-encode fallback; the client always sends a prepared JPEG.
+
+63. **Review follow-ups (2026-12-10).** `store_transfer` now stamps the
+    destination with `greatest(source event, transfer event)`, so A -> B -> A
+    keeps an owner; a later refund still wins on timestamp. `list_entries` RLS
+    uses one joined `entry_visible()` lookup instead of two definer calls per
+    row. `restore_item` respects the 500-live-item cap. Free packs only count
+    as owned when not draft, so a draft free pack no longer appears to everyone.
+    A null `getBoard` is treated as lost access (RLS returns empty, not an
+    error), clearing the open board and local caches. Board snapshots are split
+    into encrypted ~300 KB chunks so AsyncStorage's ~2 MB row limit cannot drop
+    a large board; boards over 4 MB skip the offline copy.

@@ -29,7 +29,7 @@ select ok(
       and p.proname not in (
         -- policy helpers
         'is_member', '_path_board_id', 'can_access_pack',
-        'item_is_live', 'photo_path_is_live',
+        'item_is_live', 'photo_path_is_live', 'entry_visible',
         -- API
         'update_profile', 'create_board', 'rename_board', 'delete_board',
         'leave_board', 'remove_member',

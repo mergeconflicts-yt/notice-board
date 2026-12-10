@@ -492,6 +492,34 @@ no-op, both caps, and store-event retention.
   accepts only the ≤2048px JPEG the client already prepares, validates/strips
   metadata, and does one decode pass to prove the bytes are image data.
 
+## Review follow-ups — 2026-12-10
+
+Migration `20261210000033_store_transfer_timestamp.sql` fixes transfer ordering:
+the destination takes `greatest(source event, transfer event)`, so A -> B -> A
+does not leave the pack with no owner. A later refund still wins.
+
+Migration `20261210000034_review_gaps.sql`:
+
+- `list_entries_select` now calls one `entry_visible(board_id, item_id)` helper
+  (one joined lookup) instead of `is_member` + `item_is_live` per row.
+- `restore_item` respects the 500-live-item board cap (`board_full`).
+- `get_shop` / `get_pack_detail` no longer treat a **draft free** pack as owned;
+  a zero `store_product_id` only counts while the pack is not draft.
+
+Client:
+
+- A `null` board from `getBoard` is treated as access lost (RLS returns an
+  empty set, not an error): the board state and every local cache for it are
+  cleared, including on a delta catch-up with no changes.
+- Board snapshots are written as ~300 KB encrypted chunks plus a small
+  manifest, so hex ciphertext cannot hit AsyncStorage's ~2 MB row limit. Boards
+  over 4 MB skip the offline snapshot rather than writing a failing row.
+
+Still open: guest-to-guest starvation (authenticated accounts are reserved);
+the real fix is a natively verifiable captcha/attestation. The photo-usage sum
+under the upload lock still wants a maintained counter row; the per-user cache
+encryption still runs AES/hex on the JS thread.
+
 ## Where to find each setting
 
 Supabase dashboard (`supabase.com/dashboard/project/<ref>` — the `<ref>`

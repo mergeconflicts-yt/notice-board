@@ -144,8 +144,8 @@ Internal (no client grants): `hit_rate_limit`, `promote_longest_member`,
 `purge_stale_invites`, `run_edge_job`, `invite_key`, `pick_invite_code`,
 `normalise_invite_code`, `default_keep_until`, `store_target_packs`.
 `is_member`/`_path_board_id`/`can_access_pack`/`item_is_live`/
-`photo_path_is_live` are granted to `authenticated` only (RLS/storage policies
-run as the caller).
+`photo_path_is_live`/`entry_visible` are granted to `authenticated` only
+(RLS/storage policies run as the caller).
 Service-role only (the Edge jobs and RevenueCat webhook): `expired_for_purge`,
 `photo_paths_in_use`, `project_photo_bytes_used`, `purge_items`,
 `purge_boards`, `inactive_anonymous_user_ids`, `is_inactive_anonymous_user`,

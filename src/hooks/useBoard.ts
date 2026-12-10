@@ -323,22 +323,48 @@ function createBoardStore(boardId: string) {
       if (!force && Date.now() - lastCatchUpAt < 2000) return;
       lastCatchUpAt = Date.now();
       const since = deltaSince(lastSeen);
-      const run = Promise.all([getItemsSince(boardId, since), getEntries(boardId)])
-        .then(([deltaItems, allEntries]) => {
-          const state = get();
-          set({
-            items: mergeDeltaItems(state.items, deltaItems, state.members),
-            entries: allEntries,
-          });
-          lastSeen = advanceCursor(lastSeen, deltaItems, allEntries);
-        })
-        .catch(() => {});
+      const run = (async () => {
+        const [deltaItems, allEntries] = await Promise.all([
+          getItemsSince(boardId, since),
+          getEntries(boardId),
+        ]);
+        // RLS returns an empty set (not an error) when membership is gone.
+        // When there is no delta at all, verify the board row once so a
+        // removed member's open board/cache is cleared instead of lingering.
+        if (deltaItems.length === 0 && allEntries.length === 0) {
+          const board = await getBoard(boardId);
+          if (!board) {
+            markAccessLost();
+            return;
+          }
+        }
+        const state = get();
+        set({
+          items: mergeDeltaItems(state.items, deltaItems, state.members),
+          entries: allEntries,
+        });
+        lastSeen = advanceCursor(lastSeen, deltaItems, allEntries);
+      })().catch(() => {});
       catchUpPromise = run;
       try {
         await run;
       } finally {
         if (catchUpPromise === run) catchUpPromise = null;
       }
+    };
+
+    /** Access is gone even though the reads succeeded (RLS returns an empty
+     *  set / a null board rather than an error). Drop the cache and the open
+     *  board so a removed member cannot keep viewing it. */
+    const markAccessLost = () => {
+      const userId = useSession.getState().user?.id ?? null;
+      void clearBoardDataCache(userId, boardId);
+      loaded = false;
+      lastSeen = null;
+      set({
+        ...EMPTY_BOARD_STATE,
+        error: friendlyMessage(new ApiError('not_member', 'not_member')),
+      });
     };
 
     return {
@@ -357,6 +383,10 @@ function createBoardStore(boardId: string) {
             getMembers(boardId),
             getBoardContent(boardId),
           ]);
+          if (!nextBoard) {
+            markAccessLost();
+            return;
+          }
           set({
             board: nextBoard,
             members: nextMembers,
@@ -369,14 +399,12 @@ function createBoardStore(boardId: string) {
           lastSeen = advanceCursor(lastSeen, content.items, content.entries);
           loaded = true;
           const userId = useSession.getState().user?.id ?? null;
-          if (nextBoard) {
-            void writeBoardCache(userId, boardId, {
-              board: nextBoard,
-              members: nextMembers,
-              items: content.items,
-              entries: content.entries,
-            });
-          }
+          void writeBoardCache(userId, boardId, {
+            board: nextBoard,
+            members: nextMembers,
+            items: content.items,
+            entries: content.entries,
+          });
         } catch (e) {
           if (isAccessLost(e)) {
             // Access is gone: drop every cached artefact for the board so it
@@ -406,29 +434,27 @@ function createBoardStore(boardId: string) {
             getBoard(boardId),
             getMembers(boardId),
           ]);
+          if (!nextBoard) {
+            markAccessLost();
+            return;
+          }
           set((s) => ({
             board: nextBoard,
             members: nextMembers,
             items: s.items.map((i) => resolveAuthor(i, nextMembers)),
           }));
-          if (nextBoard) {
-            const userId = useSession.getState().user?.id ?? null;
-            void writeBoardCache(userId, boardId, {
-              board: nextBoard,
-              members: nextMembers,
-              items: get().items,
-              entries: get().entries,
-            });
-          }
+          const userId = useSession.getState().user?.id ?? null;
+          void writeBoardCache(userId, boardId, {
+            board: nextBoard,
+            members: nextMembers,
+            items: get().items,
+            entries: get().entries,
+          });
         } catch (e) {
           // Access lost: don't keep showing a board the caller can't read,
           // and drop its offline copies.
           // Any other failure keeps the current view; focus/reload retries.
-          if (isAccessLost(e)) {
-            const userId = useSession.getState().user?.id ?? null;
-            void clearBoardDataCache(userId, boardId);
-            set(EMPTY_BOARD_STATE);
-          }
+          if (isAccessLost(e)) markAccessLost();
         }
       },
 

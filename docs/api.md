@@ -91,7 +91,7 @@ of any per-action bucket (`post_item`, `add_entry`, invites).
 | `keep_longer(p_id)` | member | +7 days, capped at 30 days from now; not pinned/lists |
 | `set_item_position(p_id, p_x, p_y)` | member | hand-place a note (`items.layout`); NULL clears to auto; does **not** bump `version` or stamp `updated_by` |
 | `remove_item(p_id)` | author or owner | soft delete; members otherwise get `not_allowed`; former-member posts (`created_by` NULL) are owner-only |
-| `restore_item(p_id)` | deleter or owner | restore within 30 days; other members get `not_allowed`; expiry-purge rows (`deleted_by` NULL) are owner-only |
+| `restore_item(p_id)` | deleter or owner | restore within 30 days; other members get `not_allowed`; expiry-purge rows (`deleted_by` NULL) are owner-only; refused with `board_full` at 500 live items |
 | `post_shared_item(…, p_shared_from_app?, p_shared_from_author?)` → item | member | wraps `post_item` with all its validation, then stamps attribution only onto the caller's own row; reusing another member's id fails with `invalid_input` |
 | `list_removed_items(p_board_id)` | member | last 30 days; the caller's own removals, or every removed post for a board owner |
 
@@ -117,8 +117,8 @@ the last two entries can't both recompute `keep_until` from stale state.
 ### Shop / packs
 | Function | Access | Notes |
 |---|---|---|
-| `get_shop(p_renderer, p_region)` → `{categories, packs, hiddenForUpdate}` | any user | server-side visibility/sort; returns live packs plus hidden owned packs (`hidden: true`) for the Owned chip; featured bundles include `bundleItems` |
-| `get_pack_detail(p_pack_id, p_renderer, p_region)` → `{pack, art}` | any user | same visibility as `get_shop` (hidden owned packs open too); evaluated directly for the requested pack instead of building the whole shop; adds `spec` and every live/draft-visible art row |
+| `get_shop(p_renderer, p_region)` → `{categories, packs, hiddenForUpdate}` | any user | server-side visibility/sort; returns live packs plus hidden owned packs (`hidden: true`) for the Owned chip; a free pack is owned only when not draft; featured bundles include `bundleItems` |
+| `get_pack_detail(p_pack_id, p_renderer, p_region)` → `{pack, art}` | any user | same visibility as `get_shop` (hidden owned packs open too; free packs only when not draft); evaluated directly for the requested pack instead of building the whole shop; adds `spec` and every live/draft-visible art row |
 | `is_shop_tester()` | authenticated | policy helper for the `shop_testers` allow-list; drafts are visible only to these accounts |
 | `store_apply(p_user_id, p_product_ids, p_grant, p_source, p_txn, p_event_ms)` | service_role | RevenueCat webhook only: grants/revokes packs by store product, expands bundles, ignores older events |
 | `store_transfer(p_from, p_to, p_event_ms)` | service_role | RevenueCat webhook only: moves live store entitlements to the destination user |
