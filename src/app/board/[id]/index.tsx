@@ -311,7 +311,7 @@ export default function BoardScreen() {
   }, []);
 
   const handleDropMagnetAtScreen = useCallback(
-    (artId: string, screenX: number, screenY: number) => {
+    (artId: string, screenX: number, screenY: number): boolean => {
       let point = boardDropApiRef.current?.dropAtScreen(screenX, screenY) ?? null;
       if (!point) {
         const rect = emptyDoorRectRef.current;
@@ -329,7 +329,7 @@ export default function BoardScreen() {
           };
         }
       }
-      if (!point) return;
+      if (!point) return false;
 
       setTrayOpen(false);
       setDecorateMode(false);
@@ -343,6 +343,7 @@ export default function BoardScreen() {
           rotation: Math.round((Math.random() * 20 - 10) * 10) / 10,
         })
         .catch(() => {});
+      return true;
     },
     [decorations],
   );

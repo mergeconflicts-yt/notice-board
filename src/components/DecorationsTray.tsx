@@ -39,7 +39,11 @@ type Props = {
   boardId: string;
   art: PackArt[];
   onPlace: (artId: string) => void;
-  onDropOnBoard: (artId: string, screenX: number, screenY: number) => void;
+  onDropOnBoard: (
+    artId: string,
+    screenX: number,
+    screenY: number,
+  ) => boolean;
   onClose: () => void;
   onOpenShop: () => void;
   onOpenPack: (packId: string) => void;
@@ -113,7 +117,7 @@ const TrayCell = memo(function TrayCell({
   const pan = useMemo(() => {
     if (!draggable) return null;
     return Gesture.Pan()
-      .activateAfterLongPress(300)
+      .activateAfterLongPress(500)
       .minDistance(0)
       .onStart((event) => {
         dragX.value = event.absoluteX;
@@ -132,7 +136,7 @@ const TrayCell = memo(function TrayCell({
   const tap = useMemo(
     () =>
       Gesture.Tap()
-        .maxDistance(12)
+        .maxDistance(24)
         // Gesture callbacks run after render, never during it.
         // eslint-disable-next-line react-hooks/refs
         .onEnd((_event, success) => {
@@ -193,6 +197,7 @@ export function DecorationsTray({
   const [recent, setRecent] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState('recent');
   const [dragArt, setDragArt] = useState<PackArt | null>(null);
+  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
   const [slide] = useState(() => new RNAnimated.Value(0));
   const dragX = useSharedValue(0);
   const dragY = useSharedValue(0);
@@ -281,9 +286,10 @@ export function DecorationsTray({
   const artById = useMemo(() => new Map(art.map((item) => [item.artId, item])), [art]);
 
   const beginDrag = useCallback(
-    (artId: string, _x: number, _y: number) => {
+    (artId: string, x: number, y: number) => {
       const item = artById.get(artId);
       if (!item) return;
+      dragStartRef.current = { x, y };
       remember(artId);
       setDragArt(item);
     },
@@ -292,10 +298,20 @@ export function DecorationsTray({
 
   const endDrag = useCallback(
     (artId: string, x: number, y: number) => {
-      onDropOnBoard(artId, x, y);
+      const start = dragStartRef.current;
+      dragStartRef.current = null;
+      const moved =
+        start == null ? Infinity : Math.hypot(x - start.x, y - start.y);
+      // A slow tap can be promoted to a drag by the long-press threshold. If
+      // the finger never really moved, treat it as the normal quick-add.
+      if (moved < 24) {
+        place(artId);
+      } else {
+        onDropOnBoard(artId, x, y);
+      }
       setDragArt(null);
     },
-    [onDropOnBoard],
+    [onDropOnBoard, place],
   );
   const itemsByPack = useMemo(() => {
     const map = new Map<string, PackArt[]>();
