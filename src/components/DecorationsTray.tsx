@@ -30,6 +30,7 @@ type Props = {
   boardId: string;
   art: PackArt[];
   onPlace: (artId: string) => void;
+  onPickForPlacement: (artId: string) => void;
   onClose: () => void;
   onOpenShop: () => void;
   onOpenPack: (packId: string) => void;
@@ -73,20 +74,45 @@ const TrayCell = memo(function TrayCell({
   width,
   premium = false,
   onPlace,
+  onLongPress,
 }: {
   art: PackArt;
   size: number;
   width: number;
   premium?: boolean;
   onPlace: (artId: string) => void;
+  onLongPress?: (artId: string) => void;
 }) {
+  const longPressRef = useRef(false);
   return (
     <Pressable
-      onPress={() => onPlace(art.artId)}
+      onPress={() => {
+        if (longPressRef.current) {
+          longPressRef.current = false;
+          return;
+        }
+        onPlace(art.artId);
+      }}
+      onLongPress={
+        onLongPress
+          ? () => {
+              longPressRef.current = true;
+              onLongPress(art.artId);
+              // `onPress` may still fire on release; clear the guard shortly
+              // after so the next normal tap works.
+              setTimeout(() => {
+                longPressRef.current = false;
+              }, 400);
+            }
+          : undefined
+      }
+      delayLongPress={300}
       style={[styles.cell, { width }]}
       accessibilityRole="button"
       accessibilityLabel={
-        premium ? `Preview ${art.label}` : `Add ${art.label}`
+        premium
+          ? `Preview ${art.label}`
+          : `Add ${art.label}. Long-press to place it yourself`
       }
     >
       {/* Thumbnails never lift, so render them without Reanimated: the board's
@@ -112,6 +138,7 @@ export function DecorationsTray({
   boardId,
   art,
   onPlace,
+  onPickForPlacement,
   onClose,
   onOpenShop,
   onOpenPack,
@@ -179,17 +206,29 @@ export function DecorationsTray({
   });
   const place = useCallback((artId: string) => onPlaceRef.current(artId), []);
 
+  const remember = useCallback((artId: string) => {
+    const userId = useSession.getState().user?.id ?? null;
+    setRecent((prev) => {
+      const next = [artId, ...prev.filter((id) => id !== artId)].slice(0, RECENT_LIMIT);
+      void writeRecentDecorations(userId, next);
+      return next;
+    });
+  }, []);
+
   const placeAndRemember = useCallback(
     (artId: string) => {
-      const userId = useSession.getState().user?.id ?? null;
-      setRecent((prev) => {
-        const next = [artId, ...prev.filter((id) => id !== artId)].slice(0, RECENT_LIMIT);
-        void writeRecentDecorations(userId, next);
-        return next;
-      });
+      remember(artId);
       place(artId);
     },
-    [place],
+    [place, remember],
+  );
+
+  const pickForPlacement = useCallback(
+    (artId: string) => {
+      remember(artId);
+      onPickForPlacement(artId);
+    },
+    [onPickForPlacement, remember],
   );
 
   const artById = useMemo(() => new Map(art.map((item) => [item.artId, item])), [art]);
@@ -312,6 +351,17 @@ export function DecorationsTray({
     [onPreview, placeAndRemember],
   );
 
+  const handleLongItem = useCallback(
+    (section: TraySection, artId: string) => {
+      if (!section.recent && !section.owned) {
+        onPreview(artId, section.id);
+        return;
+      }
+      pickForPlacement(artId);
+    },
+    [onPreview, pickForPlacement],
+  );
+
   const iconFor = (packId: string): PackArt | undefined => {
     const items = itemsByPack.get(packId) ?? [];
     return items.find((item) => item.kind === 'magnet') ?? items[0];
@@ -332,10 +382,10 @@ export function DecorationsTray({
     ({ item: section }: { item: TraySection }) => {
       const premium = !section.recent && !section.owned;
       const sub = section.recent
-        ? 'Your latest picks'
+        ? 'Tap to add · long-press to place it yourself'
         : premium
           ? 'Tap a magnet to preview it on your fridge'
-          : 'Tap a magnet to add';
+          : 'Tap to add · long-press to place it yourself';
       return (
         <View style={styles.sectionBlock}>
           <View style={styles.sectionHeadRow}>
@@ -369,13 +419,16 @@ export function DecorationsTray({
                 width={cellWidth}
                 premium={premium}
                 onPlace={(artId) => handleItem(section, artId)}
+                onLongPress={
+                  premium ? undefined : (artId) => handleLongItem(section, artId)
+                }
               />
             ))}
           </View>
         </View>
       );
     },
-    [cellArt, cellWidth, handleItem, onOpenPack],
+    [cellArt, cellWidth, handleItem, handleLongItem, onOpenPack],
   );
 
   const getItemLayout = useCallback(

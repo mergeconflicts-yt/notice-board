@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { View, Text, StyleSheet, type ScrollViewInstance, type ViewInstance } from 'react-native';
+import {
+  Pressable,
+  View,
+  Text,
+  StyleSheet,
+  type ScrollViewInstance,
+  type ViewInstance,
+} from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { colors, fonts } from '../theme';
 import { BoardNote } from './BoardNote';
@@ -59,6 +66,9 @@ type Props = {
   /** Transparent backdrop drawn behind the notes; taps on empty door space
    *  land here (used to clear magnet selection). */
   renderBackdrop?: () => ReactNode;
+  /** When set, a full-canvas tap target arms placement of this magnet. */
+  placingLabel?: string | null;
+  onPlaceAt?: (x: number, y: number) => void;
   /** Id of a just-posted item to reveal once: the section scrolls it into
    *  view, then reports back so the parent clears this one-shot request. */
   focusId?: string | null;
@@ -97,6 +107,8 @@ export function BoardSection({
   resetKey,
   renderOverlay,
   renderBackdrop,
+  placingLabel = null,
+  onPlaceAt,
   focusId = null,
   focusPoint = null,
   onFocusShown,
@@ -432,6 +444,17 @@ export function BoardSection({
             })
           : null}
         {boardW > 0 && renderOverlay ? renderOverlay({ layout, boardW, scale }) : null}
+        {placingLabel && boardW > 0 ? (
+          <Pressable
+            style={[StyleSheet.absoluteFill, { zIndex: 10 }]}
+            onPress={(event) => {
+              const { locationX, locationY } = event.nativeEvent;
+              onPlaceAt?.(locationX / boardW, locationY / scale);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={placingLabel}
+          />
+        ) : null}
       </View>
     </ScrollView>
     </View>
