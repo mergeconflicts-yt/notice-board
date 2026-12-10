@@ -322,23 +322,6 @@ export default function PackDetailScreen() {
       );
     }
 
-    if (!user || user.isAnonymous) {
-      return (
-        <Pressable
-          onPress={() => canUseStore(user)}
-          style={({ pressed }) => [
-            styles.actionBtn,
-            styles.actionOutline,
-            pressed && styles.actionPressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel="Sign in to buy packs"
-        >
-          <Text style={styles.actionText}>Sign in to buy</Text>
-        </Pressable>
-      );
-    }
-
     if (pricing.loading) {
       return (
         <View style={[styles.actionBtn, styles.actionOutline]}>
