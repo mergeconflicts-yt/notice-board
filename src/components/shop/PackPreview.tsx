@@ -90,7 +90,6 @@ export function PackPreview({
   const tiles = art
     .filter((item) => item.kind === 'magnet' || item.kind === 'sticker')
     .slice(0, 6);
-  const badge = tiles[0] ?? null;
   const overlay = tiles.slice(1, 6);
 
   const actual = (kind: SampleKind) => items.find((item) => item.type === kind);
@@ -223,22 +222,6 @@ export function PackPreview({
               );
             })}
           </View>
-
-          {badge ? (
-            <View
-              style={[
-                styles.badge,
-                {
-                  width: magnetSize + 16,
-                  height: magnetSize + 16,
-                  borderRadius: (magnetSize + 16) / 2,
-                },
-              ]}
-              pointerEvents="none"
-            >
-              <MagnetArt art={badge} size={magnetSize} />
-            </View>
-          ) : null}
         </View>
       </FridgeDoor>
     </View>
@@ -308,14 +291,4 @@ const styles = StyleSheet.create({
   },
   noteCell: {},
   float: { position: 'absolute' },
-  badge: {
-    position: 'absolute',
-    right: 16,
-    bottom: 12,
-    backgroundColor: colors.paper,
-    borderWidth: 2,
-    borderColor: colors.brandYellow,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });
