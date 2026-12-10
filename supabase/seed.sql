@@ -384,7 +384,7 @@ insert into public.pack_catalog (
 values (
   'christmas',
   'theme',
-  'Christmas morning',
+  'Christmas',
   'A tree, a wrapped gift and gingerbread for Christmas morning.',
   'live',
   20,
@@ -496,7 +496,7 @@ insert into public.pack_catalog (
 values (
   'football',
   'theme',
-  'Matchday football',
+  'Matchday',
   'A ball, scarf and trophy for match day on the fridge.',
   'live',
   10,

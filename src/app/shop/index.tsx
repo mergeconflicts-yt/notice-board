@@ -18,7 +18,7 @@ import { useSession } from '../../store/session';
 import { useToast } from '../../store/toast';
 import { useMyBoards } from '../../hooks/useBoards';
 import { recallBoard } from '../../lib/lastBoard';
-import { boardCanUse, friendlyMessage, getShop } from '../../lib/api';
+import { boardCanUse, friendlyMessage, getPacks, getShop } from '../../lib/api';
 import {
   configureStore,
   getStorePrices,
@@ -125,12 +125,33 @@ export default function ShopScreen() {
         setLoading(false);
       }
       try {
-        const fresh = await getShop(SHOP_RENDERER, region);
+        // Shop rows carry the price/ownership; the pack rows carry the paper
+        // specs used by each card's mini preview.
+        const [fresh, catalog] = await Promise.all([
+          getShop(SHOP_RENDERER, region),
+          getPacks().catch(() => []),
+        ]);
         if (!alive) return;
-        setData(fresh);
+        const specById = new Map(catalog.map((pack) => [pack.id, pack.spec]));
+        const enriched = {
+          ...fresh,
+          packs: fresh.packs.map((pack) => {
+            const spec = specById.get(pack.id);
+            if (!spec) return pack;
+            return {
+              ...pack,
+              papers: Array.isArray(spec.papers) && spec.papers.length > 0 ? spec.papers : undefined,
+              holder: typeof spec.holder === 'string' ? spec.holder : undefined,
+              holders: Array.isArray(spec.holders) ? spec.holders : undefined,
+              preview:
+                spec.preview && typeof spec.preview === 'object' ? spec.preview : undefined,
+            };
+          }),
+        };
+        setData(enriched);
         setError(null);
         setOffline(false);
-        void writeShopCache(user.id, region, fresh);
+        void writeShopCache(user.id, region, enriched);
       } catch (e) {
         if (!alive) return;
         if (cached) {

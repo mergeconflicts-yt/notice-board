@@ -5,24 +5,53 @@ import {
   Easing,
   FlatList,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
+  type ScrollViewInstance,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, fonts } from '../theme';
-import { getPacks } from '../lib/api';
+import { boardCanUse, getPacks } from '../lib/api';
+import {
+  readRecentDecorations,
+  RECENT_LIMIT,
+  writeRecentDecorations,
+} from '../lib/recentDecorations';
+import { useSession } from '../store/session';
 import { MagnetArt } from './MagnetArt';
-import { Pack, PackArt } from '../types';
+import { PackArt } from '../types';
 
 type Props = {
   visible: boolean;
+  boardId: string;
   art: PackArt[];
   onPlace: (artId: string) => void;
   onClose: () => void;
   onOpenShop: () => void;
+  onOpenPack: (packId: string) => void;
+  onPreview: (artId: string, packId: string) => void;
+};
+
+type TrayPack = {
+  id: string;
+  name: string;
+  priceLabel: string | null;
+  availableUntil: string | null;
+  owned: boolean;
+};
+
+type TraySection = {
+  id: string;
+  name: string;
+  priceLabel: string | null;
+  availableUntil: string | null;
+  owned: boolean;
+  recent: boolean;
+  items: PackArt[];
 };
 
 const CELL_GAP = 10;
@@ -42,11 +71,13 @@ const TrayCell = memo(function TrayCell({
   art,
   size,
   width,
+  premium = false,
   onPlace,
 }: {
   art: PackArt;
   size: number;
   width: number;
+  premium?: boolean;
   onPlace: (artId: string) => void;
 }) {
   return (
@@ -54,11 +85,18 @@ const TrayCell = memo(function TrayCell({
       onPress={() => onPlace(art.artId)}
       style={[styles.cell, { width }]}
       accessibilityRole="button"
-      accessibilityLabel={`Add ${art.label}`}
+      accessibilityLabel={
+        premium ? `Preview ${art.label}` : `Add ${art.label}`
+      }
     >
       {/* Thumbnails never lift, so render them without Reanimated: the board's
           `Magnet` would mount two animated views + a shared value per cell. */}
       <MagnetArt art={art} size={size} static />
+      {premium ? (
+        <View style={styles.cellStar}>
+          <MaterialCommunityIcons name="star" size={9} color={colors.ink} />
+        </View>
+      ) : null}
       <Text numberOfLines={1} style={styles.cellLabel}>
         {art.label}
       </Text>
@@ -66,83 +104,72 @@ const TrayCell = memo(function TrayCell({
   );
 });
 
-type Group = {
-  packId: string;
-  name: string;
-  magnets: PackArt[];
-  stickers: PackArt[];
-};
-
-type TrayRow =
-  | { key: string; kind: 'pack'; name: string; count: number }
-  | { key: string; kind: 'section'; name: string; count: number }
-  | { key: string; kind: 'cells'; items: PackArt[] };
-
-/** Flatten the pack → section → grid hierarchy into fixed-height list rows so
- *  the tray can virtualise instead of mounting the whole catalogue at once. */
-function buildRows(groups: Group[], columns: number): TrayRow[] {
-  const rows: TrayRow[] = [];
-  groups.forEach((group) => {
-    rows.push({
-      key: `pack:${group.packId}`,
-      kind: 'pack',
-      name: group.name,
-      count: group.magnets.length + group.stickers.length,
-    });
-    const sections = [
-      { id: 'magnets', name: 'Magnets', items: group.magnets },
-      { id: 'stickers', name: 'Stickers', items: group.stickers },
-    ];
-    // Only label the kinds when a pack actually mixes them (Starter's magnet
-    // and sticker sets). A magnets-only pack reads better as one grid.
-    const showSectionHeadings = group.magnets.length > 0 && group.stickers.length > 0;
-    sections.forEach((section) => {
-      if (section.items.length === 0) return;
-      if (showSectionHeadings) {
-        rows.push({
-          key: `section:${group.packId}:${section.id}`,
-          kind: 'section',
-          name: section.name,
-          count: section.items.length,
-        });
-      }
-      for (let start = 0; start < section.items.length; start += columns) {
-        rows.push({
-          key: `cells:${group.packId}:${section.id}:${start}`,
-          kind: 'cells',
-          items: section.items.slice(start, start + columns),
-        });
-      }
-    });
-  });
-  return rows;
-}
-
 /** Decorations tray (M-9, §6.1 interaction model): tap a magnet to drop it on
  *  the door, drag placed magnets in decorate mode. Items are grouped by pack so
  *  a long catalogue stays easy to scan. */
 export function DecorationsTray({
   visible,
+  boardId,
   art,
   onPlace,
   onClose,
   onOpenShop,
+  onOpenPack,
+  onPreview,
 }: Props) {
-  const [packs, setPacks] = useState<Pack[]>([]);
+  const [packs, setPacks] = useState<TrayPack[]>([]);
+  const [recent, setRecent] = useState<string[]>([]);
+  const [selectedId, setSelectedId] = useState('recent');
   const { width } = useWindowDimensions();
 
   useEffect(() => {
     if (!visible) return;
     let alive = true;
-    void getPacks()
-      .then((next) => {
-        if (alive) setPacks(next);
-      })
-      .catch(() => {});
+    void (async () => {
+      try {
+        const list = (await getPacks()).filter((pack) => pack.kind !== 'bundle');
+        const usable = await Promise.all(
+          list.map((pack) =>
+            pack.id === 'starter'
+              ? Promise.resolve(true)
+              : boardCanUse(boardId, pack.id).catch(() => false),
+          ),
+        );
+        if (alive) {
+          setPacks(
+            list.map((pack, index) => ({
+              id: pack.id,
+              name: pack.name,
+              priceLabel: pack.priceLabel,
+              availableUntil: pack.availableUntil,
+              owned: usable[index] === true,
+            })),
+          );
+        }
+      } catch {
+        // Offline: still show the packs represented by the loaded art, with
+        // unknown paid packs marked premium.
+        if (alive) {
+          const ids = [...new Set(art.map((item) => item.packId))];
+          setPacks(
+            ids.map((id) => ({
+              id,
+              name: packLabel(id),
+              priceLabel: null,
+              availableUntil: null,
+              owned: id === 'starter',
+            })),
+          );
+        }
+      }
+    })();
+    void readRecentDecorations(useSession.getState().user?.id ?? null).then((ids) => {
+      if (alive) setRecent(ids);
+    });
     return () => {
       alive = false;
     };
-  }, [visible]);
+  }, [visible, boardId, art]);
 
   // Keep the cell callback stable across parent re-renders so memoised cells
   // don't all invalidate every time the board state changes.
@@ -152,29 +179,70 @@ export function DecorationsTray({
   });
   const place = useCallback((artId: string) => onPlaceRef.current(artId), []);
 
-  const groups = useMemo(() => {
-    const order = new Map(packs.map((pack, index) => [pack.id, index]));
-    const byPack = new Map<string, PackArt[]>();
+  const placeAndRemember = useCallback(
+    (artId: string) => {
+      const userId = useSession.getState().user?.id ?? null;
+      setRecent((prev) => {
+        const next = [artId, ...prev.filter((id) => id !== artId)].slice(0, RECENT_LIMIT);
+        void writeRecentDecorations(userId, next);
+        return next;
+      });
+      place(artId);
+    },
+    [place],
+  );
+
+  const artById = useMemo(() => new Map(art.map((item) => [item.artId, item])), [art]);
+  const itemsByPack = useMemo(() => {
+    const map = new Map<string, PackArt[]>();
     art.forEach((item) => {
       if (item.kind !== 'magnet' && item.kind !== 'sticker') return;
-      const list = byPack.get(item.packId);
+      const list = map.get(item.packId);
       if (list) list.push(item);
-      else byPack.set(item.packId, [item]);
+      else map.set(item.packId, [item]);
     });
-    return [...byPack.entries()]
-      .map(([packId, items]) => ({
-        packId,
-        name: packs.find((pack) => pack.id === packId)?.name ?? packLabel(packId),
-        magnets: items.filter((item) => item.kind === 'magnet'),
-        stickers: items.filter((item) => item.kind === 'sticker'),
-      }))
-      .filter((group) => group.magnets.length + group.stickers.length > 0)
-      .sort((a, b) => {
-        const rankA = order.get(a.packId) ?? Number.MAX_SAFE_INTEGER;
-        const rankB = order.get(b.packId) ?? Number.MAX_SAFE_INTEGER;
-        return rankA === rankB ? a.name.localeCompare(b.name) : rankA - rankB;
+    return map;
+  }, [art]);
+  const recentArt = useMemo(
+    () =>
+      recent
+        .map((id) => artById.get(id))
+        .filter((item): item is PackArt => Boolean(item)),
+    [recent, artById],
+  );
+
+  const sections = useMemo<TraySection[]>(() => {
+    const list: TraySection[] = [];
+    if (recentArt.length > 0) {
+      list.push({
+        id: 'recent',
+        name: 'Recently used',
+        priceLabel: null,
+        availableUntil: null,
+        owned: true,
+        recent: true,
+        items: recentArt,
       });
-  }, [art, packs]);
+    }
+    packs.forEach((pack) => {
+      const items = itemsByPack.get(pack.id) ?? [];
+      if (items.length === 0) return;
+      list.push({
+        id: pack.id,
+        name: pack.name,
+        priceLabel: pack.priceLabel,
+        availableUntil: pack.availableUntil,
+        owned: pack.owned,
+        recent: false,
+        items,
+      });
+    });
+    return list;
+  }, [packs, recentArt, itemsByPack]);
+
+  const activeId = sections.some((section) => section.id === selectedId)
+    ? selectedId
+    : sections[0]?.id;
 
   const innerWidth = Math.max(240, width - SHEET_PAD * 2);
   const columns = Math.max(
@@ -185,43 +253,138 @@ export function DecorationsTray({
     (innerWidth - CELL_GAP * (columns - 1)) / columns,
   );
   const cellArt = Math.min(96, cellWidth - 16);
-  const rows = useMemo(() => buildRows(groups, columns), [groups, columns]);
+  const cellHeight = cellArt + 26;
 
-  const renderRow = useCallback(
-    ({ item }: { item: TrayRow }) => {
-      if (item.kind === 'pack') {
-        return (
-          <View style={styles.packHead}>
-            <Text style={styles.packTitle}>{item.name}</Text>
-            <View style={styles.packCount}>
-              <Text style={styles.packCountText}>{item.count}</Text>
-            </View>
-          </View>
-        );
+  // Fixed-height section layout for FlatList scrollToIndex.
+  const { sectionHeights, sectionOffsets } = useMemo(() => {
+    const heights = sections.map((section) => {
+      const rows = Math.ceil(section.items.length / columns);
+      return 92 + rows * cellHeight + Math.max(0, rows - 1) * CELL_GAP;
+    });
+    const offsets: number[] = [];
+    heights.reduce((offset, height, index) => {
+      offsets[index] = offset;
+      return offset + height;
+    }, 0);
+    return { sectionHeights: heights, sectionOffsets: offsets };
+  }, [sections, columns, cellHeight]);
+
+  const listRef = useRef<FlatList<TraySection>>(null);
+  const stripRef = useRef<ScrollViewInstance | null>(null);
+  const stripX = useRef(new Map<string, number>());
+  const stripScrollX = useRef(0);
+  const stripWidth = useRef(0);
+  const [stripReady, setStripReady] = useState(false);
+
+  // Keep the horizontal pack strip showing the pack the vertical list has
+  // scrolled into — but only move it when the icon is outside the pane.
+  useEffect(() => {
+    if (!activeId || stripWidth.current <= 0) return;
+    const x = stripX.current.get(activeId);
+    if (x === undefined) return;
+    const margin = 12;
+    const visibleStart = stripScrollX.current;
+    const visibleEnd = visibleStart + stripWidth.current;
+    if (x < visibleStart + margin || x + 56 > visibleEnd - margin) {
+      stripRef.current?.scrollTo({ x: Math.max(0, x - margin), animated: true });
+    }
+  }, [activeId, stripReady]);
+
+  const scrollToPack = useCallback(
+    (packId: string) => {
+      setSelectedId(packId);
+      const index = sections.findIndex((section) => section.id === packId);
+      if (index >= 0) {
+        listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0 });
       }
-      if (item.kind === 'section') {
-        return (
-          <View style={styles.sectionHead}>
-            <Text style={styles.section}>{item.name}</Text>
-            <Text style={styles.sectionCount}>{item.count}</Text>
-          </View>
-        );
+    },
+    [sections],
+  );
+
+  const handleItem = useCallback(
+    (section: TraySection, artId: string) => {
+      if (!section.recent && !section.owned) {
+        onPreview(artId, section.id);
+        return;
       }
+      placeAndRemember(artId);
+    },
+    [onPreview, placeAndRemember],
+  );
+
+  const iconFor = (packId: string): PackArt | undefined => {
+    const items = itemsByPack.get(packId) ?? [];
+    return items.find((item) => item.kind === 'magnet') ?? items[0];
+  };
+
+  const syncSelection = useCallback(
+    (offsetY: number) => {
+      let current = sections[0]?.id;
+      sections.forEach((section, index) => {
+        if (sectionOffsets[index] <= offsetY + 24) current = section.id;
+      });
+      if (current && current !== selectedId) setSelectedId(current);
+    },
+    [sections, sectionOffsets, selectedId],
+  );
+
+  const renderSection = useCallback(
+    ({ item: section }: { item: TraySection }) => {
+      const premium = !section.recent && !section.owned;
+      const sub = section.recent
+        ? 'Your latest picks'
+        : premium
+          ? 'Tap a magnet to preview it on your fridge'
+          : 'Tap a magnet to add';
       return (
-        <View style={styles.gridRow}>
-          {item.items.map((a) => (
-            <TrayCell
-              key={a.artId}
-              art={a}
-              size={cellArt}
-              width={cellWidth}
-              onPlace={place}
-            />
-          ))}
+        <View style={styles.sectionBlock}>
+          <View style={styles.sectionHeadRow}>
+            <View style={styles.sectionHeadCopy}>
+              <Text style={styles.sectionTitle} numberOfLines={1}>
+                {section.name}
+              </Text>
+              <Text style={styles.sectionSub} numberOfLines={2}>
+                {sub}
+              </Text>
+            </View>
+            {premium ? (
+              <Pressable
+                onPress={() => onOpenPack(section.id)}
+                style={styles.getBtn}
+                accessibilityRole="button"
+                accessibilityLabel={`See ${section.name} pack details`}
+              >
+                <Text style={styles.getText}>
+                  Get for {section.priceLabel ?? 'pack'}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+          <View style={styles.itemGrid}>
+            {section.items.map((item) => (
+              <TrayCell
+                key={item.artId}
+                art={item}
+                size={cellArt}
+                width={cellWidth}
+                premium={premium}
+                onPlace={(artId) => handleItem(section, artId)}
+              />
+            ))}
+          </View>
         </View>
       );
     },
-    [cellArt, cellWidth, place],
+    [cellArt, cellWidth, handleItem, onOpenPack],
+  );
+
+  const getItemLayout = useCallback(
+    (_: unknown, index: number) => ({
+      length: sectionHeights[index] ?? 0,
+      offset: sectionOffsets[index] ?? 0,
+      index,
+    }),
+    [sectionHeights, sectionOffsets],
   );
 
   // Render the sheet in the screen's own hierarchy rather than in a native
@@ -292,13 +455,13 @@ export function DecorationsTray({
       />
       <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
         <LinearGradient
-          colors={[colors.shop.skyTop, colors.shop.skyBottom]}
+          colors={[colors.pine, colors.pineDeep]}
           start={{ x: 0.15, y: 0 }}
           end={{ x: 0.9, y: 1 }}
           style={StyleSheet.absoluteFill}
         />
         <View pointerEvents="none" style={styles.sheetDecor}>
-          <View style={[styles.decoBlob, styles.decoPink]} />
+          <View style={[styles.decoBlob, styles.decoGlow]} />
           <View style={[styles.decoBlob, styles.decoGold]} />
         </View>
         <View style={styles.handle} />
@@ -308,47 +471,123 @@ export function DecorationsTray({
             onPress={openShop}
             style={styles.shopBtn}
             accessibilityRole="button"
-            accessibilityLabel="Get more packs, open the shop"
+            accessibilityLabel="Shop for packs"
           >
-            <MaterialCommunityIcons name="storefront-outline" size={16} color={colors.ink} />
-            <Text style={styles.shopText}>Get more</Text>
+            <MaterialCommunityIcons name="shopping-outline" size={16} color={colors.ink} />
+            <Text style={styles.shopText}>Shop</Text>
           </Pressable>
           <Pressable onPress={requestClose} hitSlop={8} style={styles.doneBtn}>
             <Text style={styles.doneText}>Done</Text>
           </Pressable>
         </View>
 
-        <Text style={styles.hint}>
-          Tap one to add it. Drag it on the fridge to move it.
-        </Text>
+        <ScrollView
+          ref={stripRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.packStrip}
+          style={styles.packStripScroll}
+          scrollEventThrottle={16}
+          onScroll={(event) => {
+            stripScrollX.current = event.nativeEvent.contentOffset.x;
+          }}
+          onLayout={(event) => {
+            stripWidth.current = event.nativeEvent.layout.width;
+            if (!stripReady && event.nativeEvent.layout.width > 0) setStripReady(true);
+          }}
+        >
+          {recentArt.length > 0 ? (
+            <Pressable
+              onPress={() => scrollToPack('recent')}
+              onLayout={(event) => {
+                stripX.current.set('recent', event.nativeEvent.layout.x);
+              }}
+              style={[styles.packIcon, activeId === 'recent' && styles.packIconActive]}
+              accessibilityRole="button"
+              accessibilityLabel="Recently used"
+              accessibilityState={{ selected: activeId === 'recent' }}
+            >
+              <MaterialCommunityIcons name="history" size={26} color={colors.ink} />
+            </Pressable>
+          ) : null}
+          {packs
+            .filter((pack) => (itemsByPack.get(pack.id)?.length ?? 0) > 0)
+            .map((pack) => {
+              const icon = iconFor(pack.id);
+              const active = activeId === pack.id;
+              return (
+                <Pressable
+                  key={pack.id}
+                  onPress={() => scrollToPack(pack.id)}
+                  onLayout={(event) => {
+                    stripX.current.set(pack.id, event.nativeEvent.layout.x);
+                  }}
+                  style={[styles.packIcon, active && styles.packIconActive]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${pack.name}${pack.owned ? '' : ', premium'}`}
+                  accessibilityState={{ selected: active }}
+                >
+                  {icon ? (
+                    <MagnetArt art={icon} size={34} static />
+                  ) : (
+                    <Text style={styles.packIconFallback}>{pack.name.slice(0, 1)}</Text>
+                  )}
+                  {!pack.owned ? (
+                    <View style={styles.packStar} pointerEvents="none">
+                      <MaterialCommunityIcons name="star" size={9} color={colors.ink} />
+                    </View>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+        </ScrollView>
 
-        {groups.length === 0 ? (
+        {sections.length > 0 ? (
+          <FlatList
+            ref={listRef}
+            data={sections}
+            keyExtractor={(section) => section.id}
+            renderItem={renderSection}
+            getItemLayout={getItemLayout}
+            initialScrollIndex={Math.max(
+              0,
+              sections.findIndex((section) => section.id === selectedId),
+            )}
+            onMomentumScrollEnd={(event) =>
+              syncSelection(event.nativeEvent.contentOffset.y)
+            }
+            onScrollEndDrag={(event) =>
+              syncSelection(event.nativeEvent.contentOffset.y)
+            }
+            onScrollToIndexFailed={(info) => {
+              listRef.current?.scrollToOffset({
+                offset: sectionOffsets[info.index] ?? 0,
+                animated: true,
+              });
+            }}
+            key={`packs-${columns}`}
+            style={styles.sectionList}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.listContent}
+            initialNumToRender={2}
+            maxToRenderPerBatch={2}
+            windowSize={4}
+            removeClippedSubviews
+          />
+        ) : (
           <View style={styles.emptyWrap}>
             <Text style={styles.empty}>Your magnet tray is empty.</Text>
             <Pressable
               onPress={openShop}
               style={styles.emptyShop}
               accessibilityRole="button"
-              accessibilityLabel="Get more packs"
+              accessibilityLabel="Shop for packs"
             >
-              <Text style={styles.emptyShopText}>Get more packs</Text>
+              <Text style={styles.emptyShopText}>Shop packs</Text>
             </Pressable>
           </View>
-        ) : (
-          <FlatList
-            data={rows}
-            keyExtractor={(row) => row.key}
-            renderItem={renderRow}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.listContent}
-            // Keep only a screen and a half of rows mounted: the sheet is
-            // translucent over the live fridge, and every mounted thumbnail is
-            // another layer the compositor blends each frame.
-            initialNumToRender={10}
-            maxToRenderPerBatch={8}
-            windowSize={3}
-          />
         )}
+
       </Animated.View>
     </View>
   );
@@ -358,12 +597,13 @@ const styles = StyleSheet.create({
   overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   scrim: { flex: 1, backgroundColor: colors.scrim },
   sheet: {
-    backgroundColor: colors.shop.skyTop,
+    backgroundColor: colors.pine,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: SHEET_PAD,
-    paddingBottom: 28,
-    maxHeight: '75%',
+    paddingBottom: 14,
+    height: '78%',
+    maxHeight: 720,
     overflow: 'hidden',
     shadowColor: colors.shadow,
     shadowOpacity: 0.3,
@@ -379,31 +619,37 @@ const styles = StyleSheet.create({
     bottom: 0,
   },
   decoBlob: { position: 'absolute', borderRadius: 999 },
-  decoPink: {
-    width: 190,
-    height: 190,
-    top: -80,
-    right: -60,
-    backgroundColor: colors.shop.blobPink,
+  decoGlow: {
+    width: 220,
+    height: 220,
+    top: -100,
+    right: -70,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   decoGold: {
-    width: 170,
-    height: 170,
-    bottom: -70,
+    width: 180,
+    height: 180,
+    bottom: -80,
     left: -60,
-    backgroundColor: colors.shop.blobGold,
+    backgroundColor: 'rgba(241, 216, 118, 0.14)',
   },
   handle: {
     alignSelf: 'center',
     width: 44,
     height: 5,
     borderRadius: 3,
-    backgroundColor: colors.divider,
+    backgroundColor: colors.onPineFaint,
     marginTop: 10,
     marginBottom: 10,
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  title: { flex: 1, fontFamily: fonts.hand.bold, fontSize: 34, lineHeight: 36, color: colors.ink },
+  title: {
+    flex: 1,
+    fontFamily: fonts.hand.bold,
+    fontSize: 34,
+    lineHeight: 36,
+    color: colors.onPine,
+  },
   shopBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -420,7 +666,7 @@ const styles = StyleSheet.create({
   },
   shopText: { fontFamily: fonts.ui.bold, fontSize: 13, color: colors.ink },
   doneBtn: { paddingHorizontal: 8, paddingVertical: 6 },
-  doneText: { fontFamily: fonts.ui.bold, fontSize: 15, color: colors.accentDeep },
+  doneText: { fontFamily: fonts.ui.bold, fontSize: 15, color: colors.brandYellow },
   hint: {
     fontFamily: fonts.ui.regular,
     fontSize: 13,
@@ -432,7 +678,7 @@ const styles = StyleSheet.create({
   empty: {
     fontFamily: fonts.ui.regular,
     fontSize: 14,
-    color: colors.inkSoft,
+    color: colors.onPineSoft,
     paddingVertical: 24,
     textAlign: 'center',
   },
@@ -472,6 +718,20 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '2deg' }],
   },
   packCountText: { fontFamily: fonts.ui.extraBold, fontSize: 12, color: colors.ink },
+  premiumTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: colors.brandYellow,
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  premiumText: {
+    fontFamily: fonts.ui.extraBold,
+    fontSize: 10,
+    color: colors.ink,
+  },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -499,23 +759,113 @@ const styles = StyleSheet.create({
   cell: {
     alignItems: 'center',
     gap: 4,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: colors.shop.tile,
-    borderWidth: 1,
-    borderColor: colors.shop.shelf,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
+    paddingVertical: 4,
   },
   cellLabel: {
     fontFamily: fonts.ui.semibold,
     fontSize: 11,
-    color: colors.inkSoft,
+    color: colors.onPine,
     paddingHorizontal: 4,
     maxWidth: '100%',
     textAlign: 'center',
+  },
+  cellStar: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: colors.brandYellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  packStripScroll: { flexGrow: 0, marginTop: 4 },
+  packStrip: { gap: 8, paddingVertical: 6, paddingRight: 8 },
+  packIcon: {
+    width: 56,
+    height: 52,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'transparent',
+  },
+  packIconActive: {
+    backgroundColor: 'rgba(169, 207, 178, 0.26)',
+  },
+  packIconFallback: {
+    fontFamily: fonts.hand.bold,
+    fontSize: 22,
+    color: colors.ink,
+  },
+  packStar: {
+    position: 'absolute',
+    top: 2,
+    right: 2,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: colors.brandYellow,
+    borderWidth: 1,
+    borderColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  packPaneHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 8,
+  },
+  packPaneCopy: { flex: 1, minWidth: 0 },
+  packPaneTitle: {
+    fontFamily: fonts.ui.extraBold,
+    fontSize: 21,
+    lineHeight: 25,
+    color: colors.ink,
+  },
+  packPaneSub: {
+    marginTop: 1,
+    fontFamily: fonts.ui.semibold,
+    fontSize: 12,
+    color: colors.inkSoft,
+  },
+  getBtn: {
+    minHeight: 40,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.brandYellow,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.18,
+    shadowRadius: 7,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
+  },
+  getText: { fontFamily: fonts.ui.extraBold, fontSize: 13, color: colors.ink },
+  sectionList: { flex: 1, marginTop: 2 },
+  sectionBlock: { paddingTop: 6, paddingBottom: 18 },
+  sectionHeadRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sectionHeadCopy: { flex: 1, minWidth: 0 },
+  sectionTitle: {
+    fontFamily: fonts.ui.extraBold,
+    fontSize: 19,
+    lineHeight: 23,
+    color: colors.onPine,
+  },
+  sectionSub: {
+    marginTop: 1,
+    fontFamily: fonts.ui.semibold,
+    fontSize: 11.5,
+    lineHeight: 14,
+    color: colors.onPineSoft,
+  },
+  itemScroll: { flex: 1, marginTop: 2 },
+  itemGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: CELL_GAP,
+    paddingBottom: 8,
   },
 });

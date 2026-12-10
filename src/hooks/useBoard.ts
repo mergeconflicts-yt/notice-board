@@ -30,6 +30,7 @@ import {
 } from '../lib/api';
 import { useToast } from '../store/toast';
 import { useSession } from '../store/session';
+import { clearBoardCache, readBoardCache, writeBoardCache } from '../lib/boardCache';
 import { createBoardStoreRegistry, registerBoardStoreReset } from '../lib/boardStores';
 import { Board, BoardMember, ItemWithAuthor, ListEntry } from '../types';
 
@@ -212,6 +213,8 @@ function createBoardStore(boardId: string) {
   // empty board, whose cursor is '') from a real cursor.
   let lastSeen: string | null = null;
   let loaded = false;
+  let hydrated = false;
+  let hydratePromise: Promise<void> | null = null;
 
   return createStore<BoardStoreInternal>((set, get) => {
     const onError = (e: unknown) => {
@@ -244,6 +247,49 @@ function createBoardStore(boardId: string) {
       }
     };
 
+    /** Paint the last snapshot before the network answers. Runs once per
+     *  store; a fresh reload that already landed is never overwritten. */
+    const hydrate = (): Promise<void> => {
+      if (hydrated) return Promise.resolve();
+      if (!hydratePromise) {
+        hydratePromise = (async () => {
+          const userId = useSession.getState().user?.id ?? null;
+          const cached = await readBoardCache(userId, boardId);
+          const current = get();
+          // Board metadata can arrive while the content request fails; keep
+          // the fresher metadata and fill only the missing notes.
+          if (cached && (!current.board || current.items.length === 0)) {
+            const now = Date.now();
+            const items = cached.items.filter(
+              (item) =>
+                !item.deletedAt &&
+                (!item.keepUntil || new Date(item.keepUntil).getTime() > now),
+            );
+            const members = current.members.length > 0 ? current.members : cached.members;
+            set({
+              board: current.board ?? cached.board,
+              members,
+              items:
+                current.items.length > 0
+                  ? current.items
+                  : items.map((item) => resolveAuthor(item, members)),
+              entries: current.entries.length > 0 ? current.entries : cached.entries,
+              loading: false,
+              error: null,
+            });
+            if (current.items.length === 0) {
+              lastSeen = advanceCursor(null, items, cached.entries);
+              loaded = true;
+            }
+          }
+          hydrated = true;
+        })().catch(() => {
+          hydrated = true;
+        });
+      }
+      return hydratePromise;
+    };
+
     return {
       board: null,
       members: [],
@@ -253,6 +299,7 @@ function createBoardStore(boardId: string) {
       error: null,
 
       reload: async () => {
+        await hydrate();
         try {
           const [nextBoard, nextMembers, content] = await Promise.all([
             getBoard(boardId),
@@ -270,13 +317,27 @@ function createBoardStore(boardId: string) {
           });
           lastSeen = advanceCursor(lastSeen, content.items, content.entries);
           loaded = true;
+          const userId = useSession.getState().user?.id ?? null;
+          if (nextBoard) {
+            void writeBoardCache(userId, boardId, {
+              board: nextBoard,
+              members: nextMembers,
+              items: content.items,
+              entries: content.entries,
+            });
+          }
         } catch (e) {
           if (isAccessLost(e)) {
             // Access is gone: drop the cache so it cannot survive into the
             // next account, and force the next read to load from scratch.
+            const userId = useSession.getState().user?.id ?? null;
+            void clearBoardCache(userId, boardId);
             loaded = false;
             lastSeen = null;
             set({ ...EMPTY_BOARD_STATE, error: friendlyMessage(e) });
+          } else if (get().board) {
+            // Server unreachable: keep the snapshot on screen.
+            set({ error: 'Offline. Showing your saved notes.' });
           } else {
             set({ error: friendlyMessage(e) });
           }
@@ -298,6 +359,15 @@ function createBoardStore(boardId: string) {
             members: nextMembers,
             items: s.items.map((i) => resolveAuthor(i, nextMembers)),
           }));
+          if (nextBoard) {
+            const userId = useSession.getState().user?.id ?? null;
+            void writeBoardCache(userId, boardId, {
+              board: nextBoard,
+              members: nextMembers,
+              items: get().items,
+              entries: get().entries,
+            });
+          }
         } catch (e) {
           // Access lost: don't keep showing a board the caller can't read.
           // Any other failure keeps the current view; focus/reload retries.
@@ -531,6 +601,33 @@ function createBoardStore(boardId: string) {
 function startBoard(store: BoardStoreApi, boardId: string): () => void {
   void store.getState().reload();
 
+  // Keep the offline snapshot current as realtime updates and local edits
+  // land. Debounced so a burst of checklist ticks is one write.
+  let cacheTimer: ReturnType<typeof setTimeout> | null = null;
+  const unsubscribeCache = store.subscribe((state, prev) => {
+    if (
+      state.board === prev.board &&
+      state.members === prev.members &&
+      state.items === prev.items &&
+      state.entries === prev.entries
+    ) {
+      return;
+    }
+    if (!state.board) return;
+    if (cacheTimer) clearTimeout(cacheTimer);
+    cacheTimer = setTimeout(() => {
+      const userId = useSession.getState().user?.id ?? null;
+      const board = store.getState().board;
+      if (!board) return;
+      void writeBoardCache(userId, boardId, {
+        board,
+        members: store.getState().members,
+        items: store.getState().items,
+        entries: store.getState().entries,
+      });
+    }, 800);
+  });
+
   const topic = `board:${boardId}:${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 8)}`;
   const channel = supabase
     .channel(topic)
@@ -610,6 +707,8 @@ function startBoard(store: BoardStoreApi, boardId: string): () => void {
   const expireTimer = setInterval(() => store.getState().expireLocal(), 30000);
 
   return () => {
+    if (cacheTimer) clearTimeout(cacheTimer);
+    unsubscribeCache();
     void supabase.removeChannel(channel);
     appSub.remove();
     clearInterval(expireTimer);

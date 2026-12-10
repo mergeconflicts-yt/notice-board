@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { friendlyMessage, getMyBoards } from '../lib/api';
+import { readBoardsCache, writeBoardsCache } from '../lib/boardCache';
 import { useSession } from '../store/session';
 import { Board } from '../types';
 
@@ -12,32 +13,49 @@ export function useMyBoards() {
   const [boards, setBoards] = useState<Board[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** True once a network list attempt has finished (success or failure). */
+  const [refreshed, setRefreshed] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      setBoards(await getMyBoards());
+      const next = await getMyBoards();
+      setBoards(next);
       setError(null);
+      void writeBoardsCache(userId, next);
     } catch (e) {
       setError(friendlyMessage(e));
     } finally {
       setLoading(false);
+      setRefreshed(true);
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     // Don't query before there's a session to query with.
     if (status !== 'ready' || !userId) return;
     let alive = true;
     void (async () => {
+      // Show the last list immediately; a server outage then leaves the
+      // fridges tappable (their notes come from the per-board snapshot).
+      const cached = await readBoardsCache(userId);
+      if (!alive) return;
+      if (cached && cached.length > 0) {
+        setBoards(cached);
+        setLoading(false);
+      }
       try {
         const next = await getMyBoards();
         if (!alive) return;
         setBoards(next);
         setError(null);
+        void writeBoardsCache(userId, next);
       } catch (e) {
         if (alive) setError(friendlyMessage(e));
       } finally {
-        if (alive) setLoading(false);
+        if (alive) {
+          setLoading(false);
+          setRefreshed(true);
+        }
       }
     })();
     return () => {
@@ -58,5 +76,5 @@ export function useMyBoards() {
     }, [status, userId, load]),
   );
 
-  return { boards, loading, error, reload };
+  return { boards, loading, error, refreshed, reload };
 }

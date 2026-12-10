@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { getPaperOptions } from '../lib/api';
+import { readPapersCache, writePapersCache } from '../lib/paperCache';
 import { colors } from '../theme';
+import { useSession } from './session';
 import type { PaperOption } from '../types';
 
 /**
@@ -26,11 +28,20 @@ export const usePapers = create<PapersState>((set, get) => ({
     const state = get();
     if (state.boardId === boardId && state.loading) return;
     if (state.boardId === boardId && Date.now() - state.loadedAt < maxAgeMs) return;
-    set({ boardId, loading: true });
+    const userId = useSession.getState().user?.id ?? null;
+    const switching = state.boardId !== boardId;
+    set({ boardId, loading: true, ...(switching ? { options: [], loadedAt: 0 } : {}) });
+    if (switching || state.options.length === 0) {
+      const cached = await readPapersCache(userId, boardId);
+      if (cached && get().boardId === boardId) {
+        set({ options: cached, loadedAt: Date.now(), loading: false });
+      }
+    }
     try {
       const options = await getPaperOptions(boardId);
       if (get().boardId === boardId) {
         set({ options, loadedAt: Date.now(), loading: false });
+        void writePapersCache(userId, boardId, options);
       }
     } catch {
       if (get().boardId === boardId) set({ loading: false });

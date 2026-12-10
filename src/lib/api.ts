@@ -280,7 +280,9 @@ function mapPack(row: any): Pack {
     name: row.name,
     blurb: row.blurb ?? null,
     priceLabel: row.price_label ?? null,
+    availableUntil: row.available_until ?? null,
     status: row.status,
+    spec: (row.spec && typeof row.spec === 'object' ? row.spec : {}) as PackSpec,
   };
 }
 
@@ -421,7 +423,7 @@ export async function getPacks(): Promise<Pack[]> {
 export async function getPaperOptions(boardId: string): Promise<PaperOption[]> {
   const { data, error } = await supabase
     .from('pack_catalog')
-    .select('id, name, spec, sort')
+    .select('id, name, spec, sort, price_label')
     // Retired packs stay available to owners and their boards; RLS decides
     // which rows the caller can actually read. Drafts stay out of the picker.
     .in('status', ['live', 'retired'])
@@ -454,6 +456,7 @@ export async function getPaperOptions(boardId: string): Promise<PaperOption[]> {
         header: typeof paper.header === 'string' ? paper.header : undefined,
         holders: holderStylesForSpec(row.spec),
         fastener: typeof paper.fastener === 'string' ? paper.fastener : undefined,
+        priceLabel: typeof row.price_label === 'string' ? row.price_label : null,
         available: usable[index] === true,
       });
     });

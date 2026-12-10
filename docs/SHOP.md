@@ -167,7 +167,7 @@ A category is visible when it passes rules 1, 2 and 4, and it has at least 1 vis
   ],
   "packs": [
     {
-      "id": "football", "categoryId": "dad", "kind": "theme", "name": "Matchday football",
+      "id": "football", "categoryId": "dad", "kind": "theme", "name": "Matchday",
       "storeProductId": "…", "saleStoreProductId": null, "saleUntil": null, "saleLabel": null,
       "priceLabel": "$1.99", "availableUntil": null, "badgeText": null,
       "cardArt": ["fb_jersey", "fb_ball"], "cardBg": "#DDEFD9", "cardTag": "Sport",
@@ -258,7 +258,7 @@ A category is visible when it passes rules 1, 2 and 4, and it has at least 1 vis
 5. A pack with `min_renderer` higher than the app's renderer is hidden, and the Update the app line shows.
 6. The Restore button is visible in every state: loading, offline, empty and error.
 7. Accessibility:
-   - Every card has one accessibility label, for example: Matchday football, 15 items, $1.99.
+   - Every card has one accessibility label, for example: Matchday, 15 items, $1.99.
    - Every tap target is at least 48 × 48 pt.
    - Text grows with the system font size. At the largest sizes, the 2-column grid changes to 1 column.
 8. `npx expo lint`, `npx tsc --noEmit`, the unit tests and the pgTAP tests all pass.

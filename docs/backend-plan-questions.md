@@ -458,9 +458,13 @@ implemented slightly differently. Appended as work proceeds.
     paper as a chip (swatch + pack name + chevron; starter colours keep the
     colour name), defaulting to the starter plain Canary sheet. Next to it are
     that paper's pack variants (or the seven starter colours when the paper is
-    plain), tappable directly like the old colour dots. Tapping the chip opens the grouped picker (`Plain` plus one
-    section per live, board-usable pack); choosing a paper or plain colour closes
-    the picker and returns to the editor (the header X closes without a change).
+    plain), tappable directly like the old colour dots. Tapping the chip opens
+    the grouped picker (`Plain` plus one section per live pack, not just the
+    usable ones): owned packs select normally, while unowned packs carry a star
+    and a `Get for <price>` button and their paper thumbnails open the pack
+    detail. Papers wrap in rows — the picker has no horizontal scroll. Choosing
+    a paper or plain colour closes the picker and returns to the editor (the
+    header X closes without a change).
     Plain choices set the existing
     item colour; pack choices store `paper_style` as a composite
     `<pack_id>:<paper_id>` because paper ids such as `canary` repeat across
@@ -488,11 +492,11 @@ implemented slightly differently. Appended as work proceeds.
 
 53. **Four design packs built plus the featured bundle.** Diwali (6 magnets:
     clay diya, marigold, paper lantern, rangoli, sparkler, ladoo tray),
-    Christmas morning (8: tree, wrapped gift, candy cane, gingerbread,
+    Christmas (8: tree, wrapped gift, candy cane, gingerbread,
     stocking, bauble, holly, jingle bells), New Year countdown (7: party hat,
     midnight clock, balloon, confetti popper, party blower, NEW YEAR badge,
     HAPPY NEW YEAR word magnet with one colour per letter) and Matchday
-    football (10: ball, shirt, whistle, scarf, foam finger, ticket, boot,
+    (10: ball, shirt, whistle, scarf, foam finger, ticket, boot,
     trophy, cap, pennant). Each has a door finish and three papers in
     `pack_catalog.spec`; the art follows the resin guide (original SVG, one
     top-left light, shared gradients, no brands or crests). Baked to
@@ -585,3 +589,30 @@ implemented slightly differently. Appended as work proceeds.
     (bundled from `cu_bow@3x` + its shadow in `assets/holders/`), and the
     pack's fastener row points at the same `cu_bow@3x.webp` path, so the note
     pin and the pack contents show one piece of art.
+
+58. **Offline board snapshots (2026-12-10).** A cold start with the server
+    down now paints the last notes instead of an empty fridge.
+    `src/lib/boardCache.ts` stores `board`, `members`, `items` and `entries`
+    per user + board in AsyncStorage. `useBoard` hydrates that snapshot before
+    the network request, writes it after a successful load, keeps it current
+    from a debounced store subscription (realtime edits, ticks, pins) and
+    clears it when a read proves access is gone. `useMyBoards` caches the board
+    list per user too, so home can still restore the remembered fridge and the
+    last-board restore no longer forgets the id when the list request fails.
+    Expired items are filtered on hydrate; photos already render from the on-disk
+    `photoCache`. Writes, papers and decoration positions still need the
+    server/pack catalogue; this pass is about keeping the notes readable.
+
+59. **Decorate tray is a pack browser (2026-12-10).** The tray opens with a
+    horizontal strip of pack icons (Recent first, then each pack with art).
+    `boardCanUse` decides which are owned; unbought paid packs get a star and
+    show a `Get for <price>` button that opens `/shop/<packId>`. The vertical
+    list contains every pack as its own section (Recent first when it has
+    items); scrolling through it naturally reaches the next pack, and tapping
+    a pack icon scrolls the list to that section (the strip's active icon
+    follows the visible section). Magnet cells sit directly on the sheet with
+    no per-item tile. Tapping an owned item places it as before. Tapping an
+    item from an unbought pack closes the tray and shows a temporary magnet on
+    the fridge inside a dashed outline with a yellow `Preview` pill, which
+    opens the pack detail — it is never written to `board_magnets`. The footer
+    shows the 24-magnet board limit.

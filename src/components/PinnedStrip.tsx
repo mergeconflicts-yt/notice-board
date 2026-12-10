@@ -3,7 +3,7 @@ import { Animated, View, Text, Pressable, StyleSheet, type ScrollViewInstance } 
 import { Image } from 'expo-image';
 import { ScrollView } from 'react-native-gesture-handler';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, doorSoft, fonts, noteColors } from '../theme';
+import { colors, fonts, noteColors } from '../theme';
 import { paperStyleFrom, usePaperOption } from '../store/papers';
 import type { BoardColor } from '../types';
 import { NotePaper } from './NotePaper';
@@ -92,9 +92,7 @@ export function PinnedStrip({
         setStripW(e.nativeEvent.layout.width);
       }}
     >
-      {items.length === 0 ? (
-        <Text style={[styles.hint, { color: doorSoft(doorColor) }]}>Pin a note to keep it up here.</Text>
-      ) : (
+      {items.length === 0 ? null : (
         <ScrollView
           ref={scrollRef}
           horizontal
@@ -272,14 +270,6 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
     bottom: 0,
-  },
-  hint: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    fontFamily: fonts.ui.regular,
-    fontSize: 13,
-    color: colors.inkSoft,
-    opacity: 0.8,
   },
   photoCard: {
     flex: 1,

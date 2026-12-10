@@ -52,6 +52,49 @@ type SessionState = {
  *  silently becomes a brand-new anonymous user. Written on every successful
  *  session, cleared only by an explicit Sign out / Delete account. */
 const MARKER = 'notice.lastUserId';
+/** Full last profile, so a cold launch with no server can still draw the
+ *  cached boards and the account's own name without minting a new identity. */
+const CACHED_USER = 'notice.lastUserProfile';
+
+async function readCachedUser(): Promise<User | null> {
+  try {
+    const raw = await AsyncStorage.getItem(CACHED_USER);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<User>;
+    if (
+      !parsed ||
+      typeof parsed.id !== 'string' ||
+      typeof parsed.displayName !== 'string'
+    ) {
+      return null;
+    }
+    return {
+      id: parsed.id,
+      displayName: parsed.displayName,
+      avatarPath: typeof parsed.avatarPath === 'string' ? parsed.avatarPath : null,
+      createdAt: typeof parsed.createdAt === 'string' ? parsed.createdAt : new Date().toISOString(),
+      isAnonymous: parsed.isAnonymous === true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function writeCachedUser(user: User): Promise<void> {
+  try {
+    await AsyncStorage.setItem(CACHED_USER, JSON.stringify(user));
+  } catch {
+    // Best-effort offline profile only.
+  }
+}
+
+async function clearCachedUser(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(CACHED_USER);
+  } catch {
+    // Nothing to clear.
+  }
+}
 
 // Offline auto-retry with backoff (2s → 4s → … capped at 30s).
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -166,6 +209,14 @@ async function runInit(
   if (manual) resetRetry();
   else clearRetry();
   set({ status: 'loading', error: null });
+  const restoreCachedUser = async (): Promise<boolean> => {
+    const cached = await readCachedUser();
+    if (!cached) return false;
+    // The server is unreachable but the identity is known: let the app open
+    // its cached boards instead of parking on the offline gate.
+    set({ user: cached, status: 'ready', error: null });
+    return true;
+  };
   try {
     // Capture BEFORE getUser(): a failed refresh makes Supabase delete the
     // stored session, so checking afterwards would find nothing.
@@ -179,6 +230,7 @@ async function runInit(
       const marker = await readMarker();
       if (stored || marker) {
         if (stored && isRetryable(userError)) {
+          if (await restoreCachedUser()) return;
           set({ status: 'offline', error: 'Can\'t reach the fridge. Check your connection.' });
           scheduleRetry();
           return;
@@ -225,6 +277,7 @@ async function runInit(
     });
   } catch (e) {
     if (isRetryable(e)) {
+      if (await restoreCachedUser()) return;
       set({ status: 'offline', error: 'Can\'t reach the fridge. Check your connection.' });
       scheduleRetry();
     } else {
@@ -346,6 +399,7 @@ export const useSession = create<SessionState>((set) => ({
       // sign-out must leave the stored identity for the next launch to offer
       // (rather than silently mint a new user).
       await clearMarker();
+      await clearCachedUser();
       await forgetBoard();
       // Drop every cached board store so the next account starts clean.
       resetAllBoardStores();
@@ -370,6 +424,7 @@ export const useSession = create<SessionState>((set) => ({
     try {
       await supabase.auth.signOut({ scope: 'local' });
       await clearMarker();
+      await clearCachedUser();
       await forgetBoard();
       resetAllBoardStores();
       await clearPhotoCache();
@@ -385,6 +440,7 @@ export const useSession = create<SessionState>((set) => ({
       await apiDeleteAccount();
       // The account is gone: clear the marker so init() starts a fresh identity.
       await clearMarker();
+      await clearCachedUser();
       await forgetBoard();
       resetAllBoardStores();
       await clearPhotoCache();
@@ -393,6 +449,12 @@ export const useSession = create<SessionState>((set) => ({
     }
   },
 }));
+
+// Persist every profile change (init, sign-in, rename, avatar) for the
+// offline cold-start path.
+useSession.subscribe((state, prev) => {
+  if (state.user && state.user !== prev.user) void writeCachedUser(state.user);
+});
 
 // Keep the store in sync with the auth library. Registered once. A session
 // removed by a failed refresh (SIGNED_OUT we didn't initiate) must NOT become a
@@ -419,8 +481,9 @@ supabase.auth.onAuthStateChange((event, session) => {
     return;
   }
   if (event === 'SIGNED_OUT') {
-    // Never let a cached board survive a session ending, even one we didn't
-    // initiate (a failed refresh).
+    // Never let a cached profile or board survive a session ending, even one
+    // we didn't initiate (a failed refresh).
+    void clearCachedUser();
     resetAllBoardStores();
     if (intentionalSignOut) {
       intentionalSignOut = false;

@@ -33,6 +33,9 @@ type Props = {
   /** Draw a default 4:3 photo frame when a sample photo has no image yet, so
    *  the sample paper measures like a real photo note. */
   photoPlaceholder?: boolean;
+  /** Use the photo's full intrinsic aspect instead of the board's 2:3–16:9
+   *  clamp (the note viewer enlarges it). */
+  photoFullSize?: boolean;
   /** Pack paper palette override (shop paper previews). */
   paperStyle?: { bg?: string; ink?: string; edge?: string; texture?: string; header?: string } | null;
   /** The pack's note holder style (round magnet, gingham tape, clip, hazard). */
@@ -278,6 +281,7 @@ export function NotePaper({
   paperStyle,
   holderStyle = 'magnet',
   photoPlaceholder = false,
+  photoFullSize = false,
 }: Props) {
   const variant = paperVariantFor(item.type);
   const basePalette = noteColors[item.color];
@@ -303,7 +307,9 @@ export function NotePaper({
   const imgAspect = photoUrl ? aspects[photoUrl] : undefined;
   const aspect =
     imgAspect && Number.isFinite(imgAspect) && imgAspect > 0
-      ? Math.min(16 / 9, Math.max(2 / 3, imgAspect))
+      ? photoFullSize
+        ? Math.min(4, Math.max(1 / 4, imgAspect))
+        : Math.min(16 / 9, Math.max(2 / 3, imgAspect))
       : 4 / 3;
   const cardBg = paperStyle ? palette.bg : item.color === 'paper' ? colors.paper : palette.bg;
   const borderColor = paperStyle

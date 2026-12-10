@@ -87,18 +87,17 @@ export function formatEventTime(iso: string): string {
   return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
 
-/** Relative posted time for card attribution: "20 min", "1 h", "Yesterday". */
+/** Compact relative posted time: "50m ago", "1h ago", "1d ago", "43d ago". */
 export function timeAgo(iso: string | null): string | null {
   if (!iso) return null;
   const ms = Date.now() - new Date(iso).getTime();
   if (Number.isNaN(ms)) return null;
   const min = Math.floor(ms / 60000);
   if (min < 1) return 'Just now';
-  if (min < 60) return `${min} min`;
+  if (min < 60) return `${min}m ago`;
   const h = Math.floor(min / 60);
-  if (h < 24) return `${h} h`;
-  if (h < 48) return 'Yesterday';
-  return `${Math.floor(h / 24)} days`;
+  if (h < 24) return `${h}h ago`;
+  return `${Math.floor(h / 24)}d ago`;
 }
 
 /** Calendar-block parts + relative day word for a date ticket. */

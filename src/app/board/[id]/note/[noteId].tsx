@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, ActivityIndicator, Alert, Animated, useWindowDimensions } from 'react-native';
+import {
+  View,
+  Text,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  ActivityIndicator,
+  Alert,
+  Animated,
+  useWindowDimensions,
+} from 'react-native';
 import { BlurView } from 'expo-blur';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,7 +26,6 @@ import { friendlyMessage, reportPost } from '../../../../lib/api';
 import { keepUntilLabel } from '../../../../utils/note';
 import { requestPinReveal } from '../../../../lib/pinReveal';
 
-const MAX_SCALE = 2.4;
 const CLOSE_SIZE = 40;
 const noop = () => {};
 
@@ -40,7 +49,6 @@ export default function ItemDetailScreen() {
   const prevExpiryRef = useRef<string | null>(null);
   const { width: screenW, height: screenH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const [noteH, setNoteH] = useState(0);
 
   const item = items.find((i) => i.id === noteId) ?? null;
   const itemEntries = entries.filter((e) => e.itemId === noteId);
@@ -59,6 +67,15 @@ export default function ItemDetailScreen() {
     ? (members.find((m) => m.userId === item?.doneBy)?.user.displayName ?? null)
     : null;
   const expiry = keepUntilLabel(item?.keepUntil ?? null);
+  // What happens to this post next: a date, a forever pin, or a list that
+  // leaves once everything is checked.
+  const lifetime =
+    expiry ??
+    (item?.pinned
+      ? 'Stays on the board'
+      : item?.type === 'list'
+        ? 'Leaves when it’s all done'
+        : null);
 
   // Pop the Leaves chip whenever the date actually moves (e.g. after Keep),
   // so the subtle text change is impossible to miss.
@@ -104,10 +121,14 @@ export default function ItemDetailScreen() {
   const canMarkDone = item.type === 'note' || item.type === 'date';
   const canKeepLonger = !item.pinned && item.type !== 'list';
 
-  const naturalW = Math.min(screenW - 48, 340);
-  const maxH = screenH - insets.top - insets.bottom - 140;
-  const scale = Math.min(naturalW / Math.max(naturalW, 1), noteH > 0 ? maxH / noteH : MAX_SCALE, MAX_SCALE);
-  const belowTop = noteH > 0 ? (noteH * (scale - 1)) / 2 + 12 : 12;
+  // Notes open at the board's exact column width so they match the fridge.
+  // A photo note is the exception: give the picture the room to be enlarged,
+  // preserving its own aspect ratio.
+  const boardNoteW = Math.round(0.45 * Math.max(0, screenW - 28));
+  const noteW =
+    item.type === 'photo' ? Math.round(Math.min(screenW - 48, 560)) : boardNoteW;
+  const maxH = screenH - insets.top - insets.bottom - 180;
+  const belowTop = 12;
 
   const handleEdit = async (draft: NoteDraft) => {
     if (!isCreator) return;
@@ -185,45 +206,41 @@ export default function ItemDetailScreen() {
     <Pressable style={styles.container} onPress={() => router.back()}>
       <BlurView intensity={20} tint="default" pointerEvents="none" style={StyleSheet.absoluteFill} />
       <View style={styles.center}>
-        <Pressable onPress={noop}>
-          <View
-            style={{ width: naturalW, transform: [{ scale }] }}
-            onLayout={(e) => setNoteH(e.nativeEvent.layout.height)}
+        <Pressable onPress={noop} style={{ width: noteW }}>
+          <ScrollView
+            style={{ maxHeight: maxH }}
+            contentContainerStyle={styles.noteScrollContent}
+            showsVerticalScrollIndicator={false}
+            bounces={false}
           >
-            <NotePaper
-              item={item}
-              large
-              showAllEntries
-              entries={itemEntries}
-              photoUrl={photoUrl}
-              paperStyle={paperStyleFrom(paperOption)}
-              onToggleEntry={item.type === 'list' ? toggleEntry : undefined}
-            />
-          </View>
-          {/* Straddles the note's top-right corner. The note is shrunk with a
-              centered scale transform (layout stays unscaled), so the visual
-              corner is inset from the layout corner by the scaled-down margin. */}
-          {noteH > 0 ? (
-            <Pressable
-              onPress={() => router.back()}
-              hitSlop={8}
-              style={[
-                styles.closeBtn,
-                {
-                  left: (naturalW * (1 + scale)) / 2 - CLOSE_SIZE / 2,
-                  top: (noteH * (1 - scale)) / 2 - CLOSE_SIZE / 2,
-                },
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Close"
-              testID="close-viewer"
-            >
-              <MaterialCommunityIcons name="close" size={22} color={colors.ink} />
-            </Pressable>
-          ) : null}
+            <View style={{ width: noteW }}>
+              <NotePaper
+                item={item}
+                showAllEntries
+                entries={itemEntries}
+                photoUrl={photoUrl}
+                photoFullSize={item.type === 'photo'}
+                paperStyle={paperStyleFrom(paperOption)}
+                onToggleEntry={item.type === 'list' ? toggleEntry : undefined}
+              />
+            </View>
+          </ScrollView>
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={8}
+            style={[
+              styles.closeBtn,
+              { left: noteW - CLOSE_SIZE / 2, top: -CLOSE_SIZE / 2 },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            testID="close-viewer"
+          >
+            <MaterialCommunityIcons name="close" size={22} color={colors.ink} />
+          </Pressable>
         </Pressable>
 
-        {done || expiry ? (
+        {done || lifetime ? (
           <View style={[styles.metaRow, { marginTop: belowTop }]}>
             {done ? (
               <View style={[styles.chip, styles.doneChip]}>
@@ -233,7 +250,7 @@ export default function ItemDetailScreen() {
                 </Text>
               </View>
             ) : null}
-            {expiry ? (
+            {lifetime ? (
               <Animated.View
                 style={[
                   styles.chip,
@@ -251,11 +268,13 @@ export default function ItemDetailScreen() {
                 ]}
               >
                 <MaterialCommunityIcons
-                  name="clock-outline"
+                  name={item.pinned ? 'pin-outline' : 'clock-outline'}
                   size={14}
                   color={expiryFlash ? colors.accentDeep : colors.inkSoft}
                 />
-                <Text style={[styles.chipText, expiryFlash && styles.chipTextFlash]}>{expiry}</Text>
+                <Text style={[styles.chipText, expiryFlash && styles.chipTextFlash]}>
+                  {lifetime}
+                </Text>
               </Animated.View>
             ) : null}
           </View>
@@ -388,6 +407,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.backdrop,
   },
   center: { alignItems: 'center', justifyContent: 'center' },
+  noteScrollContent: { alignItems: 'center' },
   closeBtn: {
     position: 'absolute',
     alignItems: 'center',

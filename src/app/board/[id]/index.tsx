@@ -6,6 +6,7 @@ import {
   StyleSheet,
   ActivityIndicator,
   AppState,
+  useWindowDimensions,
   type ViewInstance,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -19,7 +20,8 @@ import { FridgeDoor } from '../../../components/FridgeDoor';
 import { MemberDot } from '../../../components/MemberDot';
 import { AddNoteSheet, NoteDraft } from '../../../components/AddNoteSheet';
 import { BoardSwitcher } from '../../../components/BoardSwitcher';
-import { MagnetLayer } from '../../../components/MagnetLayer';
+import { MagnetLayer, MAGNET_SIZE } from '../../../components/MagnetLayer';
+import { MagnetArt } from '../../../components/MagnetArt';
 import { DecorationsTray } from '../../../components/DecorationsTray';
 import { useBoard, randomId } from '../../../hooks/useBoard';
 import { useDecorations } from '../../../hooks/useDecorations';
@@ -89,6 +91,18 @@ export default function BoardScreen() {
   const [decorateMode, setDecorateMode] = useState(false);
   const [trayOpen, setTrayOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [magnetPreview, setMagnetPreview] = useState<{
+    artId: string;
+    packId: string;
+  } | null>(null);
+  const { width: screenW } = useWindowDimensions();
+
+  // A pack item preview is a temporary look, not a placement.
+  useEffect(() => {
+    if (!magnetPreview) return;
+    const timer = setTimeout(() => setMagnetPreview(null), 8000);
+    return () => clearTimeout(timer);
+  }, [magnetPreview]);
   // Width of the empty main door, so door-anchored magnets still render when
   // there are no notes (and therefore no BoardSection canvas).
   const [emptyDoorW, setEmptyDoorW] = useState(0);
@@ -534,6 +548,13 @@ export default function BoardScreen() {
     setSheetOpen(false);
   };
 
+  const previewArt = magnetPreview
+    ? decorations.art.find((art) => art.artId === magnetPreview.artId) ?? null
+    : null;
+  const previewSize = Math.round(
+    MAGNET_SIZE * (Math.max(0, screenW - 28) / REF_W),
+  );
+
   if (loading && !board) {
     return (
       <View style={[styles.safe, { backgroundColor: colors.background }]}>
@@ -621,9 +642,21 @@ export default function BoardScreen() {
                 <MemberDot seed={me?.id ?? 'me'} name={me?.displayName ?? 'Someone'} size={36} />
               </Pressable>
             </View>
-            <Text style={[styles.tagline, { color: doorSoft(board.color) }]}>📌 Always here</Text>
-
-            {error ? <Text style={styles.banner}>{error}</Text> : null}
+            <View style={styles.taglineRow}>
+              <Text
+                style={[styles.tagline, { color: doorSoft(board.color) }]}
+                numberOfLines={1}
+              >
+                📌 Pin here forever
+              </Text>
+              {error ? (
+                <Text style={styles.taglineStatus} numberOfLines={1}>
+                  {error.startsWith('Offline')
+                    ? '☁️ Offline · saved notes'
+                    : `⚠️ ${error}`}
+                </Text>
+              ) : null}
+            </View>
 
             <PinnedStrip
               items={pinnedItems}
@@ -789,6 +822,40 @@ export default function BoardScreen() {
         </View>
       ) : null}
 
+      {magnetPreview && previewArt ? (
+        <View
+          pointerEvents="box-none"
+          style={[styles.previewOverlay, { paddingTop: insets.top + 110 }]}
+        >
+          <View style={styles.previewBox}>
+            <View
+              style={[
+                styles.previewDashed,
+                {
+                  width: previewSize + 24,
+                  height: previewSize + 24,
+                  borderColor: doorInk(board.color),
+                },
+              ]}
+            >
+              <MagnetArt art={previewArt} size={previewSize} />
+            </View>
+            <Pressable
+              onPress={() => {
+                const packId = magnetPreview.packId;
+                setMagnetPreview(null);
+                router.push(`/shop/${packId}?boardId=${boardId}`);
+              }}
+              style={styles.previewPill}
+              accessibilityRole="button"
+              accessibilityLabel="Preview pack details"
+            >
+              <Text style={styles.previewPillText}>Preview</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
       <AddNoteSheet
         visible={sheetOpen}
         boardId={boardId}
@@ -803,8 +870,19 @@ export default function BoardScreen() {
       />
       <DecorationsTray
         visible={trayOpen && decorateMode}
+        boardId={boardId}
         art={decorations.art}
         onPlace={handlePlaceMagnet}
+        onPreview={(artId, packId) => {
+          setMagnetPreview({ artId, packId });
+          setTrayOpen(false);
+          setDecorateMode(false);
+        }}
+        onOpenPack={(packId) => {
+          setTrayOpen(false);
+          setDecorateMode(false);
+          router.push(`/shop/${packId}?boardId=${boardId}`);
+        }}
         onOpenShop={() => router.push(`/shop?boardId=${boardId}`)}
         onClose={() => {
           setTrayOpen(false);
@@ -856,20 +934,31 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 1,
   },
-  tagline: {
-    fontFamily: fonts.ui.regular,
-    fontSize: 13,
-    color: colors.inkSoft,
+  taglineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: 8,
     marginTop: 2,
     marginBottom: 6,
     paddingHorizontal: 16,
   },
-  banner: {
-    fontFamily: fonts.ui.semibold,
+  tagline: {
+    flexShrink: 1,
+    fontFamily: fonts.ui.regular,
     fontSize: 13,
-    color: colors.danger,
-    textAlign: 'center',
-    paddingBottom: 4,
+    color: colors.inkSoft,
+  },
+  taglineStatus: {
+    flexShrink: 1,
+    backgroundColor: colors.brandYellow,
+    borderRadius: 999,
+    overflow: 'hidden',
+    paddingHorizontal: 10,
+    fontFamily: fonts.ui.extraBold,
+    fontSize: 11,
+    lineHeight: 17,
+    color: colors.pineDeep,
   },
   sections: { flex: 1 },
   pinnedSection: { flex: PINNED_FLEX },
@@ -944,4 +1033,38 @@ const styles = StyleSheet.create({
   missingBtnText: { fontFamily: fonts.ui.bold, color: colors.background },
   missingBack: { marginTop: 12, paddingVertical: 8 },
   missingBackText: { fontFamily: fonts.ui.semibold, fontSize: 14, color: colors.inkSoft },
+  previewOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    zIndex: 8,
+  },
+  previewBox: { alignItems: 'center' },
+  previewDashed: {
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 20,
+  },
+  previewPill: {
+    marginTop: 8,
+    backgroundColor: colors.brandYellow,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    shadowColor: colors.black,
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
+  previewPillText: {
+    fontFamily: fonts.ui.extraBold,
+    fontSize: 13,
+    color: colors.ink,
+  },
 });

@@ -17,9 +17,13 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { DateTimePopup } from './DateTimePopup';
 import { PaperTexture } from './NotePaper';
+import { PaperPreviewModal } from './shop/PaperPreviewModal';
+import { pickHolder } from '../utils/holders';
 import { colors, fonts, noteColorNames, noteColors, noteColorKeys } from '../theme';
 import { usePapers } from '../store/papers';
 import { ItemColor, ItemType, ItemWithAuthor, PaperOption } from '../types';
@@ -149,6 +153,7 @@ export function AddNoteSheet({
   const [keepExtra, setKeepExtra] = useState(0);
   const [paperKey, setPaperKey] = useState<string | null>(null);
   const [paperOpen, setPaperOpen] = useState(false);
+  const [paperPreview, setPaperPreview] = useState<PaperOption | null>(null);
   const paperOptions = usePapers((s) => s.options);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerMode, setPickerMode] = useState<'date' | 'time'>('date');
@@ -216,28 +221,35 @@ export function AddNoteSheet({
     if (visible) void usePapers.getState().load(boardId);
   }, [visible, boardId]);
 
-  const availablePapers = useMemo(
-    () => paperOptions.filter((option) => option.available),
-    [paperOptions],
-  );
   const currentPaper = useMemo(
     () => (paperKey ? (paperOptions.find((option) => option.key === paperKey) ?? null) : null),
     [paperKey, paperOptions],
   );
   const packSections = useMemo(() => {
-    const map = new Map<string, { packId: string; packName: string; options: PaperOption[] }>();
-    availablePapers.forEach((option) => {
+    const map = new Map<
+      string,
+      {
+        packId: string;
+        packName: string;
+        priceLabel: string | null;
+        premium: boolean;
+        options: PaperOption[];
+      }
+    >();
+    paperOptions.forEach((option) => {
       const section = map.get(option.packId);
       if (section) section.options.push(option);
       else
         map.set(option.packId, {
           packId: option.packId,
           packName: option.packName,
+          priceLabel: option.priceLabel,
+          premium: !option.available,
           options: [option],
         });
     });
     return [...map.values()];
-  }, [availablePapers]);
+  }, [paperOptions]);
   // The variants shown next to the chip: the current paper's pack, or the
   // starter colour set when the paper is plain.
   const activePackPapers = useMemo(() => {
@@ -406,6 +418,7 @@ export function AddNoteSheet({
   };
 
   const closePaperPicker = () => {
+    setPaperPreview(null);
     setPaperOpen(false);
     setTimeout(focusPrimaryField, 120);
   };
@@ -413,6 +426,11 @@ export function AddNoteSheet({
   const pickPaper = (option: PaperOption) => {
     setPaperKey(option.key);
     closePaperPicker();
+  };
+  const openPack = (packId: string) => {
+    setPaperOpen(false);
+    onClose();
+    router.push(`/shop/${packId}?boardId=${boardId}`);
   };
   const pickPlain = (next: ItemColor) => {
     setColor(next);
@@ -566,12 +584,22 @@ export function AddNoteSheet({
         style={styles.backdrop}
       >
         <Pressable style={styles.scrim} onPress={onClose} />
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, paperOpen && styles.sheetPaper]}>
+          {paperOpen ? (
+            <LinearGradient
+              colors={[colors.pine, colors.pineDeep]}
+              start={{ x: 0.15, y: 0 }}
+              end={{ x: 0.9, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+          ) : null}
           <View style={styles.header}>
             <Pressable hitSlop={12} onPress={onClose} style={styles.cancelBtn}>
-              <Text style={styles.cancelText}>Cancel</Text>
+              <Text style={[styles.cancelText, paperOpen && styles.paperText]}>Cancel</Text>
             </Pressable>
-            <Text style={styles.title}>{editing ? 'Edit' : 'Add to fridge'}</Text>
+            <Text style={[styles.title, paperOpen && styles.paperText]}>
+              {editing ? 'Edit' : 'Add to fridge'}
+            </Text>
             <View style={styles.headerSpacer} />
           </View>
 
@@ -583,15 +611,36 @@ export function AddNoteSheet({
                   <Pressable
                     key={t.id}
                     onPress={() => selectTab(t.id)}
-                    style={[styles.tab, pillRest, active && pillActive]}
+                    style={[
+                      styles.tab,
+                      pillRest,
+                      active && pillActive,
+                      paperOpen && active && styles.tabPaperActive,
+                    ]}
                     testID={`tab-${t.id}`}
                   >
                     <MaterialCommunityIcons
                       name={t.icon}
                       size={20}
-                      color={active ? colors.onPine : colors.pine}
+                      color={
+                        paperOpen
+                          ? active
+                            ? colors.ink
+                            : colors.pine
+                          : active
+                            ? colors.onPine
+                            : colors.pine
+                      }
                     />
-                    <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{t.label}</Text>
+                    <Text
+                      style={[
+                        styles.tabLabel,
+                        active && styles.tabLabelActive,
+                        paperOpen && active && styles.tabLabelPaperActive,
+                      ]}
+                    >
+                      {t.label}
+                    </Text>
                   </Pressable>
                 );
               })}
@@ -608,7 +657,7 @@ export function AddNoteSheet({
                 accessibilityRole="button"
                 accessibilityLabel="Close paper picker"
               >
-                <MaterialCommunityIcons name="close" size={20} color={colors.ink} />
+                <MaterialCommunityIcons name="close" size={20} color={colors.onPine} />
               </Pressable>
             </View>
           ) : null}
@@ -627,11 +676,7 @@ export function AddNoteSheet({
             {paperOpen ? (
               <View style={styles.paperPicker}>
                 <Text style={styles.paperSection}>Plain</Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.paperRow}
-                >
+                <View style={styles.paperWrap}>
                   {noteColorKeys.map((key) => (
                     <Pressable
                       key={key}
@@ -646,35 +691,74 @@ export function AddNoteSheet({
                       <PaperThumb option={null} color={key} size={60} />
                     </Pressable>
                   ))}
-                </ScrollView>
+                </View>
 
                 {packSections.map((section) => (
                   <View key={section.packId}>
-                    <Text style={styles.paperSection}>{section.packName}</Text>
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={styles.paperRow}
-                    >
+                    <View style={styles.paperSectionRow}>
+                      <Text style={styles.paperSection} numberOfLines={1}>
+                        {section.packName}
+                      </Text>
+                      {section.premium ? (
+                        <View style={styles.paperPremiumStar}>
+                          <MaterialCommunityIcons
+                            name="star"
+                            size={9}
+                            color={colors.ink}
+                          />
+                        </View>
+                      ) : null}
+                      <View style={{ flex: 1 }} />
+                      {section.premium ? (
+                        <Pressable
+                          onPress={() => openPack(section.packId)}
+                          style={styles.paperGet}
+                          accessibilityRole="button"
+                          accessibilityLabel={`See ${section.packName} pack details`}
+                        >
+                          <Text style={styles.paperGetText}>
+                            Get for {section.priceLabel ?? 'pack'}
+                          </Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                    <View style={styles.paperWrap}>
                       {section.options.map((option) => (
                         <Pressable
                           key={option.key}
-                          onPress={() => pickPaper(option)}
+                          onPress={() =>
+                            section.premium
+                              ? setPaperPreview(option)
+                              : pickPaper(option)
+                          }
                           accessibilityRole="button"
-                          accessibilityLabel={`${option.name} paper`}
+                          accessibilityLabel={
+                            section.premium
+                              ? `Preview ${option.name} paper in ${section.packName}`
+                              : `${option.name} paper`
+                          }
                           style={[
                             styles.paperChoice,
                             paperKey === option.key && styles.paperChoiceSelected,
                           ]}
                         >
                           <PaperThumb option={option} color={color} size={60} />
+                          {section.premium ? (
+                            <View style={styles.paperItemStar}>
+                              <MaterialCommunityIcons
+                                name="star"
+                                size={8}
+                                color={colors.ink}
+                              />
+                            </View>
+                          ) : null}
                         </Pressable>
                       ))}
-                    </ScrollView>
+                    </View>
                   </View>
                 ))}
 
-                {availablePapers.length === 0 ? (
+                {paperOptions.length === 0 ? (
                   <Text style={styles.paperEmpty}>No pack papers available yet.</Text>
                 ) : null}
               </View>
@@ -981,6 +1065,26 @@ export function AddNoteSheet({
             </View>
           )}
         </View>
+
+        {paperPreview ? (
+          <PaperPreviewModal
+            overlay
+            visible
+            name={paperPreview.name}
+            paper={{
+              bg: paperPreview.bg,
+              ink: paperPreview.ink,
+              texture: paperPreview.texture,
+              header: paperPreview.header,
+            }}
+            holderStyle={pickHolder(
+              paperPreview.holders,
+              paperPreview.key,
+              paperPreview.fastener,
+            )}
+            onClose={() => setPaperPreview(null)}
+          />
+        ) : null}
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -1042,6 +1146,11 @@ const styles = StyleSheet.create({
     paddingBottom: Platform.OS === 'ios' ? 22 : 14,
     maxHeight: '92%',
   },
+  sheetPaper: {
+    backgroundColor: colors.pine,
+    overflow: 'hidden',
+  },
+  paperText: { color: colors.onPine },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1073,6 +1182,8 @@ const styles = StyleSheet.create({
   tabActive: { backgroundColor: colors.pine, borderColor: colors.pine },
   tabLabel: { fontFamily: fonts.ui.semibold, fontSize: 15, color: colors.pine },
   tabLabelActive: { color: colors.onPine },
+  tabPaperActive: { backgroundColor: colors.brandYellow, borderColor: colors.brandYellow },
+  tabLabelPaperActive: { color: colors.ink },
   // Takes the space left by the header/tabs/dots/actions inside the
   // maxHeight-capped sheet and scrolls, so no field can end up underneath the
   // colour row or keyboard.
@@ -1126,7 +1237,7 @@ const styles = StyleSheet.create({
   paperPickerTitle: {
     fontFamily: fonts.ui.extraBold,
     fontSize: 18,
-    color: colors.ink,
+    color: colors.onPine,
   },
   paperClose: {
     width: 36,
@@ -1136,10 +1247,43 @@ const styles = StyleSheet.create({
   },
   paperPicker: { paddingBottom: 4 },
   paperSection: {
-    marginTop: 10,
-    marginBottom: 8,
+    flexShrink: 1,
     fontFamily: fonts.ui.extraBold,
     fontSize: 16,
+    color: colors.onPine,
+  },
+  paperSectionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 12,
+    marginBottom: 8,
+  },
+  paperWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingBottom: 2,
+  },
+  paperPremiumStar: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: colors.brandYellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  paperGet: {
+    minHeight: 30,
+    borderRadius: 999,
+    paddingHorizontal: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.brandYellow,
+  },
+  paperGetText: {
+    fontFamily: fonts.ui.extraBold,
+    fontSize: 11.5,
     color: colors.ink,
   },
   paperRow: { flexDirection: 'row', gap: 12, paddingRight: 8, paddingBottom: 2 },
@@ -1147,15 +1291,27 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
     fontFamily: fonts.ui.regular,
     fontSize: 14,
-    color: colors.inkSoft,
+    color: colors.onPineSoft,
   },
   paperChoice: {
     padding: 3,
     borderRadius: 9,
     borderWidth: 2.5,
     borderColor: 'transparent',
+    position: 'relative',
   },
-  paperChoiceSelected: { borderColor: colors.pine },
+  paperChoiceSelected: { borderColor: colors.brandYellow },
+  paperItemStar: {
+    position: 'absolute',
+    top: 1,
+    right: 1,
+    width: 15,
+    height: 15,
+    borderRadius: 8,
+    backgroundColor: colors.brandYellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   footerDivider: {
     height: 1,
     backgroundColor: colors.border,

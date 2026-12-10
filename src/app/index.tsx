@@ -20,7 +20,12 @@ export default function StartScreen() {
   const status = useSession((s) => s.status);
   const pathname = usePathname();
   const setDisplayName = useSession((s) => s.setDisplayName);
-  const { boards, loading: boardsLoading, error: boardsError } = useMyBoards();
+  const {
+    boards,
+    loading: boardsLoading,
+    error: boardsError,
+    refreshed: boardsRefreshed,
+  } = useMyBoards();
   const [identityFor, setIdentityFor] = useState<'join' | null>(null);
   const [identitySaving, setIdentitySaving] = useState(false);
   const [identityError, setIdentityError] = useState<string | null>(null);
@@ -58,11 +63,16 @@ export default function StartScreen() {
     void (async () => {
       const last = await recallBoard();
       if (!last) return;
-      if (boards.some((b) => b.id === last)) router.replace(`/board/${last}`);
-      // No longer one of theirs (left/deleted): stop re-reading it every launch.
-      else await forgetBoard();
+      if (boards.some((b) => b.id === last)) {
+        router.replace(`/board/${last}`);
+        return;
+      }
+      // The list failed (server unreachable): keep the remembered board for
+      // the next launch instead of treating the failure as "no longer a
+      // member". Only forget it after a completed successful list omits it.
+      if (boardsRefreshed && !boardsError) await forgetBoard();
     })();
-  }, [pathname, status, boardsLoading, boards]);
+  }, [pathname, status, boardsLoading, boards, boardsError, boardsRefreshed]);
 
   const dismissSavePrompt = () => {
     setShowSavePrompt(false);

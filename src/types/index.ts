@@ -113,6 +113,8 @@ export type PaperOption = {
   holders: HolderStyle[];
   /** Optional pin forced by this paper (spec.papers[].fastener). */
   fastener?: string;
+  /** Store price fallback for the pack, used by the premium picker row. */
+  priceLabel: string | null;
   /** False when this board cannot use the pack (kept for rendering old notes). */
   available: boolean;
 };
@@ -227,7 +229,9 @@ export type Pack = {
   name: string;
   blurb: string | null;
   priceLabel: string | null;
+  availableUntil: string | null;
   status: 'draft' | 'live' | 'retired';
+  spec: PackSpec;
 };
 
 /** Shop page catalogue (docs/SHOP.md). Data-only: no pack-specific UI code. */
@@ -276,6 +280,13 @@ export type ShopPack = {
   cardArt: ShopCardArt[];
   cardBg: string | null;
   cardTag: string | null;
+  /** Paper styles for the card's mini board preview. */
+  papers?: PackSpecPaper[];
+  /** Pins available to the mini preview (same resolver as the board). */
+  holder?: string;
+  holders?: string[];
+  /** Paper index per sample card, same layout as the detail preview. */
+  preview?: PackSpecPreview;
   itemCount: number;
   bundleOf: string[] | null;
   bundleItems: ShopBundleItem[];

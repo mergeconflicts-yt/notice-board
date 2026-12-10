@@ -1,26 +1,18 @@
 import { useState } from 'react';
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { colors, doorTints, fonts, noteColorKeys, noteColorNames, noteColors } from '../../theme';
 import { artSources } from '../../lib/packAssets';
 import { MemberDot } from '../MemberDot';
 import { MagnetArt } from '../MagnetArt';
-import { NotePaper, PaperTexture } from '../NotePaper';
+import { PaperTexture } from '../NotePaper';
 import { holderStylesForSpec, pickHolder } from '../Pin';
+import { PaperPreviewModal } from './PaperPreviewModal';
 import type {
   Board,
   BoardMember,
   ItemColor,
-  ItemWithAuthor,
   PackArt,
   PackDetailPack,
   PackSpecPaper,
@@ -33,37 +25,6 @@ function humanize(value: string): string {
   return value
     .replace(/[_-]+/g, ' ')
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
-function makePaperSample(color: ItemColor): ItemWithAuthor {
-  const now = new Date().toISOString();
-  return {
-    id: `paper-sample-${color}`,
-    boardId: 'sample',
-    type: 'note',
-    color,
-    paperStyle: null,
-    body: 'Groceries\nMilk · Bread · Coffee',
-    title: null,
-    eventAt: null,
-    place: null,
-    photoPath: null,
-    sharedFromApp: null,
-    sharedFromAuthor: null,
-    layout: null,
-    pinned: false,
-    keepUntil: null,
-    doneAt: null,
-    doneBy: null,
-    createdBy: 'sample-user',
-    updatedBy: null,
-    deletedAt: null,
-    deletedBy: null,
-    version: 1,
-    createdAt: now,
-    updatedAt: now,
-    author: null,
-  };
 }
 
 type Props = {
@@ -389,67 +350,18 @@ export function PackContents({ pack, art, board, members, owned }: Props) {
       </View>
     </View>
 
-    <Modal
+    <PaperPreviewModal
       visible={paperPreview !== null}
-      transparent
-      animationType="fade"
-      onRequestClose={() => setPaperPreview(null)}
-    >
-      <View style={styles.modalRoot}>
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={() => setPaperPreview(null)}
-          accessibilityRole="button"
-          accessibilityLabel="Close paper preview"
-        />
-        <View style={styles.modalCard} accessibilityViewIsModal>
-          <View style={styles.modalHead}>
-            <View style={styles.modalHeading}>
-              <Text style={styles.modalEyebrow}>PAPER PREVIEW</Text>
-              <Text style={styles.modalTitle}>
-                {paperPreview ? paperPreview.name : ''}
-              </Text>
-            </View>
-            <Pressable
-              onPress={() => setPaperPreview(null)}
-              style={styles.modalClose}
-              accessibilityRole="button"
-              accessibilityLabel="Close paper preview"
-            >
-              <MaterialCommunityIcons name="close" size={22} color={colors.ink} />
-            </Pressable>
-          </View>
-
-          {paperPreview ? (
-            <View style={styles.modalPaper}>
-              <NotePaper
-                item={makePaperSample(paperPreview.color ?? 'paper')}
-                holderStyle={pickHolder(
-                  holderStyles,
-                  paperPreview?.key ?? 'paper',
-                  paperPreview?.paper?.fastener,
-                )}
-                paperStyle={
-                  paperPreview.paper
-                    ? {
-                        bg: paperPreview.paper.bg,
-                        ink: paperPreview.paper.ink,
-                        edge: colors.paperEdge,
-                        texture: paperPreview.paper.texture,
-                        header: paperPreview.paper.header,
-                      }
-                    : null
-                }
-              />
-            </View>
-          ) : null}
-
-          <Text style={styles.modalHint}>
-            This is the paper as it appears on the fridge.
-          </Text>
-        </View>
-      </View>
-    </Modal>
+      name={paperPreview?.name ?? ''}
+      color={paperPreview?.color}
+      paper={paperPreview?.paper ?? null}
+      holderStyle={pickHolder(
+        holderStyles,
+        paperPreview?.key ?? 'paper',
+        paperPreview?.paper?.fastener,
+      )}
+      onClose={() => setPaperPreview(null)}
+    />
   </>
   );
 }
@@ -584,7 +496,6 @@ const styles = StyleSheet.create({
   fastenerRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   fastenerArt: {
     borderRadius: 18,
-    backgroundColor: colors.shop.tile,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -599,12 +510,9 @@ const styles = StyleSheet.create({
   tilePressed: { opacity: 0.72 },
   tileArt: {
     borderRadius: 18,
-    backgroundColor: colors.shop.tile,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.05)',
   },
   tileImage: { width: 54, height: 54 },
   tileMissing: {
@@ -640,50 +548,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     borderWidth: 1,
     borderColor: 'rgba(0,0,0,0.15)',
-  },
-  modalRoot: {
-    flex: 1,
-    backgroundColor: 'rgba(11, 45, 38, 0.55)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  modalCard: {
-    width: '100%',
-    maxWidth: 360,
-    backgroundColor: colors.background,
-    borderRadius: 24,
-    padding: 20,
-  },
-  modalHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  modalHeading: { flex: 1, gap: 2 },
-  modalEyebrow: {
-    fontFamily: fonts.ui.extraBold,
-    fontSize: 11,
-    letterSpacing: 1.2,
-    color: colors.inkSoft,
-  },
-  modalTitle: { fontFamily: fonts.hand.bold, fontSize: 28, color: colors.ink },
-  modalClose: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginTop: -8,
-    marginRight: -8,
-  },
-  modalPaper: { marginTop: 12 },
-  modalHint: {
-    marginTop: 12,
-    fontFamily: fonts.ui.regular,
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.inkSoft,
-    textAlign: 'center',
   },
   shareCard: {
     marginTop: 14,

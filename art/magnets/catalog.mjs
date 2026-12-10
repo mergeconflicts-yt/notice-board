@@ -25,9 +25,9 @@ export const PACKS = [
   { id: 'aesthetic', name: 'Aesthetic', kind: 'theme' },
   { id: 'dorm', name: 'Dorm life', kind: 'theme' },
   { id: 'diwali', name: 'Diwali', kind: 'theme' },
-  { id: 'christmas', name: 'Christmas morning', kind: 'theme' },
+  { id: 'christmas', name: 'Christmas', kind: 'theme' },
   { id: 'new_year', name: 'New Year countdown', kind: 'theme' },
-  { id: 'football', name: 'Matchday football', kind: 'theme' },
+  { id: 'football', name: 'Matchday', kind: 'theme' },
   { id: 'travel_in', name: 'India', kind: 'travel' },
   { id: 'travel_tw', name: 'Taiwan', kind: 'travel' },
   { id: 'travel_jp', name: 'Japan', kind: 'travel' },
@@ -1041,7 +1041,7 @@ const MAGNETS_ART = [
     `,
   },
 
-  // --- Christmas morning ---------------------------------------------------
+  // --- Christmas -----------------------------------------------------------
   {
     id: 'cm_tree',
     pack: 'christmas',
@@ -1366,7 +1366,7 @@ const MAGNETS_ART = [
     `,
   },
 
-  // --- Matchday football ---------------------------------------------------
+  // --- Matchday ------------------------------------------------------------
   {
     id: 'fb_ball',
     pack: 'football',

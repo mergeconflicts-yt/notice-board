@@ -14,6 +14,13 @@ import {
 } from '../lib/api';
 import { useToast } from '../store/toast';
 import { useSession } from '../store/session';
+import {
+  clearMagnetsCache,
+  readMagnetsCache,
+  readPackArtCache,
+  writeMagnetsCache,
+  writePackArtCache,
+} from '../lib/decorCache';
 import { createBoardStoreRegistry, registerBoardStoreReset } from '../lib/boardStores';
 import { Magnet, PackArt } from '../types';
 
@@ -74,16 +81,34 @@ function createDecorationsStore(boardId: string) {
       error: null,
 
       reload: async () => {
+        const userId = useSession.getState().user?.id ?? null;
+        // Paint cached magnets + pack art before the network answers.
+        if (get().art.length === 0) {
+          const cachedArt = await readPackArtCache();
+          if (cachedArt && get().art.length === 0) set({ art: cachedArt, loading: false });
+        }
+        if (get().magnets.length === 0) {
+          const cachedMagnets = await readMagnetsCache(userId, boardId);
+          if (cachedMagnets && get().magnets.length === 0) {
+            set({ magnets: cachedMagnets, loading: false });
+          }
+        }
         try {
           const [{ magnets }, art] = await Promise.all([
             getDecorations(boardId),
             loadArt().catch(() => [] as PackArt[]),
           ]);
-          set({ magnets, art, error: null });
+          // Art can fail independently; never replace cached art with [].
+          set({ magnets, art: art.length > 0 ? art : get().art, error: null });
+          void writeMagnetsCache(userId, boardId, magnets);
+          if (art.length > 0) void writePackArtCache(art);
         } catch (e) {
           if (e instanceof ApiError && (e.code === 'not_member' || e.code === 'not_authenticated')) {
+            void clearMagnetsCache(userId, boardId);
             set({ ...EMPTY });
-          } else {
+          } else if (get().magnets.length === 0 && get().art.length === 0) {
+            // Nothing cached: the failure is worth surfacing. Otherwise the
+            // board keeps its saved decorations and stays quiet.
             onError(e);
           }
           set({ error: friendlyMessage(e) });
@@ -163,6 +188,18 @@ function createDecorationsStore(boardId: string) {
 function startDecorations(store: ReturnType<typeof createDecorationsStore>, boardId: string): () => void {
   void store.getState().reload();
 
+  // Keep the offline magnet snapshot current after moves, removals and
+  // realtime changes. Debounced like the board snapshot.
+  let cacheTimer: ReturnType<typeof setTimeout> | null = null;
+  const unsubscribeCache = store.subscribe((state, prev) => {
+    if (state.magnets === prev.magnets) return;
+    if (cacheTimer) clearTimeout(cacheTimer);
+    cacheTimer = setTimeout(() => {
+      const userId = useSession.getState().user?.id ?? null;
+      void writeMagnetsCache(userId, boardId, store.getState().magnets);
+    }, 800);
+  });
+
   const topic = `decor:${boardId}:${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 8)}`;
   const channel = supabase
     .channel(topic)
@@ -190,6 +227,8 @@ function startDecorations(store: ReturnType<typeof createDecorationsStore>, boar
   });
 
   return () => {
+    if (cacheTimer) clearTimeout(cacheTimer);
+    unsubscribeCache();
     void supabase.removeChannel(channel);
     appSub.remove();
   };
