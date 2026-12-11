@@ -121,41 +121,46 @@ const BoardWidget = (
   const rest = notes
     .filter((note) => note.id !== head?.id)
     .slice(0, small ? 0 : family === 'systemLarge' ? 2 : 1);
-  const count = board.count ?? notes.length;
 
   const noteCard = (
     note: BoardWidgetNote,
     index: number,
     compact: boolean,
+    fill: boolean,
   ) => (
     <VStack
       alignment="leading"
       spacing={compact ? 1 : 3}
       modifiers={[
-        background(note.paper, shapes.roundedRectangle({ cornerRadius: 5 })),
+        padding({ all: compact ? 8 : small ? 9 : 10 }),
+        frame({
+          maxWidth: Infinity,
+          maxHeight: fill ? Infinity : undefined,
+          alignment: 'leading',
+        }),
+        background(note.paper, shapes.roundedRectangle({ cornerRadius: 4 })),
         shadow({
           color: note.paperShadow,
           radius: compact ? 2 : 3,
           y: 2,
         }),
-        rotationEffect(index === 0 ? -2.2 : index === 1 ? 1.6 : -1.1),
-        padding({ all: compact ? 8 : 10 }),
-        frame({ maxWidth: Infinity, alignment: 'leading' }),
+        rotationEffect(index === 0 ? (small ? -1.4 : -2.2) : index === 1 ? 1.6 : -1.1),
       ]}
     >
       <Text
         modifiers={[
           font({
             family: 'BradleyHandITCTT-Bold',
-            size: compact ? 12 : small ? 13 : 15,
+            size: compact ? 12 : small ? 14 : 15,
           }),
           foregroundStyle(note.paperInk),
-          lineLimit(compact ? 1 : small ? 2 : 3),
+          lineLimit(compact ? 1 : small ? 5 : 3),
           lineSpacing(-1),
         ]}
       >
         {note.text || 'Note'}
       </Text>
+      <Spacer />
       <HStack spacing={4}>
         {note.pinned ? (
           <Circle
@@ -193,64 +198,48 @@ const BoardWidget = (
           },
           'widget',
         ),
-        padding({ all: small ? 11 : 14 }),
         frame({
           maxWidth: Infinity,
           maxHeight: Infinity,
           alignment: 'leading',
         }),
+        padding({ all: small ? 4 : 8 }),
         widgetURL(`fridgeboard://board/${board.id}`),
       ]}
     >
-      <HStack spacing={6}>
-        <Text
-          modifiers={[
-            font({ size: small ? 13 : 15, weight: 'bold', design: 'rounded' }),
-            foregroundStyle(board.ink),
-            lineLimit(1),
-          ]}
-        >
-          {board.name}
-        </Text>
-        <Spacer />
-        <Text
-          modifiers={[
-            font({ size: 10, weight: 'medium', design: 'rounded' }),
-            foregroundStyle(board.soft),
-          ]}
-        >
-          {count === 0 ? 'Empty' : `${count} ${count === 1 ? 'note' : 'notes'}`}
-        </Text>
-      </HStack>
-
       {head ? (
-        noteCard(head, 0, false)
+        noteCard(head, 0, false, small)
       ) : (
         <VStack
           alignment="leading"
           spacing={3}
           modifiers={[
+            padding({ all: small ? 9 : 11 }),
+            frame({
+              maxWidth: Infinity,
+              maxHeight: small ? Infinity : undefined,
+              alignment: 'leading',
+            }),
             background(
               '#FFFDF7',
-              shapes.roundedRectangle({ cornerRadius: 5 }),
+              shapes.roundedRectangle({ cornerRadius: 4 }),
             ),
             shadow({ color: 'rgba(120, 108, 88, 0.22)', radius: 3, y: 2 }),
             rotationEffect(-1.4),
-            padding({ all: small ? 9 : 11 }),
-            frame({ maxWidth: Infinity, alignment: 'leading' }),
           ]}
         >
           <Text
             modifiers={[
               font({
                 family: 'BradleyHandITCTT-Bold',
-                size: small ? 13 : 15,
+                size: small ? 14 : 15,
               }),
               foregroundStyle('#3E362E'),
             ]}
           >
             No notes yet
           </Text>
+          <Spacer />
           <Text
             modifiers={[
               font({ size: 9, weight: 'medium', design: 'rounded' }),
@@ -274,7 +263,7 @@ const BoardWidget = (
               key={note.id}
               modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}
             >
-              {noteCard(note, index + 1, true)}
+              {noteCard(note, index + 1, true, false)}
             </VStack>
           ))}
         </VStack>
