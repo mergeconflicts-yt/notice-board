@@ -1,6 +1,8 @@
-import { Circle, HStack, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { Circle, HStack, Image, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
+  aspectRatio,
   background,
+  clipShape,
   containerBackground,
   font,
   foregroundStyle,
@@ -9,6 +11,7 @@ import {
   lineSpacing,
   opacity,
   padding,
+  resizable,
   rotationEffect,
   shadow,
   shapes,
@@ -16,13 +19,31 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
 
+export type BoardWidgetListEntry = {
+  text: string;
+  checked: boolean;
+};
+
 export type BoardWidgetNote = {
   id: string;
   type: string;
   text: string;
+  /** One-line label used by compact secondary cards. */
+  summary: string;
   author: string;
   pinned: boolean;
-  /** Note paper colour, ink, edge and shadow, resolved from the app theme. */
+  /** List fields. */
+  title: string;
+  entries: BoardWidgetListEntry[];
+  entryCount: number;
+  checkedCount: number;
+  /** Date fields, already formatted in the board's timezone. */
+  eventMonth: string;
+  eventDay: string;
+  eventTime: string;
+  /** Local shared-container URI for a photo note; empty when not prepared. */
+  photoUri: string;
+  /** Note paper colour, ink and shadow, resolved from the app theme. */
   paper: string;
   paperInk: string;
   paperShadow: string;
@@ -44,7 +65,7 @@ export type BoardWidgetBoard = {
 export type BoardWidgetProps = {
   boards: BoardWidgetBoard[];
   /** Used when the widget configuration is "auto" (last opened fridge). */
-  defaultBoardId?: string | null;
+  defaultBoardId?: string;
 };
 
 type BoardWidgetConfiguration = {
@@ -122,6 +143,214 @@ const BoardWidget = (
     .filter((note) => note.id !== head?.id)
     .slice(0, small ? 0 : family === 'systemLarge' ? 2 : 1);
 
+  const compactBody = (note: BoardWidgetNote) => (
+    <HStack spacing={5}>
+      {note.type === 'list' ? (
+        <Image systemName="list.bullet" size={10} color={note.paperInk} />
+      ) : note.type === 'date' ? (
+        <Image systemName="calendar" size={10} color={note.paperInk} />
+      ) : note.type === 'photo' ? (
+        <Image systemName="photo" size={10} color={note.paperInk} />
+      ) : null}
+      <Text
+        modifiers={[
+          font({ family: 'BradleyHandITCTT-Bold', size: 12 }),
+          foregroundStyle(note.paperInk),
+          lineLimit(1),
+        ]}
+      >
+        {note.summary}
+      </Text>
+    </HStack>
+  );
+
+  const heroBody = (note: BoardWidgetNote) => {
+    if (note.type === 'list') {
+      return (
+        <VStack alignment="leading" spacing={3}>
+          <Text
+            modifiers={[
+              font({
+                family: 'BradleyHandITCTT-Bold',
+                size: small ? 15 : 17,
+              }),
+              foregroundStyle(note.paperInk),
+              lineLimit(1),
+            ]}
+          >
+            {note.title || 'List'}
+          </Text>
+          {note.entries.slice(0, small ? 3 : 4).map((entry, index) => (
+            <HStack key={index} spacing={5}>
+              <Image
+                systemName={entry.checked ? 'checkmark.square.fill' : 'square'}
+                size={10}
+                color={note.paperInk}
+              />
+              <Text
+                modifiers={[
+                  font({
+                    family: 'BradleyHandITCTT-Bold',
+                    size: small ? 12 : 13,
+                  }),
+                  foregroundStyle(note.paperInk),
+                  opacity(entry.checked ? 0.45 : 1),
+                  lineLimit(1),
+                ]}
+              >
+                {entry.text}
+              </Text>
+            </HStack>
+          ))}
+          {note.entryCount > (small ? 3 : 4) ? (
+            <Text
+              modifiers={[
+                font({ size: 9, weight: 'medium', design: 'rounded' }),
+                foregroundStyle(note.paperInk),
+                opacity(0.55),
+              ]}
+            >
+              +{note.entryCount - (small ? 3 : 4)} more
+            </Text>
+          ) : null}
+        </VStack>
+      );
+    }
+
+    if (note.type === 'date') {
+      return (
+        <HStack spacing={small ? 7 : 9}>
+          <VStack
+            alignment="center"
+            spacing={0}
+            modifiers={[
+              background(
+                '#FFFDF7',
+                shapes.roundedRectangle({ cornerRadius: 4 }),
+              ),
+              padding({
+                horizontal: small ? 6 : 7,
+                vertical: small ? 4 : 5,
+              }),
+            ]}
+          >
+            <Text
+              modifiers={[
+                font({ size: 8, weight: 'bold', design: 'rounded' }),
+                foregroundStyle(note.paperInk),
+                opacity(0.6),
+              ]}
+            >
+              {note.eventMonth}
+            </Text>
+            <Text
+              modifiers={[
+                font({
+                  size: small ? 18 : 20,
+                  weight: 'bold',
+                  design: 'rounded',
+                }),
+                foregroundStyle(note.paperInk),
+              ]}
+            >
+              {note.eventDay}
+            </Text>
+          </VStack>
+          <VStack alignment="leading" spacing={2}>
+            <Text
+              modifiers={[
+                font({
+                  family: 'BradleyHandITCTT-Bold',
+                  size: small ? 15 : 17,
+                }),
+                foregroundStyle(note.paperInk),
+                lineLimit(2),
+              ]}
+            >
+              {note.title || 'Date'}
+            </Text>
+            {note.eventTime ? (
+              <Text
+                modifiers={[
+                  font({ size: 9, weight: 'medium', design: 'rounded' }),
+                  foregroundStyle(note.paperInk),
+                  opacity(0.65),
+                ]}
+              >
+                {note.eventTime}
+              </Text>
+            ) : null}
+          </VStack>
+        </HStack>
+      );
+    }
+
+    if (note.type === 'photo') {
+      return (
+        <VStack alignment="leading" spacing={3}>
+          {note.photoUri ? (
+            <Image
+              uiImage={note.photoUri}
+              modifiers={[
+                resizable(),
+                aspectRatio({ contentMode: 'fill' }),
+                frame({
+                  maxWidth: Infinity,
+                  minHeight: small ? 56 : 80,
+                  maxHeight: small ? 56 : 80,
+                }),
+                clipShape('roundedRectangle', 3),
+              ]}
+            />
+          ) : (
+            <HStack spacing={4}>
+              <Image systemName="photo" size={12} color={note.paperInk} />
+              <Text
+                modifiers={[
+                  font({ size: 9, weight: 'medium', design: 'rounded' }),
+                  foregroundStyle(note.paperInk),
+                  opacity(0.7),
+                ]}
+              >
+                Photo
+              </Text>
+            </HStack>
+          )}
+          {note.text ? (
+            <Text
+              modifiers={[
+                font({
+                  family: 'BradleyHandITCTT-Bold',
+                  size: small ? 12 : 13,
+                }),
+                foregroundStyle(note.paperInk),
+                lineLimit(2),
+              ]}
+            >
+              {note.text}
+            </Text>
+          ) : null}
+        </VStack>
+      );
+    }
+
+    return (
+      <Text
+        modifiers={[
+          font({
+            family: 'BradleyHandITCTT-Bold',
+            size: small ? 14 : 15,
+          }),
+          foregroundStyle(note.paperInk),
+          lineLimit(small ? 5 : 3),
+          lineSpacing(-1),
+        ]}
+      >
+        {note.text || 'Note'}
+      </Text>
+    );
+  };
+
   const noteCard = (
     note: BoardWidgetNote,
     index: number,
@@ -147,19 +376,7 @@ const BoardWidget = (
         rotationEffect(index === 0 ? (small ? -1.4 : -2.2) : index === 1 ? 1.6 : -1.1),
       ]}
     >
-      <Text
-        modifiers={[
-          font({
-            family: 'BradleyHandITCTT-Bold',
-            size: compact ? 12 : small ? 14 : 15,
-          }),
-          foregroundStyle(note.paperInk),
-          lineLimit(compact ? 1 : small ? 5 : 3),
-          lineSpacing(-1),
-        ]}
-      >
-        {note.text || 'Note'}
-      </Text>
+      {compact ? compactBody(note) : heroBody(note)}
       <Spacer />
       <HStack spacing={4}>
         {note.pinned ? (
@@ -291,8 +508,17 @@ export default createWidget<BoardWidgetProps, BoardWidgetConfiguration>(
             id: 'preview-pinned',
             type: 'note',
             text: 'Welcome to Fridge Board',
+            summary: 'Welcome to Fridge Board',
             author: 'Alex',
             pinned: true,
+            title: '',
+            entries: [],
+            entryCount: 0,
+            checkedCount: 0,
+            eventMonth: '',
+            eventDay: '',
+            eventTime: '',
+            photoUri: '',
             paper: '#FFF3A6',
             paperInk: '#4A3E22',
             paperShadow: 'rgba(168, 143, 66, 0.28)',
@@ -301,8 +527,17 @@ export default createWidget<BoardWidgetProps, BoardWidgetConfiguration>(
             id: 'preview-newest',
             type: 'note',
             text: 'Milk, eggs, and something for Sunday',
+            summary: 'Milk, eggs, and something for Sunday',
             author: 'Sam',
             pinned: false,
+            title: '',
+            entries: [],
+            entryCount: 0,
+            checkedCount: 0,
+            eventMonth: '',
+            eventDay: '',
+            eventTime: '',
+            photoUri: '',
             paper: '#F8DDE0',
             paperInk: '#53343C',
             paperShadow: 'rgba(188, 124, 136, 0.28)',

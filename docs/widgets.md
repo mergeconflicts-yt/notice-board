@@ -21,10 +21,15 @@ Changing the widget's fridge long-presses the widget and opens the picker.
 ## What it shows
 
 - Pinned post first, otherwise the newest post.
-- Up to three posts per board (pinned + two newest), each with author and a
-  140-character single-line snippet.
-- Total live post count in the header, so the widget can say "12 notes" even
-  though it only carries three.
+- Up to three posts per board (pinned + two newest).
+- **Notes:** the sticky-note text.
+- **Lists:** the list title, up to four entries with checked/unchecked boxes,
+  and a `+N more` line.
+- **Dates:** a calendar chip with the event day/month plus the title and time,
+  formatted in the board's timezone.
+- **Photos:** the photo itself (copied into the shared widget container) with
+  its caption. Only the hero note per board gets a shared photo file; compact
+  secondary photo cards show a photo label.
 - Empty fridges and unavailable/removed boards get a short empty state.
 
 The widget uses the plain board colour rather than a pack door finish; pack

@@ -22,6 +22,11 @@ set search_path = '' as $$
       i.color::text as color,
       i.pinned,
       i.created_at,
+      i.title,
+      i.body,
+      i.event_at,
+      i.place,
+      i.photo_path,
       coalesce(nullif(btrim(i.title), ''), nullif(btrim(i.body), ''), '') as text,
       coalesce(p.display_name, 'Someone') as author,
       row_number() over (
@@ -43,9 +48,45 @@ set search_path = '' as $$
           'type', r.type,
           'color', r.color,
           'text', r.text,
+          'title', r.title,
+          'body', r.body,
+          'eventAt', r.event_at,
+          'place', r.place,
+          'photoPath', r.photo_path,
           'author', r.author,
           'pinned', r.pinned,
-          'createdAt', r.created_at
+          'createdAt', r.created_at,
+          'entryCount', case
+            when r.type = 'list'
+            then (select count(*) from public.list_entries e where e.item_id = r.id)
+            else 0
+          end,
+          'checkedCount', case
+            when r.type = 'list'
+            then (select count(*) from public.list_entries e
+                  where e.item_id = r.id and e.checked_at is not null)
+            else 0
+          end,
+          'entries', case
+            when r.type = 'list'
+            then (
+              select coalesce(
+                jsonb_agg(
+                  jsonb_build_object('text', le.text, 'checked', le.checked_at is not null)
+                  order by le.position
+                ),
+                '[]'::jsonb
+              )
+              from (
+                select text, checked_at, position
+                from public.list_entries
+                where item_id = r.id
+                order by position
+                limit 4
+              ) le
+            )
+            else '[]'::jsonb
+          end
         )
         order by r.pinned desc, r.created_at desc
       ) filter (where r.position <= 3) as list
@@ -58,6 +99,7 @@ set search_path = '' as $$
         'id', b.id,
         'name', b.name,
         'color', b.color,
+        'timezone', b.timezone,
         'doorPack', b.door_pack,
         'count', coalesce(n.total, 0),
         'notes', coalesce(n.list, '[]'::jsonb)

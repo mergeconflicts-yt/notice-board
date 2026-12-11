@@ -144,14 +144,17 @@ Intent issuance is serialized across accounts before the project ceiling is chec
 ### Home-screen widget
 | Function | Access | Notes |
 |---|---|---|
-| `get_widget_boards()` → `[{id, name, color, doorPack, notes: [{id, type, text, author, pinned, createdAt}]}]` | member | every live board the caller belongs to, with the pinned note plus the two newest; RLS applies (security invoker); max three notes/board, no photo bytes |
+| `get_widget_boards()` → `[{id, name, color, timezone, doorPack, count, notes: [{id, type, color, text, title, body, eventAt, place, photoPath, author, pinned, createdAt, entryCount, checkedCount, entries}]}]` | member | every live board the caller belongs to, with the pinned note plus the two newest; RLS applies (security invoker); max three notes/board and four list entries/note, no photo bytes |
 
 The iOS widget (`BoardWidget`) receives a snapshot of all boards so each
 instance can pick one via `environment.configuration.board` (`auto` follows
-the last-opened fridge). The app refreshes the snapshot from the hub, the
-board screen (debounced after changes), and on foreground; sign-out pushes an
-empty snapshot. Widgets require a development/production build — Expo Go
-cannot load `expo-widgets`.
+the last-opened fridge). Notes carry their type-specific data: list entries
+and counts, date event time, and the photo storage path. The app formats the
+date in the board timezone, copies the hero photo into the shared widget
+directory, and refreshes the snapshot from the hub, the board screen
+(debounced after changes), and on foreground; sign-out pushes an empty
+snapshot. Widgets require a development/production build — Expo Go cannot
+load `expo-widgets`.
 
 ## Realtime
 

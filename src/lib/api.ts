@@ -332,6 +332,7 @@ export type WidgetBoardRow = {
   id: string;
   name: string;
   color: BoardColor;
+  timezone: string;
   doorPack: string | null;
   count: number;
   notes: {
@@ -339,9 +340,17 @@ export type WidgetBoardRow = {
     type: ItemType;
     color: ItemColor;
     text: string;
+    title: string | null;
+    body: string | null;
+    eventAt: string | null;
+    place: string | null;
+    photoPath: string | null;
     author: string;
     pinned: boolean;
     createdAt: string;
+    entryCount: number;
+    checkedCount: number;
+    entries: { text: string; checked: boolean }[];
   }[];
 };
 
