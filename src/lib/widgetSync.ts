@@ -1,8 +1,8 @@
 import { Platform } from 'react-native';
 import { getWidgetBoards } from './api';
 import { recallBoard } from './lastBoard';
-import { boardColors, doorInk, doorSoft } from '../theme';
-import type { BoardColor } from '../types';
+import { boardColors, doorInk, doorSoft, noteColors } from '../theme';
+import type { BoardColor, ItemColor } from '../types';
 import type {
   BoardWidgetBoard,
   BoardWidgetNote,
@@ -29,6 +29,19 @@ function noteText(note: {
   return '';
 }
 
+/** Darken a #rrggbb door colour for the widget's soft gradient. */
+function doorShade(hex: string): string {
+  const value = hex.replace('#', '');
+  if (!/^[0-9a-f]{6}$/i.test(value)) return hex;
+  const n = parseInt(value, 16);
+  const channel = (shift: number) =>
+    Math.max(0, Math.round((((n >> shift) & 0xff) * 0.86)));
+  const r = channel(16).toString(16).padStart(2, '0');
+  const g = channel(8).toString(16).padStart(2, '0');
+  const b = channel(0).toString(16).padStart(2, '0');
+  return `#${r}${g}${b}`;
+}
+
 function toWidgetBoard(row: {
   id: string;
   name: string;
@@ -37,25 +50,34 @@ function toWidgetBoard(row: {
   notes: {
     id: string;
     type: string;
+    color: ItemColor;
     text: string;
     author: string;
     pinned: boolean;
   }[];
 }): BoardWidgetBoard {
   const color = row.color in boardColors ? row.color : ('sage' as BoardColor);
+  const door = boardColors[color];
   const notes: BoardWidgetNote[] = (row.notes ?? [])
     .slice(0, MAX_NOTES)
-    .map((note) => ({
-      id: note.id,
-      type: note.type,
-      text: noteText(note),
-      author: oneLine(note.author) || 'Someone',
-      pinned: note.pinned === true,
-    }));
+    .map((note) => {
+      const paper = noteColors[note.color] ?? noteColors.paper;
+      return {
+        id: note.id,
+        type: note.type,
+        text: noteText(note),
+        author: oneLine(note.author) || 'Someone',
+        pinned: note.pinned === true,
+        paper: paper.bg,
+        paperInk: paper.ink,
+        paperShadow: paper.shadow,
+      };
+    });
   return {
     id: row.id,
     name: oneLine(row.name) || 'Our fridge',
-    door: boardColors[color],
+    door,
+    doorDeep: doorShade(door),
     ink: doorInk(color),
     soft: doorSoft(color),
     count: Number.isFinite(row.count) ? row.count : notes.length,

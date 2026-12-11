@@ -1,4 +1,4 @@
-import { HStack, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { Circle, HStack, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
   background,
   containerBackground,
@@ -6,7 +6,11 @@ import {
   foregroundStyle,
   frame,
   lineLimit,
+  lineSpacing,
+  opacity,
   padding,
+  rotationEffect,
+  shadow,
   shapes,
   widgetURL,
 } from '@expo/ui/swift-ui/modifiers';
@@ -18,12 +22,18 @@ export type BoardWidgetNote = {
   text: string;
   author: string;
   pinned: boolean;
+  /** Note paper colour, ink, edge and shadow, resolved from the app theme. */
+  paper: string;
+  paperInk: string;
+  paperShadow: string;
 };
 
 export type BoardWidgetBoard = {
   id: string;
   name: string;
   door: string;
+  /** Slightly darker door colour for the background gradient. */
+  doorDeep: string;
   ink: string;
   soft: string;
   /** Total live posts on the board (the widget carries at most three). */
@@ -62,7 +72,9 @@ const BoardWidget = (
   const configured = configuration?.board;
   const auto = !configured || configured === 'auto';
   const requested = auto ? props.defaultBoardId : configured;
-  const board = boards.find((item) => item.id === requested) ?? (auto ? boards[0] : undefined);
+  const board =
+    boards.find((item) => item.id === requested) ??
+    (auto ? boards[0] : undefined);
 
   if (!board) {
     return (
@@ -101,21 +113,87 @@ const BoardWidget = (
     );
   }
 
-  const small = environment.widgetFamily === 'systemSmall';
+  const family = environment.widgetFamily;
+  const small = family === 'systemSmall';
   const notes = board.notes ?? [];
   const head = notes.find((note) => note.pinned) ?? notes[0];
+  // Small gets just the hero note; medium one more; large two more.
   const rest = notes
     .filter((note) => note.id !== head?.id)
-    .slice(0, small ? 1 : 2);
+    .slice(0, small ? 0 : family === 'systemLarge' ? 2 : 1);
   const count = board.count ?? notes.length;
+
+  const noteCard = (
+    note: BoardWidgetNote,
+    index: number,
+    compact: boolean,
+  ) => (
+    <VStack
+      alignment="leading"
+      spacing={compact ? 1 : 3}
+      modifiers={[
+        background(note.paper, shapes.roundedRectangle({ cornerRadius: 5 })),
+        shadow({
+          color: note.paperShadow,
+          radius: compact ? 2 : 3,
+          y: 2,
+        }),
+        rotationEffect(index === 0 ? -2.2 : index === 1 ? 1.6 : -1.1),
+        padding({ all: compact ? 8 : 10 }),
+        frame({ maxWidth: Infinity, alignment: 'leading' }),
+      ]}
+    >
+      <Text
+        modifiers={[
+          font({
+            family: 'BradleyHandITCTT-Bold',
+            size: compact ? 12 : small ? 13 : 15,
+          }),
+          foregroundStyle(note.paperInk),
+          lineLimit(compact ? 1 : small ? 2 : 3),
+          lineSpacing(-1),
+        ]}
+      >
+        {note.text || 'Note'}
+      </Text>
+      <HStack spacing={4}>
+        {note.pinned ? (
+          <Circle
+            modifiers={[
+              foregroundStyle('#D9533F'),
+              frame({ width: 5, height: 5 }),
+            ]}
+          />
+        ) : null}
+        <Text
+          modifiers={[
+            font({ size: 9, weight: 'medium', design: 'rounded' }),
+            foregroundStyle(note.paperInk),
+            opacity(0.62),
+            lineLimit(1),
+          ]}
+        >
+          {note.pinned ? `Pinned · ${note.author}` : note.author}
+        </Text>
+      </HStack>
+    </VStack>
+  );
 
   return (
     <VStack
       alignment="leading"
-      spacing={small ? 6 : 8}
+      spacing={small ? 5 : 7}
       modifiers={[
-        containerBackground(board.door, 'widget'),
-        padding({ all: small ? 12 : 16 }),
+        containerBackground(
+          {
+            type: 'linearGradient',
+            colors: [board.door, board.doorDeep],
+            startPoint: { x: 0, y: 0 },
+            endPoint: { x: 0.55, y: 1 },
+          },
+          'widget',
+        ),
+        padding({ all: small ? 11 : 14 }),
         frame({
           maxWidth: Infinity,
           maxHeight: Infinity,
@@ -146,50 +224,28 @@ const BoardWidget = (
       </HStack>
 
       {head ? (
+        noteCard(head, 0, false)
+      ) : (
         <VStack
           alignment="leading"
-          spacing={small ? 2 : 4}
+          spacing={3}
           modifiers={[
-            background('#FFFDF7', shapes.roundedRectangle({ cornerRadius: 8 })),
-            padding({ all: small ? 8 : 10 }),
+            background(
+              '#FFFDF7',
+              shapes.roundedRectangle({ cornerRadius: 5 }),
+            ),
+            shadow({ color: 'rgba(120, 108, 88, 0.22)', radius: 3, y: 2 }),
+            rotationEffect(-1.4),
+            padding({ all: small ? 9 : 11 }),
             frame({ maxWidth: Infinity, alignment: 'leading' }),
           ]}
         >
           <Text
             modifiers={[
               font({
-                size: small ? 12 : 13,
-                weight: 'semibold',
-                design: 'rounded',
+                family: 'BradleyHandITCTT-Bold',
+                size: small ? 13 : 15,
               }),
-              foregroundStyle('#3E362E'),
-              lineLimit(small ? 2 : 3),
-            ]}
-          >
-            {head.text || 'Note'}
-          </Text>
-          <Text
-            modifiers={[
-              font({ size: 9, weight: 'medium', design: 'rounded' }),
-              foregroundStyle('#8A8178'),
-              lineLimit(1),
-            ]}
-          >
-            {head.pinned ? `Pinned · ${head.author}` : head.author}
-          </Text>
-        </VStack>
-      ) : (
-        <VStack
-          alignment="leading"
-          modifiers={[
-            background('#FFFDF7', shapes.roundedRectangle({ cornerRadius: 8 })),
-            padding({ all: small ? 8 : 10 }),
-            frame({ maxWidth: Infinity, alignment: 'leading' }),
-          ]}
-        >
-          <Text
-            modifiers={[
-              font({ size: 12, weight: 'medium', design: 'rounded' }),
               foregroundStyle('#3E362E'),
             ]}
           >
@@ -197,8 +253,9 @@ const BoardWidget = (
           </Text>
           <Text
             modifiers={[
-              font({ size: 9, design: 'rounded' }),
+              font({ size: 9, weight: 'medium', design: 'rounded' }),
               foregroundStyle('#8A8178'),
+              opacity(0.7),
             ]}
           >
             Tap to open this fridge
@@ -209,43 +266,16 @@ const BoardWidget = (
       {rest.length > 0 ? (
         <VStack
           alignment="leading"
-          spacing={4}
+          spacing={small ? 4 : 6}
           modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}
         >
-          {rest.map((note) => (
-            <HStack key={note.id} spacing={6}>
-              <Text
-                modifiers={[
-                  font({ size: 10, design: 'rounded' }),
-                  foregroundStyle(board.soft),
-                ]}
-              >
-                •
-              </Text>
-              <Text
-                modifiers={[
-                  font({
-                    size: small ? 10 : 11,
-                    weight: 'medium',
-                    design: 'rounded',
-                  }),
-                  foregroundStyle(board.ink),
-                  lineLimit(1),
-                ]}
-              >
-                {note.text || 'Note'}
-              </Text>
-              <Spacer />
-              <Text
-                modifiers={[
-                  font({ size: 9, design: 'rounded' }),
-                  foregroundStyle(board.soft),
-                  lineLimit(1),
-                ]}
-              >
-                {note.author}
-              </Text>
-            </HStack>
+          {rest.map((note, index) => (
+            <VStack
+              key={note.id}
+              modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}
+            >
+              {noteCard(note, index + 1, true)}
+            </VStack>
           ))}
         </VStack>
       ) : null}
@@ -263,6 +293,7 @@ export default createWidget<BoardWidgetProps, BoardWidgetConfiguration>(
         id: 'preview',
         name: 'Our fridge',
         door: '#4E7A5C',
+        doorDeep: '#3D6249',
         ink: '#FFF8EA',
         soft: '#D8E4D8',
         count: 2,
@@ -273,6 +304,9 @@ export default createWidget<BoardWidgetProps, BoardWidgetConfiguration>(
             text: 'Welcome to Fridge Board',
             author: 'Alex',
             pinned: true,
+            paper: '#FFF3A6',
+            paperInk: '#4A3E22',
+            paperShadow: 'rgba(168, 143, 66, 0.28)',
           },
           {
             id: 'preview-newest',
@@ -280,6 +314,9 @@ export default createWidget<BoardWidgetProps, BoardWidgetConfiguration>(
             text: 'Milk, eggs, and something for Sunday',
             author: 'Sam',
             pinned: false,
+            paper: '#F8DDE0',
+            paperInk: '#53343C',
+            paperShadow: 'rgba(188, 124, 136, 0.28)',
           },
         ],
       },

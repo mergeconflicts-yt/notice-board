@@ -19,6 +19,7 @@ set search_path = '' as $$
       i.board_id,
       i.id,
       i.type::text as type,
+      i.color::text as color,
       i.pinned,
       i.created_at,
       coalesce(nullif(btrim(i.title), ''), nullif(btrim(i.body), ''), '') as text,
@@ -40,6 +41,7 @@ set search_path = '' as $$
         jsonb_build_object(
           'id', r.id,
           'type', r.type,
+          'color', r.color,
           'text', r.text,
           'author', r.author,
           'pinned', r.pinned,

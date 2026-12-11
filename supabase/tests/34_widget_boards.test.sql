@@ -1,6 +1,6 @@
 -- Home-screen widget feed (migration 20261211000039_widget_boards).
 begin;
-select plan(11);
+select plan(12);
 
 insert into auth.users (id, aud, role) values
   ('a0000000-0000-0000-0000-0000000000f1', 'authenticated', 'authenticated'), -- owner
@@ -91,7 +91,14 @@ select is(
   'the remainder is newest first');
 
 select is(
-  (select b -> 'notes' -> 0 ->> 'author'
+  (select (b -> 'notes' -> 0 ->> 'color')
+   from jsonb_array_elements(public.get_widget_boards()) b
+   where b ->> 'id' = 'b0000000-0000-0000-0000-0000000000f1'),
+  'butter',
+  'the paper colour is included');
+
+select is(
+  (select (b -> 'notes' -> 0 ->> 'author')
    from jsonb_array_elements(public.get_widget_boards()) b
    where b ->> 'id' = 'b0000000-0000-0000-0000-0000000000f1'),
   'Someone',

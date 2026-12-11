@@ -337,6 +337,7 @@ export type WidgetBoardRow = {
   notes: {
     id: string;
     type: ItemType;
+    color: ItemColor;
     text: string;
     author: string;
     pinned: boolean;
