@@ -9,6 +9,7 @@ import { Button } from '../components/Button';
 import { IdentitySheet } from '../components/IdentitySheet';
 import { useSession } from '../store/session';
 import { useMyBoards } from '../hooks/useBoards';
+import { useWidgetSync } from '../hooks/useWidgetSync';
 import { forgetBoard, recallBoard } from '../lib/lastBoard';
 import { clearBoardDataCache } from '../lib/boardDataCache';
 import { claimLaunchAutoOpen, consumeLaunchAutoOpen } from '../lib/launchAutoOpen';
@@ -24,6 +25,9 @@ export default function StartScreen() {
     error: boardsError,
     refreshed: boardsRefreshed,
   } = useMyBoards();
+  // Keep the home-screen widget in step with the fridge list (and with notes
+  // added on other devices) whenever the hub is visible.
+  useWidgetSync(boards);
   const [identityFor, setIdentityFor] = useState<'join' | null>(null);
   const [identitySaving, setIdentitySaving] = useState(false);
   const [identityError, setIdentityError] = useState<string | null>(null);

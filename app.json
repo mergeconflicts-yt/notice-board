@@ -52,6 +52,45 @@
       ],
       "expo-secure-store",
       [
+        "expo-widgets",
+        {
+          "groupIdentifier": "group.com.fridgeboard.app.sharing",
+          "widgets": [
+            {
+              "name": "BoardWidget",
+              "displayName": "Fridge Board",
+              "description": "The latest notes on one of your fridges.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "systemLarge"
+                ],
+                "initialLayout": "src/widgets/BoardWidget.tsx",
+                "configuration": {
+                  "title": "Choose a fridge",
+                  "description": "Pick which fridge this widget shows.",
+                  "parameters": {
+                    "board": {
+                      "title": "Fridge",
+                      "type": "enum",
+                      "default": "auto",
+                      "values": [
+                        {
+                          "name": "Last opened",
+                          "value": "auto"
+                        }
+                      ],
+                      "dynamic": true
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      [
         "expo-sharing",
         {
           "ios": {

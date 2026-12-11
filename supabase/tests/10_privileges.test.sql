@@ -44,7 +44,8 @@ select ok(
         'board_can_use', 'place_magnet', 'move_magnet', 'remove_magnet',
         'set_board_theme',
         'set_board_door', 'get_door_options', 'set_board_plain_door',
-        'is_shop_tester', 'get_shop', 'get_pack_detail'
+        'is_shop_tester', 'get_shop', 'get_pack_detail',
+        'get_widget_boards'
       )
   ),
   'no unexpected function is executable by authenticated');

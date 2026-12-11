@@ -327,6 +327,30 @@ function mapPack(row: any): Pack {
 // Reads
 // ---------------------------------------------------------------------------
 
+/** One row of the home-screen widget feed (migration 20261211000039). */
+export type WidgetBoardRow = {
+  id: string;
+  name: string;
+  color: BoardColor;
+  doorPack: string | null;
+  count: number;
+  notes: {
+    id: string;
+    type: ItemType;
+    text: string;
+    author: string;
+    pinned: boolean;
+    createdAt: string;
+  }[];
+};
+
+export async function getWidgetBoards(): Promise<WidgetBoardRow[]> {
+  const { data, error } = await supabase.rpc('get_widget_boards');
+  if (error) raise(error);
+  if (!Array.isArray(data)) return [];
+  return data as WidgetBoardRow[];
+}
+
 export async function getMyBoards(): Promise<Board[]> {
   // One embedded count instead of a getMembers() request per fridge. RLS
   // already limits both to boards the caller belongs to.

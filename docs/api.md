@@ -141,6 +141,18 @@ are rejected; there is no server-side resize/re-encode fallback. `post_item`
 consumes the intent when the photo is linked.
 Intent issuance is serialized across accounts before the project ceiling is checked.
 
+### Home-screen widget
+| Function | Access | Notes |
+|---|---|---|
+| `get_widget_boards()` → `[{id, name, color, doorPack, notes: [{id, type, text, author, pinned, createdAt}]}]` | member | every live board the caller belongs to, with the pinned note plus the two newest; RLS applies (security invoker); max three notes/board, no photo bytes |
+
+The iOS widget (`BoardWidget`) receives a snapshot of all boards so each
+instance can pick one via `environment.configuration.board` (`auto` follows
+the last-opened fridge). The app refreshes the snapshot from the hub, the
+board screen (debounced after changes), and on foreground; sign-out pushes an
+empty snapshot. Widgets require a development/production build — Expo Go
+cannot load `expo-widgets`.
+
 ## Realtime
 
 Publication `supabase_realtime` carries `items`, `item_removals` (content-free

@@ -34,6 +34,7 @@ import { MagnetLayer, MAGNET_SIZE } from '../../../components/MagnetLayer';
 import { MagnetArt } from '../../../components/MagnetArt';
 import { DecorationsTray } from '../../../components/DecorationsTray';
 import { useBoard, randomId } from '../../../hooks/useBoard';
+import { useWidgetSync } from '../../../hooks/useWidgetSync';
 import { useDecorations } from '../../../hooks/useDecorations';
 import { useSession } from '../../../store/session';
 import { useToast } from '../../../store/toast';
@@ -97,6 +98,15 @@ export default function BoardScreen() {
     restoreItem,
   } = useBoard(boardId);
   const decorations = useDecorations(boardId);
+  // The widget shows the latest notes; refresh after a post/edit settles,
+  // and whenever the board is returned to.
+  const widgetRevision = board
+    ? `${board.name}|${board.color}|${board.doorPack}|${items.length}|${items.reduce(
+        (latest, item) => (item.updatedAt > latest ? item.updatedAt : latest),
+        '',
+      )}`
+    : null;
+  useWidgetSync(widgetRevision);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [decorateMode, setDecorateMode] = useState(false);

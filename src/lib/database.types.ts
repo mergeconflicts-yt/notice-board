@@ -1111,6 +1111,7 @@ export type Database = {
         Args: { p_board_id: string }
         Returns: Json
       }
+      get_widget_boards: { Args: never; Returns: Json }
       is_shop_tester: { Args: never; Returns: boolean }
       edit_entry: { Args: { p_id: string; p_text: string }; Returns: undefined }
       edit_item: {

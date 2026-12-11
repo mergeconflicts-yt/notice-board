@@ -8,6 +8,7 @@ import { forgetBoard } from '../lib/lastBoard';
 import { resetAllBoardStores } from '../lib/boardStores';
 import { clearPhotoCache } from '../lib/photoCache';
 import { clearUserCaches } from '../lib/userCache';
+import { clearWidgets } from '../lib/widgetSync';
 import {
   ApiError,
   deleteAccount as apiDeleteAccount,
@@ -403,6 +404,7 @@ export const useSession = create<SessionState>((set) => ({
       await clearMarker();
       await clearCachedUser();
       await forgetBoard();
+      await clearWidgets();
       // Drop every cached board artefact, not just the in-memory stores: the
       // AsyncStorage snapshots contain note text and member names.
       resetAllBoardStores();
@@ -429,6 +431,7 @@ export const useSession = create<SessionState>((set) => ({
       await clearMarker();
       await clearCachedUser();
       await forgetBoard();
+      await clearWidgets();
       resetAllBoardStores();
       await clearUserCaches(userId);
       await clearPhotoCache();
@@ -447,6 +450,7 @@ export const useSession = create<SessionState>((set) => ({
       await clearMarker();
       await clearCachedUser();
       await forgetBoard();
+      await clearWidgets();
       resetAllBoardStores();
       await clearUserCaches(userId);
       await clearPhotoCache();

@@ -4,6 +4,10 @@
 begin;
 select plan(5);
 
+-- Project usage is global; clear any rows left by local app usage so this
+-- test measures only its own 768 MiB fixture.
+delete from public.photo_upload_intents;
+
 insert into auth.users (id, aud, role) values
   ('a0000000-0000-0000-0000-0000000000e1', 'authenticated', 'authenticated'),
   ('a0000000-0000-0000-0000-0000000000e2', 'authenticated', 'authenticated');
