@@ -20,16 +20,22 @@ Changing the widget's fridge long-presses the widget and opens the picker.
 
 ## What it shows
 
-- Pinned post first, otherwise the newest post.
-- Up to three posts per board (pinned + two newest).
+The widget is designed to show one thing: the most urgent post.
+
+- **Hero:** the nearest upcoming date, otherwise a pinned post, otherwise
+  the newest post. The door colour is the background; the small paper-coloured
+  chip is the note's paper colour.
+- **Small:** chip, date, big title, time/remaining count, board name.
+- **Medium:** the hero on the left, then an **After that** column with the
+  next three posts (`Trash out · Tonight`, `Groceries · 2 left`, `Grandma · Sat`).
+- **Large:** the hero at the top, then the first list after it in detail
+  (checkboxes, checked items struck through), and a footer with the board name
+  and “Updated N min ago”.
 - **Notes:** the sticky-note text.
-- **Lists:** the list title, up to four entries with checked/unchecked boxes,
-  and a `+N more` line.
-- **Dates:** a calendar chip with the event day/month plus the title and time,
-  formatted in the board's timezone.
-- **Photos:** the photo itself (copied into the shared widget container) with
-  its caption. Only the hero note per board gets a shared photo file; compact
-  secondary photo cards show a photo label.
+- **Lists:** title plus remaining count, with checked/unchecked rows.
+- **Dates:** formatted in the board's timezone (`Today`, `Tomorrow`, weekday).
+- **Photos:** the photo is shown when it is the hero (small/medium) or the
+  large detail, copied into the shared widget container.
 - Empty fridges and unavailable/removed boards get a short empty state.
 
 The widget uses the plain board colour rather than a pack door finish; pack

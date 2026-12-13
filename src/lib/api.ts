@@ -335,6 +335,7 @@ export type WidgetBoardRow = {
   timezone: string;
   doorPack: string | null;
   count: number;
+  updatedAt: string;
   notes: {
     id: string;
     type: ItemType;

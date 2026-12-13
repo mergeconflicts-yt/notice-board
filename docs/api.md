@@ -144,7 +144,7 @@ Intent issuance is serialized across accounts before the project ceiling is chec
 ### Home-screen widget
 | Function | Access | Notes |
 |---|---|---|
-| `get_widget_boards()` → `[{id, name, color, timezone, doorPack, count, notes: [{id, type, color, text, title, body, eventAt, place, photoPath, author, pinned, createdAt, entryCount, checkedCount, entries}]}]` | member | every live board the caller belongs to, with the pinned note plus the two newest; RLS applies (security invoker); max three notes/board and four list entries/note, no photo bytes |
+| `get_widget_boards()` → `[{id, name, color, timezone, doorPack, count, updatedAt, notes: [{id, type, color, text, title, body, eventAt, place, photoPath, author, pinned, createdAt, updatedAt, entryCount, checkedCount, entries}]}]` | member | every live board the caller belongs to, ordered by urgency (nearest upcoming date, then pinned/newest); RLS applies (security invoker); max four notes/board and four list entries/note, no photo bytes |
 
 The iOS widget (`BoardWidget`) receives a snapshot of all boards so each
 instance can pick one via `environment.configuration.board` (`auto` follows

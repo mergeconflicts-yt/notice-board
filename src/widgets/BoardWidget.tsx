@@ -1,4 +1,4 @@
-import { Circle, HStack, Image, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { HStack, Image, Rectangle, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
   aspectRatio,
   background,
@@ -8,13 +8,11 @@ import {
   foregroundStyle,
   frame,
   lineLimit,
-  lineSpacing,
   opacity,
   padding,
   resizable,
-  rotationEffect,
-  shadow,
   shapes,
+  strikethrough,
   widgetURL,
 } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
@@ -27,38 +25,38 @@ export type BoardWidgetListEntry = {
 export type BoardWidgetNote = {
   id: string;
   type: string;
+  /** Plain note text / caption, used by the large detail. */
   text: string;
-  /** One-line label used by compact secondary cards. */
-  summary: string;
-  author: string;
-  pinned: boolean;
-  /** List fields. */
+  /** Big hero title (and compact row title). */
   title: string;
+  /** "Today", "Tomorrow", "Sat", "Pinned", "List", "Photo"... */
+  chipLabel: string;
+  /** "Fri 2 Oct" for a dated note; empty otherwise. */
+  dateLine: string;
+  /** "9:00 AM" for a dated note; "2 left" for a list; empty otherwise. */
+  heroMeta: string;
+  /** Right-hand value in the "After that" rows. */
+  afterValue: string;
   entries: BoardWidgetListEntry[];
   entryCount: number;
   checkedCount: number;
-  /** Date fields, already formatted in the board's timezone. */
-  eventMonth: string;
-  eventDay: string;
-  eventTime: string;
   /** Local shared-container URI for a photo note; empty when not prepared. */
   photoUri: string;
-  /** Note paper colour, ink and shadow, resolved from the app theme. */
+  /** The note's paper colour is the chip colour. */
   paper: string;
   paperInk: string;
-  paperShadow: string;
 };
 
 export type BoardWidgetBoard = {
   id: string;
   name: string;
   door: string;
-  /** Slightly darker door colour for the background gradient. */
-  doorDeep: string;
   ink: string;
   soft: string;
-  /** Total live posts on the board (the widget carries at most three). */
+  /** Total live posts on the board. */
   count: number;
+  /** Newest post/entry update, for the large footer. */
+  updatedAtMs: number;
   notes: BoardWidgetNote[];
 };
 
@@ -72,15 +70,6 @@ type BoardWidgetConfiguration = {
   board: string;
 };
 
-/**
- * Home-screen summary of one fridge. The whole widget opens that board; the
- * app pushes a snapshot of every fridge so each configured instance can pick
- * its own board from `environment.configuration.board`.
- *
- * Everything used here must live inside the function (the widget bundler
- * serialises only the function body), and only Expo UI components are
- * available at runtime.
- */
 const BoardWidget = (
   props: BoardWidgetProps,
   environment: WidgetEnvironment<BoardWidgetConfiguration>,
@@ -136,355 +125,429 @@ const BoardWidget = (
 
   const family = environment.widgetFamily;
   const small = family === 'systemSmall';
+  const large = family === 'systemLarge';
   const notes = board.notes ?? [];
-  const head = notes.find((note) => note.pinned) ?? notes[0];
-  // Small gets just the hero note; medium one more; large two more.
-  const rest = notes
-    .filter((note) => note.id !== head?.id)
-    .slice(0, small ? 0 : family === 'systemLarge' ? 2 : 1);
+  const hero = notes[0];
+  const after = notes.slice(1, 4);
+  // Large goes deeper on the first list after the hero; otherwise on the
+  // next note. This matches the design's "Groceries" detail.
+  const detail = after.find((note) => note.type === 'list') ?? after[0];
 
-  const compactBody = (note: BoardWidgetNote) => (
-    <HStack spacing={5}>
-      {note.type === 'list' ? (
-        <Image systemName="list.bullet" size={10} color={note.paperInk} />
-      ) : note.type === 'date' ? (
-        <Image systemName="calendar" size={10} color={note.paperInk} />
-      ) : note.type === 'photo' ? (
-        <Image systemName="photo" size={10} color={note.paperInk} />
-      ) : null}
-      <Text
-        modifiers={[
-          font({ family: 'BradleyHandITCTT-Bold', size: 12 }),
-          foregroundStyle(note.paperInk),
-          lineLimit(1),
-        ]}
-      >
-        {note.summary}
-      </Text>
-    </HStack>
+  const divider = (vertical: boolean) => (
+    <Rectangle
+      modifiers={[
+        foregroundStyle(board.ink),
+        opacity(0.2),
+        ...(vertical
+          ? [frame({ width: 1 }), frame({ maxHeight: Infinity })]
+          : [frame({ maxWidth: Infinity, minHeight: 1, maxHeight: 1 })]),
+      ]}
+    />
   );
 
-  const heroBody = (note: BoardWidgetNote) => {
-    if (note.type === 'list') {
-      return (
-        <VStack alignment="leading" spacing={3}>
+  const chip = (note: BoardWidgetNote) => (
+    <Text
+      modifiers={[
+        font({
+          size: small ? 9 : 10,
+          weight: 'bold',
+          design: 'rounded',
+        }),
+        foregroundStyle(note.paperInk),
+        padding({
+          horizontal: small ? 6 : 7,
+          vertical: small ? 3 : 3,
+        }),
+        background(note.paper, shapes.roundedRectangle({ cornerRadius: 6 })),
+      ]}
+    >
+      {note.chipLabel}
+    </Text>
+  );
+
+  const heroTitle = (size: number) => (
+    <Text
+      modifiers={[
+        font({ size, weight: 'heavy', design: 'rounded' }),
+        foregroundStyle(board.ink),
+        lineLimit(small ? 2 : large ? 1 : 2),
+      ]}
+    >
+      {hero?.title || 'No notes yet'}
+    </Text>
+  );
+
+  const heroDateLine = hero?.dateLine ? (
+    <Text
+      modifiers={[
+        font({ size: small ? 11 : 12, weight: 'semibold', design: 'rounded' }),
+        foregroundStyle(board.soft),
+      ]}
+    >
+      {hero.dateLine}
+    </Text>
+  ) : null;
+
+  const heroMeta = hero?.heroMeta ? (
+    <Text
+      modifiers={[
+        font({ size: small ? 18 : large ? 22 : 18, weight: 'heavy', design: 'rounded' }),
+        foregroundStyle(board.ink),
+      ]}
+    >
+      {hero.heroMeta}
+    </Text>
+  ) : null;
+
+  const heroPhoto = (height: number, captionSize: number) =>
+    hero?.type === 'photo' && hero.photoUri ? (
+      <VStack alignment="leading" spacing={3} modifiers={[padding({ top: 7 })]}>
+        <Image
+          uiImage={hero.photoUri}
+          modifiers={[
+            resizable(),
+            aspectRatio({ contentMode: 'fill' }),
+            frame({ maxWidth: Infinity, minHeight: height, maxHeight: height }),
+            clipShape('roundedRectangle', 6),
+          ]}
+        />
+        {hero.text && hero.text !== 'Photo' ? (
           <Text
             modifiers={[
-              font({
-                family: 'BradleyHandITCTT-Bold',
-                size: small ? 15 : 17,
-              }),
-              foregroundStyle(note.paperInk),
+              font({ size: captionSize, weight: 'heavy', design: 'rounded' }),
+              foregroundStyle(board.ink),
               lineLimit(1),
             ]}
           >
-            {note.title || 'List'}
+            {hero.text}
           </Text>
-          {note.entries.slice(0, small ? 3 : 4).map((entry, index) => (
-            <HStack key={index} spacing={5}>
-              <Image
-                systemName={entry.checked ? 'checkmark.square.fill' : 'square'}
-                size={10}
-                color={note.paperInk}
-              />
-              <Text
-                modifiers={[
-                  font({
-                    family: 'BradleyHandITCTT-Bold',
-                    size: small ? 12 : 13,
-                  }),
-                  foregroundStyle(note.paperInk),
-                  opacity(entry.checked ? 0.45 : 1),
-                  lineLimit(1),
-                ]}
-              >
-                {entry.text}
-              </Text>
-            </HStack>
-          ))}
-          {note.entryCount > (small ? 3 : 4) ? (
-            <Text
-              modifiers={[
-                font({ size: 9, weight: 'medium', design: 'rounded' }),
-                foregroundStyle(note.paperInk),
-                opacity(0.55),
-              ]}
-            >
-              +{note.entryCount - (small ? 3 : 4)} more
-            </Text>
-          ) : null}
-        </VStack>
-      );
-    }
+        ) : null}
+      </VStack>
+    ) : null;
 
-    if (note.type === 'date') {
-      return (
-        <HStack spacing={small ? 7 : 9}>
-          <VStack
-            alignment="center"
-            spacing={0}
-            modifiers={[
-              background(
-                '#FFFDF7',
-                shapes.roundedRectangle({ cornerRadius: 4 }),
-              ),
-              padding({
-                horizontal: small ? 6 : 7,
-                vertical: small ? 4 : 5,
-              }),
-            ]}
-          >
-            <Text
-              modifiers={[
-                font({ size: 8, weight: 'bold', design: 'rounded' }),
-                foregroundStyle(note.paperInk),
-                opacity(0.6),
-              ]}
-            >
-              {note.eventMonth}
-            </Text>
-            <Text
-              modifiers={[
-                font({
-                  size: small ? 18 : 20,
-                  weight: 'bold',
-                  design: 'rounded',
-                }),
-                foregroundStyle(note.paperInk),
-              ]}
-            >
-              {note.eventDay}
-            </Text>
-          </VStack>
-          <VStack alignment="leading" spacing={2}>
-            <Text
-              modifiers={[
-                font({
-                  family: 'BradleyHandITCTT-Bold',
-                  size: small ? 15 : 17,
-                }),
-                foregroundStyle(note.paperInk),
-                lineLimit(2),
-              ]}
-            >
-              {note.title || 'Date'}
-            </Text>
-            {note.eventTime ? (
-              <Text
-                modifiers={[
-                  font({ size: 9, weight: 'medium', design: 'rounded' }),
-                  foregroundStyle(note.paperInk),
-                  opacity(0.65),
-                ]}
-              >
-                {note.eventTime}
-              </Text>
-            ) : null}
-          </VStack>
-        </HStack>
-      );
-    }
+  const updatedLabel = (() => {
+    if (!board.updatedAtMs) return '';
+    const now = environment.date ? environment.date.getTime() : Date.now();
+    const mins = Math.max(0, Math.floor((now - board.updatedAtMs) / 60000));
+    if (mins < 1) return 'Updated just now';
+    if (mins < 60) return `Updated ${mins} min ago`;
+    if (mins < 24 * 60) return `Updated ${Math.floor(mins / 60)}h ago`;
+    return `Updated ${Math.floor(mins / (24 * 60))}d ago`;
+  })();
 
-    if (note.type === 'photo') {
-      return (
-        <VStack alignment="leading" spacing={3}>
-          {note.photoUri ? (
-            <Image
-              uiImage={note.photoUri}
-              modifiers={[
-                resizable(),
-                aspectRatio({ contentMode: 'fill' }),
-                frame({
-                  maxWidth: Infinity,
-                  minHeight: small ? 56 : 80,
-                  maxHeight: small ? 56 : 80,
-                }),
-                clipShape('roundedRectangle', 3),
-              ]}
-            />
-          ) : (
-            <HStack spacing={4}>
-              <Image systemName="photo" size={12} color={note.paperInk} />
-              <Text
-                modifiers={[
-                  font({ size: 9, weight: 'medium', design: 'rounded' }),
-                  foregroundStyle(note.paperInk),
-                  opacity(0.7),
-                ]}
-              >
-                Photo
-              </Text>
-            </HStack>
-          )}
-          {note.text ? (
-            <Text
-              modifiers={[
-                font({
-                  family: 'BradleyHandITCTT-Bold',
-                  size: small ? 12 : 13,
-                }),
-                foregroundStyle(note.paperInk),
-                lineLimit(2),
-              ]}
-            >
-              {note.text}
-            </Text>
-          ) : null}
-        </VStack>
-      );
-    }
-
-    return (
+  const footer = (showUpdated: boolean) => (
+    <HStack spacing={6}>
       <Text
         modifiers={[
-          font({
-            family: 'BradleyHandITCTT-Bold',
-            size: small ? 14 : 15,
-          }),
-          foregroundStyle(note.paperInk),
-          lineLimit(small ? 5 : 3),
-          lineSpacing(-1),
+          font({ size: 9, weight: 'semibold', design: 'rounded' }),
+          foregroundStyle(board.soft),
+          lineLimit(1),
         ]}
       >
-        {note.text || 'Note'}
+        {board.name}
       </Text>
-    );
-  };
-
-  const noteCard = (
-    note: BoardWidgetNote,
-    index: number,
-    compact: boolean,
-    fill: boolean,
-  ) => (
-    <VStack
-      alignment="leading"
-      spacing={compact ? 1 : 3}
-      modifiers={[
-        padding({ all: compact ? 8 : small ? 9 : 10 }),
-        frame({
-          maxWidth: Infinity,
-          maxHeight: fill ? Infinity : undefined,
-          alignment: 'leading',
-        }),
-        background(note.paper, shapes.roundedRectangle({ cornerRadius: 4 })),
-        shadow({
-          color: note.paperShadow,
-          radius: compact ? 2 : 3,
-          y: 2,
-        }),
-        rotationEffect(index === 0 ? (small ? -1.4 : -2.2) : index === 1 ? 1.6 : -1.1),
-      ]}
-    >
-      {compact ? compactBody(note) : heroBody(note)}
       <Spacer />
-      <HStack spacing={4}>
-        {note.pinned ? (
-          <Circle
-            modifiers={[
-              foregroundStyle('#D9533F'),
-              frame({ width: 5, height: 5 }),
-            ]}
-          />
-        ) : null}
+      {showUpdated && updatedLabel ? (
         <Text
           modifiers={[
-            font({ size: 9, weight: 'medium', design: 'rounded' }),
-            foregroundStyle(note.paperInk),
-            opacity(0.62),
+            font({ size: 9, weight: 'semibold', design: 'rounded' }),
+            foregroundStyle(board.soft),
             lineLimit(1),
           ]}
         >
-          {note.pinned ? `Pinned · ${note.author}` : note.author}
+          {updatedLabel}
         </Text>
-      </HStack>
-    </VStack>
+      ) : null}
+    </HStack>
   );
+
+  if (small) {
+    return (
+      <VStack
+        alignment="leading"
+        spacing={0}
+        modifiers={[
+          containerBackground(board.door, 'widget'),
+          padding({ horizontal: 13, vertical: 12 }),
+          frame({
+            maxWidth: Infinity,
+            maxHeight: Infinity,
+            alignment: 'leading',
+          }),
+          widgetURL(`fridgeboard://board/${board.id}`),
+        ]}
+      >
+        {hero ? chip(hero) : null}
+        {hero?.type === 'photo' && hero.photoUri ? (
+          heroPhoto(64, 11)
+        ) : (
+          <VStack alignment="leading" spacing={2} modifiers={[padding({ top: 7 })]}>
+            {heroDateLine}
+            {heroTitle(23)}
+            {heroMeta}
+          </VStack>
+        )}
+        <Spacer />
+        {footer(false)}
+      </VStack>
+    );
+  }
+
+  if (!large) {
+    return (
+      <HStack
+        alignment="top"
+        spacing={0}
+        modifiers={[
+          containerBackground(board.door, 'widget'),
+          padding({ horizontal: 15, vertical: 13 }),
+          frame({
+            maxWidth: Infinity,
+            maxHeight: Infinity,
+            alignment: 'leading',
+          }),
+          widgetURL(`fridgeboard://board/${board.id}`),
+        ]}
+      >
+        <VStack
+          alignment="leading"
+          spacing={0}
+          modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}
+        >
+          {hero ? chip(hero) : null}
+          {hero?.type === 'photo' && hero.photoUri ? (
+            heroPhoto(70, 11)
+          ) : (
+            <VStack alignment="leading" spacing={2} modifiers={[padding({ top: 7 })]}>
+              {heroDateLine}
+              {heroTitle(22)}
+              {heroMeta}
+            </VStack>
+          )}
+        </VStack>
+
+        {divider(true)}
+
+        <VStack
+          alignment="leading"
+          spacing={0}
+          modifiers={[
+            frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'leading' }),
+            padding({ leading: 12 }),
+          ]}
+        >
+          <Text
+            modifiers={[
+              font({ size: 10, weight: 'semibold', design: 'rounded' }),
+              foregroundStyle(board.soft),
+            ]}
+          >
+            After that
+          </Text>
+          <VStack
+            alignment="leading"
+            spacing={0}
+            modifiers={[padding({ top: 8 })]}
+          >
+            {after.slice(0, 3).map((note, index) => (
+              <VStack key={note.id} alignment="leading" spacing={0}>
+                <HStack spacing={6} modifiers={[padding({ vertical: 5 })]}>
+                  <Text
+                    modifiers={[
+                      font({ size: 13, weight: 'heavy', design: 'rounded' }),
+                      foregroundStyle(board.ink),
+                      lineLimit(1),
+                    ]}
+                  >
+                    {note.title || 'Note'}
+                  </Text>
+                  <Spacer />
+                  {note.afterValue ? (
+                    <Text
+                      modifiers={[
+                        font({ size: 12, weight: 'heavy', design: 'rounded' }),
+                        foregroundStyle(board.ink),
+                        opacity(0.82),
+                        lineLimit(1),
+                      ]}
+                    >
+                      {note.afterValue}
+                    </Text>
+                  ) : null}
+                </HStack>
+                {index < Math.min(after.length, 3) - 1 ? divider(false) : null}
+              </VStack>
+            ))}
+          </VStack>
+        </VStack>
+      </HStack>
+    );
+  }
 
   return (
     <VStack
       alignment="leading"
-      spacing={small ? 5 : 7}
+      spacing={0}
       modifiers={[
-        containerBackground(
-          {
-            type: 'linearGradient',
-            colors: [board.door, board.doorDeep],
-            startPoint: { x: 0, y: 0 },
-            endPoint: { x: 0.55, y: 1 },
-          },
-          'widget',
-        ),
+        containerBackground(board.door, 'widget'),
+        padding({ horizontal: 16, vertical: 14 }),
         frame({
           maxWidth: Infinity,
           maxHeight: Infinity,
           alignment: 'leading',
         }),
-        padding({ all: small ? 4 : 8 }),
         widgetURL(`fridgeboard://board/${board.id}`),
       ]}
     >
-      {head ? (
-        noteCard(head, 0, false, small)
+      {hero ? chip(hero) : null}
+      {hero?.type === 'photo' && hero.photoUri ? (
+        heroPhoto(100, 13)
       ) : (
-        <VStack
-          alignment="leading"
-          spacing={3}
-          modifiers={[
-            padding({ all: small ? 9 : 11 }),
-            frame({
-              maxWidth: Infinity,
-              maxHeight: small ? Infinity : undefined,
-              alignment: 'leading',
-            }),
-            background(
-              '#FFFDF7',
-              shapes.roundedRectangle({ cornerRadius: 4 }),
-            ),
-            shadow({ color: 'rgba(120, 108, 88, 0.22)', radius: 3, y: 2 }),
-            rotationEffect(-1.4),
-          ]}
-        >
-          <Text
-            modifiers={[
-              font({
-                family: 'BradleyHandITCTT-Bold',
-                size: small ? 14 : 15,
-              }),
-              foregroundStyle('#3E362E'),
-            ]}
-          >
-            No notes yet
-          </Text>
-          <Spacer />
-          <Text
-            modifiers={[
-              font({ size: 9, weight: 'medium', design: 'rounded' }),
-              foregroundStyle('#8A8178'),
-              opacity(0.7),
-            ]}
-          >
-            Tap to open this fridge
-          </Text>
+        <VStack alignment="leading" spacing={1} modifiers={[padding({ top: 7 })]}>
+          {heroDateLine}
+          <HStack spacing={8} modifiers={[frame({ maxWidth: Infinity })]}>
+            {heroTitle(26)}
+            <Spacer />
+            {hero?.heroMeta ? (
+              <Text
+                modifiers={[
+                  font({ size: 22, weight: 'heavy', design: 'rounded' }),
+                  foregroundStyle(board.ink),
+                  lineLimit(1),
+                ]}
+              >
+                {hero.heroMeta}
+              </Text>
+            ) : null}
+          </HStack>
         </VStack>
       )}
 
-      {rest.length > 0 ? (
+      <VStack alignment="leading" spacing={0} modifiers={[padding({ top: 6 })]}>
+        {divider(false)}
         <VStack
           alignment="leading"
-          spacing={small ? 4 : 6}
-          modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}
+          spacing={4}
+          modifiers={[padding({ top: 9 })]}
         >
-          {rest.map((note, index) => (
-            <VStack
-              key={note.id}
-              modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}
-            >
-              {noteCard(note, index + 1, true, false)}
-            </VStack>
-          ))}
+          {detail ? (
+            detail.type === 'list' ? (
+              <VStack alignment="leading" spacing={6}>
+                <Text
+                  modifiers={[
+                    font({ size: 12, weight: 'heavy', design: 'rounded' }),
+                    foregroundStyle(board.ink),
+                    lineLimit(1),
+                  ]}
+                >
+                  {detail.title || 'List'}
+                  {detail.entryCount > 0
+                    ? ` · ${Math.max(0, detail.entryCount - detail.checkedCount)} left`
+                    : ''}
+                </Text>
+                {detail.entries.slice(0, 4).map((entry, index) => (
+                  <HStack key={index} spacing={8}>
+                    <Image
+                      systemName={entry.checked ? 'checkmark.square.fill' : 'square'}
+                      size={13}
+                      color={board.ink}
+                    />
+                    <Text
+                      modifiers={[
+                        font({ size: 14, weight: 'heavy', design: 'rounded' }),
+                        foregroundStyle(board.ink),
+                        opacity(entry.checked ? 0.55 : 1),
+                        strikethrough({
+                          isActive: entry.checked,
+                          pattern: 'solid',
+                          color: board.ink,
+                        }),
+                        lineLimit(1),
+                      ]}
+                    >
+                      {entry.text}
+                    </Text>
+                  </HStack>
+                ))}
+              </VStack>
+            ) : detail.type === 'date' ? (
+              <VStack alignment="leading" spacing={1}>
+                <Text
+                  modifiers={[
+                    font({ size: 11, weight: 'semibold', design: 'rounded' }),
+                    foregroundStyle(board.soft),
+                  ]}
+                >
+                  {detail.dateLine}
+                </Text>
+                <HStack spacing={8}>
+                  <Text
+                    modifiers={[
+                      font({ size: 17, weight: 'heavy', design: 'rounded' }),
+                      foregroundStyle(board.ink),
+                      lineLimit(1),
+                    ]}
+                  >
+                    {detail.title || 'Date'}
+                  </Text>
+                  <Spacer />
+                  <Text
+                    modifiers={[
+                      font({ size: 14, weight: 'heavy', design: 'rounded' }),
+                      foregroundStyle(board.ink),
+                      lineLimit(1),
+                    ]}
+                  >
+                    {detail.heroMeta}
+                  </Text>
+                </HStack>
+              </VStack>
+            ) : detail.type === 'photo' ? (
+              <VStack alignment="leading" spacing={4}>
+                {detail.photoUri ? (
+                  <Image
+                    uiImage={detail.photoUri}
+                    modifiers={[
+                      resizable(),
+                      aspectRatio({ contentMode: 'fill' }),
+                      frame({
+                        maxWidth: Infinity,
+                        minHeight: 118,
+                        maxHeight: 118,
+                      }),
+                      clipShape('roundedRectangle', 6),
+                    ]}
+                  />
+                ) : null}
+                {detail.text ? (
+                  <Text
+                    modifiers={[
+                      font({ size: 13, weight: 'heavy', design: 'rounded' }),
+                      foregroundStyle(board.ink),
+                      lineLimit(2),
+                    ]}
+                  >
+                    {detail.text}
+                  </Text>
+                ) : null}
+              </VStack>
+            ) : (
+              <Text
+                modifiers={[
+                  font({ size: 14, weight: 'heavy', design: 'rounded' }),
+                  foregroundStyle(board.ink),
+                  lineLimit(4),
+                ]}
+              >
+                {detail.text || 'Note'}
+              </Text>
+            )
+          ) : null}
         </VStack>
-      ) : null}
+      </VStack>
+
+      <Spacer />
+      {footer(true)}
     </VStack>
   );
 };
@@ -497,50 +560,81 @@ export default createWidget<BoardWidgetProps, BoardWidgetConfiguration>(
     boards: [
       {
         id: 'preview',
-        name: 'Our fridge',
+        name: "Jack's Family",
         door: '#4E7A5C',
-        doorDeep: '#3D6249',
         ink: '#FFF8EA',
         soft: '#D8E4D8',
-        count: 2,
+        count: 4,
+        updatedAtMs: Date.now() - 2 * 60 * 1000,
         notes: [
           {
-            id: 'preview-pinned',
-            type: 'note',
-            text: 'Welcome to Fridge Board',
-            summary: 'Welcome to Fridge Board',
-            author: 'Alex',
-            pinned: true,
-            title: '',
+            id: 'preview-dentist',
+            type: 'date',
+            text: 'Dentist',
+            title: 'Dentist',
+            chipLabel: 'Today',
+            dateLine: 'Fri 2 Oct',
+            heroMeta: '9:00 AM',
+            afterValue: 'Today',
             entries: [],
             entryCount: 0,
             checkedCount: 0,
-            eventMonth: '',
-            eventDay: '',
-            eventTime: '',
+            photoUri: '',
+            paper: '#FFFDF7',
+            paperInk: '#3E362E',
+          },
+          {
+            id: 'preview-trash',
+            type: 'date',
+            text: 'Trash out',
+            title: 'Trash out',
+            chipLabel: 'Tonight',
+            dateLine: 'Fri 2 Oct',
+            heroMeta: '8:00 PM',
+            afterValue: 'Tonight',
+            entries: [],
+            entryCount: 0,
+            checkedCount: 0,
             photoUri: '',
             paper: '#FFF3A6',
             paperInk: '#4A3E22',
-            paperShadow: 'rgba(168, 143, 66, 0.28)',
           },
           {
-            id: 'preview-newest',
-            type: 'note',
-            text: 'Milk, eggs, and something for Sunday',
-            summary: 'Milk, eggs, and something for Sunday',
-            author: 'Sam',
-            pinned: false,
-            title: '',
+            id: 'preview-groceries',
+            type: 'list',
+            text: 'Groceries',
+            title: 'Groceries',
+            chipLabel: 'List',
+            dateLine: '',
+            heroMeta: '2 left',
+            afterValue: '2 left',
+            entries: [
+              { text: 'Milk', checked: true },
+              { text: 'Bread', checked: false },
+              { text: 'Chicken', checked: true },
+              { text: 'Coffee', checked: false },
+            ],
+            entryCount: 4,
+            checkedCount: 2,
+            photoUri: '',
+            paper: '#DDF3D5',
+            paperInk: '#2E4330',
+          },
+          {
+            id: 'preview-grandma',
+            type: 'date',
+            text: 'Grandma',
+            title: 'Grandma',
+            chipLabel: 'Sat',
+            dateLine: 'Sat 3 Oct',
+            heroMeta: '2:00 PM',
+            afterValue: 'Sat',
             entries: [],
             entryCount: 0,
             checkedCount: 0,
-            eventMonth: '',
-            eventDay: '',
-            eventTime: '',
             photoUri: '',
             paper: '#F8DDE0',
             paperInk: '#53343C',
-            paperShadow: 'rgba(188, 124, 136, 0.28)',
           },
         ],
       },

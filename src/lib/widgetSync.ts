@@ -12,11 +12,9 @@ import type {
 } from '../widgets/BoardWidget';
 import type { WidgetConfigurationEnum } from 'expo-widgets';
 
-/** Keep the payload small enough for a widget timeline snapshot. */
 const MAX_BOARDS = 20;
-const MAX_NOTES = 3;
+const MAX_NOTES = 4;
 const MAX_TEXT = 140;
-/** Only the hero note per board gets a shared photo file. */
 const PHOTO_PREFIX = 'board-photo-';
 
 function oneLine(value: string | null | undefined): string {
@@ -30,22 +28,13 @@ function noteText(note: { type: string; text: string }): string {
   return '';
 }
 
-/** Darken a #rrggbb door colour for the widget's soft gradient. */
-function doorShade(hex: string): string {
-  const value = hex.replace('#', '');
-  if (!/^[0-9a-f]{6}$/i.test(value)) return hex;
-  const n = parseInt(value, 16);
-  const channel = (shift: number) =>
-    Math.max(0, Math.round((((n >> shift) & 0xff) * 0.86)));
-  const r = channel(16).toString(16).padStart(2, '0');
-  const g = channel(8).toString(16).padStart(2, '0');
-  const b = channel(0).toString(16).padStart(2, '0');
-  return `#${r}${g}${b}`;
-}
+type EventParts = {
+  chip: string;
+  dateLine: string;
+  time: string;
+  value: string;
+};
 
-type EventParts = { month: string; day: string; time: string };
-
-/** Format an event in the board's timezone, not the device's. */
 function eventParts(
   eventAt: string | null,
   timezone: string | null,
@@ -55,45 +44,69 @@ function eventParts(
   if (Number.isNaN(date.getTime())) return null;
   const timeZone = timezone || undefined;
   try {
-    return {
-      month: new Intl.DateTimeFormat(undefined, {
-        month: 'short',
-        timeZone,
-      }).format(date),
-      day: new Intl.DateTimeFormat(undefined, {
-        day: 'numeric',
-        timeZone,
-      }).format(date),
-      time: new Intl.DateTimeFormat(undefined, {
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone,
-      }).format(date),
-    };
+    const dateKey = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const now = new Date();
+    const nowKey = dateKey.format(now);
+    const eventKey = dateKey.format(date);
+    const tomorrowKey = dateKey.format(
+      new Date(now.getTime() + 24 * 60 * 60 * 1000),
+    );
+    const weekday = new Intl.DateTimeFormat(undefined, {
+      weekday: 'short',
+      timeZone,
+    }).format(date);
+    const day = new Intl.DateTimeFormat(undefined, {
+      day: 'numeric',
+      timeZone,
+    }).format(date);
+    const month = new Intl.DateTimeFormat(undefined, {
+      month: 'short',
+      timeZone,
+    }).format(date);
+    const time = new Intl.DateTimeFormat(undefined, {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone,
+    }).format(date);
+    const dateLine = `${weekday} ${day} ${month}`;
+
+    let chip = 'Upcoming';
+    let value = `${day} ${month}`;
+    if (eventKey === nowKey) {
+      const hour = Number(
+        new Intl.DateTimeFormat('en-GB', {
+          hour: 'numeric',
+          hour12: false,
+          timeZone,
+        }).format(date),
+      );
+      chip = 'Today';
+      value = hour >= 17 ? 'Tonight' : 'Today';
+    } else if (eventKey === tomorrowKey) {
+      chip = 'Tomorrow';
+      value = 'Tomorrow';
+    } else {
+      const days = Math.round(
+        (Date.parse(`${eventKey}T00:00:00Z`) -
+          Date.parse(`${nowKey}T00:00:00Z`)) /
+          (24 * 60 * 60 * 1000),
+      );
+      if (days >= 0 && days < 7) {
+        chip = weekday;
+        value = weekday;
+      }
+    }
+    return { chip, dateLine, time, value };
   } catch {
     return null;
   }
 }
 
-function summaryFor(
-  note: WidgetBoardRow['notes'][number],
-  event: EventParts | null,
-): string {
-  if (note.type === 'list') {
-    const title = oneLine(note.title) || 'List';
-    return note.entryCount > 0
-      ? `${title} · ${note.checkedCount}/${note.entryCount}`
-      : title;
-  }
-  if (note.type === 'date') {
-    const title = oneLine(note.title) || 'Date';
-    return event ? `${event.day} ${event.month} · ${title}` : title;
-  }
-  if (note.type === 'photo') return oneLine(note.body) || 'Photo';
-  return oneLine(note.text) || 'Note';
-}
-
-/** Stable filename for a storage path, so repeated syncs reuse the copy. */
 function photoFileName(photoPath: string): string {
   let hash = 5381;
   for (let i = 0; i < photoPath.length; i += 1) {
@@ -102,7 +115,6 @@ function photoFileName(photoPath: string): string {
   return `${PHOTO_PREFIX}${hash.toString(36)}.jpg`;
 }
 
-/** Names written during the current sync, used to sweep stale copies. */
 const activePhotos = new Set<string>();
 
 async function sharedPhotoUri(photoPath: string): Promise<string | null> {
@@ -142,40 +154,72 @@ async function pruneSharedPhotos(): Promise<void> {
   }
 }
 
+function noteTitle(note: WidgetBoardRow['notes'][number]): string {
+  if (note.type === 'date') return oneLine(note.title) || 'Date';
+  if (note.type === 'list') return oneLine(note.title) || 'List';
+  if (note.type === 'photo') return oneLine(note.body) || 'Photo';
+  return oneLine(note.text) || 'Note';
+}
+
 async function toWidgetBoard(row: WidgetBoardRow): Promise<BoardWidgetBoard> {
   const color = row.color in boardColors ? row.color : ('sage' as BoardColor);
   const door = boardColors[color];
   const rawNotes = (row.notes ?? []).slice(0, MAX_NOTES);
-  const head = rawNotes.find((note) => note.pinned) ?? rawNotes[0];
-  const photoUri =
-    head?.type === 'photo' && head.photoPath
-      ? await sharedPhotoUri(head.photoPath)
-      : null;
+  const photoTargets = rawNotes
+    .slice(0, 2)
+    .filter((note) => note.type === 'photo' && note.photoPath);
+  const photoUris = new Map(
+    await Promise.all(
+      photoTargets.map(async (note) => {
+        const uri = note.photoPath
+          ? await sharedPhotoUri(note.photoPath)
+          : null;
+        return [note.id, uri ?? ''] as const;
+      }),
+    ),
+  );
 
   const notes: BoardWidgetNote[] = rawNotes.map((note) => {
     const paper = noteColors[note.color] ?? noteColors.paper;
     const event = eventParts(note.eventAt, row.timezone);
+    const remaining = Math.max(0, note.entryCount - note.checkedCount);
+    const title = noteTitle(note);
+    let chipLabel = 'New';
+    if (note.type === 'date' && event) chipLabel = event.chip;
+    else if (note.pinned) chipLabel = 'Pinned';
+    else if (note.type === 'list') chipLabel = 'List';
+    else if (note.type === 'photo') chipLabel = 'Photo';
+
+    let heroMeta = '';
+    let afterValue = '';
+    if (note.type === 'date') {
+      heroMeta = event?.time ?? '';
+      afterValue = event?.value ?? '';
+    } else if (note.type === 'list') {
+      heroMeta = note.entryCount > 0 ? (remaining > 0 ? `${remaining} left` : 'Done') : '';
+      afterValue = note.entryCount > 0 ? (remaining > 0 ? `${remaining} left` : 'Done') : '';
+    } else if (note.type === 'photo' || note.type === 'note') {
+      afterValue = 'New';
+    }
+
     return {
       id: note.id,
       type: note.type,
       text: noteText(note),
-      summary: summaryFor(note, event),
-      author: oneLine(note.author) || 'Someone',
-      pinned: note.pinned === true,
-      title: oneLine(note.title),
+      title,
+      chipLabel,
+      dateLine: event?.dateLine ?? '',
+      heroMeta,
+      afterValue,
       entries: (note.entries ?? []).map((entry) => ({
         text: oneLine(entry.text),
         checked: entry.checked === true,
       })),
       entryCount: Number.isFinite(note.entryCount) ? note.entryCount : 0,
       checkedCount: Number.isFinite(note.checkedCount) ? note.checkedCount : 0,
-      eventMonth: event?.month ?? '',
-      eventDay: event?.day ?? '',
-      eventTime: event?.time ?? '',
-      photoUri: (note.id === head?.id ? photoUri : null) ?? '',
+      photoUri: photoUris.get(note.id) ?? '',
       paper: paper.bg,
       paperInk: paper.ink,
-      paperShadow: paper.shadow,
     };
   });
 
@@ -183,10 +227,10 @@ async function toWidgetBoard(row: WidgetBoardRow): Promise<BoardWidgetBoard> {
     id: row.id,
     name: oneLine(row.name) || 'Our fridge',
     door,
-    doorDeep: doorShade(door),
     ink: doorInk(color),
     soft: doorSoft(color),
     count: Number.isFinite(row.count) ? row.count : notes.length,
+    updatedAtMs: Date.parse(row.updatedAt) || 0,
     notes,
   };
 }
@@ -200,12 +244,6 @@ async function widget() {
 let inFlight: Promise<void> | null = null;
 let rerun = false;
 
-/**
- * Refresh the widget snapshot and fridge picker from the server. Coalesces
- * concurrent calls and always ends on the newest read. Widget updates are
- * best-effort: a missing build/extension, a signed-out session or an
- * un-migrated backend must never surface an error in the app.
- */
 export function syncWidgets(): Promise<void> {
   if (inFlight) {
     rerun = true;
@@ -252,7 +290,6 @@ export function syncWidgets(): Promise<void> {
   return inFlight;
 }
 
-/** Remove all fridge data from the widget (sign-out / account deletion). */
 export async function clearWidgets(): Promise<void> {
   try {
     const BoardWidget = await widget();

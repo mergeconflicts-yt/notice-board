@@ -1,6 +1,6 @@
 -- Home-screen widget feed (migration 20261211000039_widget_boards).
 begin;
-select plan(20);
+select plan(22);
 
 insert into auth.users (id, aud, role) values
   ('a0000000-0000-0000-0000-0000000000f1', 'authenticated', 'authenticated'), -- owner
@@ -95,8 +95,8 @@ select is(
     (select b -> 'notes'
      from jsonb_array_elements(public.get_widget_boards()) b
      where b ->> 'id' = 'b0000000-0000-0000-0000-0000000000f1')),
-  3,
-  'at most three notes are carried');
+  4,
+  'at most four notes are carried');
 
 select is(
   (select (b -> 'notes' -> 0 ->> 'text')
@@ -160,6 +160,20 @@ select is(
    where b ->> 'id' = 'b0000000-0000-0000-0000-0000000000f5'),
   'Asia/Taipei',
   'the board timezone is included for date formatting');
+
+select isnt(
+  (select b ->> 'updatedAt'
+   from jsonb_array_elements(public.get_widget_boards()) b
+   where b ->> 'id' = 'b0000000-0000-0000-0000-0000000000f1'),
+  null,
+  'the board updated time is included');
+
+select is(
+  (select b -> 'notes' -> 0 ->> 'id'
+   from jsonb_array_elements(public.get_widget_boards()) b
+   where b ->> 'id' = 'b0000000-0000-0000-0000-0000000000f5'),
+  'c0000000-0000-0000-0000-0000000000f7',
+  'the nearest upcoming date is the hero note');
 
 select is(
   (select (n ->> 'entryCount')::integer
