@@ -213,6 +213,65 @@ const BoardWidget = (
     </Text>
   ) : null;
 
+  const listMeta = (size: number) =>
+    hero?.heroMeta ? (
+      <Text
+        modifiers={[
+          font({ size, weight: 'semibold', design: 'rounded' }),
+          foregroundStyle(board.soft),
+        ]}
+      >
+        {hero.heroMeta}
+      </Text>
+    ) : null;
+
+  /** A list hero shows a few real items, not just the count. */
+  const heroList = (max: number, size: number) => {
+    if (hero?.type !== 'list' || hero.entries.length === 0) return null;
+    return (
+      <VStack
+        alignment="leading"
+        spacing={3}
+        modifiers={[padding({ top: 3 })]}
+      >
+        {hero.entries.slice(0, max).map((entry, index) => (
+          <HStack key={index} spacing={6}>
+            <Image
+              systemName={entry.checked ? 'checkmark.square.fill' : 'square'}
+              size={size - 1}
+              color={board.ink}
+            />
+            <Text
+              modifiers={[
+                font({ size, weight: 'heavy', design: 'rounded' }),
+                foregroundStyle(board.ink),
+                opacity(entry.checked ? 0.5 : 1),
+                strikethrough({
+                  isActive: entry.checked,
+                  pattern: 'solid',
+                  color: board.ink,
+                }),
+                lineLimit(1),
+              ]}
+            >
+              {entry.text}
+            </Text>
+          </HStack>
+        ))}
+        {hero.entryCount > max ? (
+          <Text
+            modifiers={[
+              font({ size: 10, weight: 'medium', design: 'rounded' }),
+              foregroundStyle(board.soft),
+            ]}
+          >
+            +{hero.entryCount - max} more
+          </Text>
+        ) : null}
+      </VStack>
+    );
+  };
+
   const heroPhoto = (height: number, captionSize: number) =>
     hero?.type === 'photo' && hero.photoUri ? (
       <VStack alignment="leading" spacing={3} modifiers={[padding({ top: 7 })]}>
@@ -297,8 +356,15 @@ const BoardWidget = (
         ) : (
           <VStack alignment="leading" spacing={2} modifiers={[padding({ top: 7 })]}>
             {heroDateLine}
-            {heroTitle(27)}
-            {heroMeta}
+            {heroTitle(hero?.type === 'list' ? 24 : 27)}
+            {hero?.type === 'list' ? (
+              <VStack alignment="leading" spacing={2}>
+                {listMeta(12)}
+                {heroList(2, 11)}
+              </VStack>
+            ) : (
+              heroMeta
+            )}
           </VStack>
         )}
         <Spacer />
@@ -334,8 +400,15 @@ const BoardWidget = (
           ) : (
             <VStack alignment="leading" spacing={2} modifiers={[padding({ top: 7 })]}>
               {heroDateLine}
-              {heroTitle(26)}
-              {heroMeta}
+              {heroTitle(hero?.type === 'list' ? 24 : 26)}
+              {hero?.type === 'list' ? (
+                <VStack alignment="leading" spacing={2}>
+                  {listMeta(13)}
+                  {heroList(2, 12)}
+                </VStack>
+              ) : (
+                heroMeta
+              )}
             </VStack>
           )}
         </VStack>
@@ -420,12 +493,16 @@ const BoardWidget = (
         <VStack alignment="leading" spacing={1} modifiers={[padding({ top: 7 })]}>
           {heroDateLine}
           <HStack spacing={8} modifiers={[frame({ maxWidth: Infinity })]}>
-            {heroTitle(30)}
+            {heroTitle(hero?.type === 'list' ? 28 : 30)}
             <Spacer />
             {hero?.heroMeta ? (
               <Text
                 modifiers={[
-                  font({ size: 24, weight: 'heavy', design: 'rounded' }),
+                  font({
+                    size: hero.type === 'list' ? 18 : 24,
+                    weight: 'heavy',
+                    design: 'rounded',
+                  }),
                   foregroundStyle(board.ink),
                   lineLimit(1),
                 ]}
@@ -434,6 +511,7 @@ const BoardWidget = (
               </Text>
             ) : null}
           </HStack>
+          {hero?.type === 'list' ? heroList(4, 14) : null}
         </VStack>
       )}
 
