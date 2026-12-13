@@ -135,6 +135,10 @@ const BoardWidget = (
   // Large goes deeper on the first list after the hero; otherwise on the
   // next note. This matches the design's "Groceries" detail.
   const detail = after.find((note) => note.type === 'list') ?? after[0];
+  // The bundled preview sample has a fake board id; tapping it must not try
+  // to open a real board. Real boards deep-link normally.
+  const boardUrl =
+    board.id === 'preview' ? 'fridgeboard://' : `fridgeboard://board/${board.id}`;
   const doorBackground = {
     type: 'linearGradient' as const,
     colors: [board.door, board.doorDeep || board.door],
@@ -284,7 +288,7 @@ const BoardWidget = (
             maxHeight: Infinity,
             alignment: 'leading',
           }),
-          widgetURL(`fridgeboard://board/${board.id}`),
+          widgetURL(boardUrl),
         ]}
       >
         {hero ? chip(hero) : null}
@@ -316,7 +320,7 @@ const BoardWidget = (
             maxHeight: Infinity,
             alignment: 'leading',
           }),
-          widgetURL(`fridgeboard://board/${board.id}`),
+          widgetURL(boardUrl),
         ]}
       >
         <VStack
@@ -406,7 +410,7 @@ const BoardWidget = (
           maxHeight: Infinity,
           alignment: 'leading',
         }),
-        widgetURL(`fridgeboard://board/${board.id}`),
+        widgetURL(boardUrl),
       ]}
     >
       {hero ? chip(hero) : null}
