@@ -274,7 +274,7 @@ const BoardWidget = (
 
   const heroPhoto = (height: number, captionSize: number) =>
     hero?.type === 'photo' && hero.photoUri ? (
-      <VStack alignment="leading" spacing={3} modifiers={[padding({ top: 7 })]}>
+      <VStack alignment="leading" spacing={3} modifiers={[padding({ top: 5 })]}>
         <Image
           uiImage={hero.photoUri}
           modifiers={[
@@ -341,7 +341,7 @@ const BoardWidget = (
         spacing={0}
         modifiers={[
           containerBackground(doorBackground, 'widget'),
-          padding({ horizontal: 14, vertical: 13 }),
+          padding({ horizontal: 8, vertical: 9 }),
           frame({
             maxWidth: Infinity,
             maxHeight: Infinity,
@@ -354,13 +354,13 @@ const BoardWidget = (
         {hero?.type === 'photo' && hero.photoUri ? (
           heroPhoto(64, 11)
         ) : (
-          <VStack alignment="leading" spacing={2} modifiers={[padding({ top: 7 })]}>
+          <VStack alignment="leading" spacing={2} modifiers={[padding({ top: 5 })]}>
             {heroDateLine}
-            {heroTitle(hero?.type === 'list' ? 24 : 27)}
+            {heroTitle(hero?.type === 'list' ? 21 : 27)}
             {hero?.type === 'list' ? (
               <VStack alignment="leading" spacing={2}>
                 {listMeta(12)}
-                {heroList(2, 11)}
+                {heroList(3, 12)}
               </VStack>
             ) : (
               heroMeta
@@ -380,7 +380,7 @@ const BoardWidget = (
         spacing={0}
         modifiers={[
           containerBackground(doorBackground, 'widget'),
-          padding({ horizontal: 16, vertical: 14 }),
+          padding({ horizontal: 12, vertical: 10 }),
           frame({
             maxWidth: Infinity,
             maxHeight: Infinity,
@@ -403,13 +403,13 @@ const BoardWidget = (
           {hero?.type === 'photo' && hero.photoUri ? (
             heroPhoto(70, 11)
           ) : (
-            <VStack alignment="leading" spacing={2} modifiers={[padding({ top: 7 })]}>
+            <VStack alignment="leading" spacing={2} modifiers={[padding({ top: 5 })]}>
               {heroDateLine}
-              {heroTitle(hero?.type === 'list' ? 24 : 26)}
+              {heroTitle(hero?.type === 'list' ? 21 : 26)}
               {hero?.type === 'list' ? (
                 <VStack alignment="leading" spacing={2}>
                   {listMeta(13)}
-                  {heroList(2, 12)}
+                  {heroList(3, 13)}
                 </VStack>
               ) : (
                 heroMeta
@@ -485,7 +485,7 @@ const BoardWidget = (
       spacing={0}
       modifiers={[
         containerBackground(doorBackground, 'widget'),
-        padding({ horizontal: 17, vertical: 16 }),
+        padding({ horizontal: 13, vertical: 12 }),
         frame({
           maxWidth: Infinity,
           maxHeight: Infinity,
@@ -498,10 +498,10 @@ const BoardWidget = (
       {hero?.type === 'photo' && hero.photoUri ? (
         heroPhoto(100, 13)
       ) : (
-        <VStack alignment="leading" spacing={1} modifiers={[padding({ top: 7 })]}>
+        <VStack alignment="leading" spacing={1} modifiers={[padding({ top: 5 })]}>
           {heroDateLine}
           <HStack spacing={8} modifiers={[frame({ maxWidth: Infinity })]}>
-            {heroTitle(hero?.type === 'list' ? 28 : 30)}
+            {heroTitle(hero?.type === 'list' ? 24 : 30)}
             <Spacer />
             {hero?.heroMeta ? (
               <Text
@@ -519,7 +519,7 @@ const BoardWidget = (
               </Text>
             ) : null}
           </HStack>
-          {hero?.type === 'list' ? heroList(4, 14) : null}
+          {hero?.type === 'list' ? heroList(4, 16) : null}
         </VStack>
       )}
 
@@ -535,26 +535,23 @@ const BoardWidget = (
               <VStack alignment="leading" spacing={7}>
                 <Text
                   modifiers={[
-                    font({ size: 14, weight: 'heavy', design: 'rounded' }),
+                    font({ size: 13, weight: 'heavy', design: 'rounded' }),
                     foregroundStyle(board.ink),
                     lineLimit(1),
                   ]}
                 >
                   {detail.title || 'List'}
-                  {detail.entryCount > 0
-                    ? ` · ${Math.max(0, detail.entryCount - detail.checkedCount)} left`
-                    : ''}
                 </Text>
                 {detail.entries.slice(0, 4).map((entry, index) => (
                   <HStack key={index} spacing={8}>
                     <Image
                       systemName={entry.checked ? 'checkmark.square.fill' : 'square'}
-                      size={16}
+                      size={17}
                       color={board.ink}
                     />
                     <Text
                       modifiers={[
-                        font({ size: 15, weight: 'heavy', design: 'rounded' }),
+                        font({ size: 16, weight: 'heavy', design: 'rounded' }),
                         foregroundStyle(board.ink),
                         opacity(entry.checked ? 0.5 : 1),
                         strikethrough({

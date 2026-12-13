@@ -229,7 +229,6 @@ async function toWidgetBoard(row: WidgetBoardRow): Promise<BoardWidgetBoard> {
   const notes: BoardWidgetNote[] = rawNotes.map((note) => {
     const paper = noteColors[note.color] ?? noteColors.paper;
     const event = eventParts(note.eventAt, row.timezone);
-    const remaining = Math.max(0, note.entryCount - note.checkedCount);
     const title = noteTitle(note);
     let chipLabel = 'New';
     if (note.type === 'date' && event) chipLabel = event.chip;
@@ -242,9 +241,6 @@ async function toWidgetBoard(row: WidgetBoardRow): Promise<BoardWidgetBoard> {
     if (note.type === 'date') {
       heroMeta = event?.time ?? '';
       afterValue = event?.value ?? '';
-    } else if (note.type === 'list') {
-      heroMeta = note.entryCount > 0 ? (remaining > 0 ? `${remaining} left` : 'Done') : '';
-      afterValue = note.entryCount > 0 ? (remaining > 0 ? `${remaining} left` : 'Done') : '';
     } else if (note.type === 'photo' || note.type === 'note') {
       afterValue = 'New';
     }
