@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { Directory, File } from 'expo-file-system';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { getWidgetBoards, type WidgetBoardRow } from './api';
 import { cachedPhotoUri } from './photoCache';
 import { recallBoard } from './lastBoard';
@@ -15,7 +16,9 @@ import type { WidgetConfigurationEnum } from 'expo-widgets';
 const MAX_BOARDS = 20;
 const MAX_NOTES = 4;
 const MAX_TEXT = 140;
-const PHOTO_PREFIX = 'board-photo-';
+/** WidgetKit rejects archives with images over ~1Mpx. */
+const WIDGET_PHOTO_MAX_SIDE = 600;
+const PHOTO_PREFIX = 'board-photo-v2-';
 
 function oneLine(value: string | null | undefined): string {
   return (value ?? '').replace(/\s+/g, ' ').trim();
@@ -130,13 +133,39 @@ function photoFileName(photoPath: string): string {
   return `${PHOTO_PREFIX}${hash.toString(36)}.jpg`;
 }
 
+/** WidgetKit rejects archives with images over ~1Mpx, so downscale first. */
+async function widgetSizedPhoto(local: string): Promise<string> {
+  try {
+    const probe = await ImageManipulator.manipulate(local).renderAsync();
+    const width = probe.width ?? 0;
+    const height = probe.height ?? 0;
+    const longest = Math.max(width, height);
+    if (!width || !height || longest <= WIDGET_PHOTO_MAX_SIDE) return local;
+    const scale = WIDGET_PHOTO_MAX_SIDE / longest;
+    const resized = ImageManipulator.manipulate(local).resize({
+      width: Math.round(width * scale),
+      height: Math.round(height * scale),
+    });
+    const image = await resized.renderAsync();
+    const saved = await image.saveAsync({
+      compress: 0.8,
+      format: SaveFormat.JPEG,
+    });
+    return saved.uri;
+  } catch (e) {
+    console.warn('[widgetPhoto] resize failed', e);
+    return local;
+  }
+}
+
 const activePhotos = new Set<string>();
 
 async function sharedPhotoUri(photoPath: string): Promise<string | null> {
   if (Platform.OS !== 'ios') return null;
   try {
-    const local = await cachedPhotoUri(photoPath);
-    if (!local) return null;
+    const cached = await cachedPhotoUri(photoPath);
+    if (!cached) return null;
+    const local = await widgetSizedPhoto(cached);
     const { widgetsDirectory } = await import('expo-widgets');
     if (!widgetsDirectory) return null;
     const name = photoFileName(photoPath);
@@ -156,7 +185,10 @@ async function pruneSharedPhotos(): Promise<void> {
     const { widgetsDirectory } = await import('expo-widgets');
     if (!widgetsDirectory) return;
     for (const entry of new Directory(widgetsDirectory).list()) {
-      if (entry.name.startsWith(PHOTO_PREFIX) && !activePhotos.has(entry.name)) {
+      if (
+        entry.name.startsWith('board-photo') &&
+        !activePhotos.has(entry.name)
+      ) {
         try {
           entry.delete();
         } catch {
