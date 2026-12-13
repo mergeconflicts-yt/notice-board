@@ -312,7 +312,7 @@ const BoardWidget = (
     <HStack spacing={6}>
       <Text
         modifiers={[
-          font({ size: 10, weight: 'semibold', design: 'rounded' }),
+          font({ size: 9, weight: 'semibold', design: 'rounded' }),
           foregroundStyle(board.soft),
           lineLimit(1),
         ]}
@@ -323,7 +323,7 @@ const BoardWidget = (
       {showUpdated && updatedLabel ? (
         <Text
           modifiers={[
-            font({ size: 10, weight: 'semibold', design: 'rounded' }),
+            font({ size: 9, weight: 'semibold', design: 'rounded' }),
             foregroundStyle(board.soft),
             lineLimit(1),
           ]}
@@ -350,7 +350,7 @@ const BoardWidget = (
           widgetURL(boardUrl),
         ]}
       >
-        {hero ? chip(hero) : null}
+        {hero && hero.type !== 'list' ? chip(hero) : null}
         {hero?.type === 'photo' && hero.photoUri ? (
           heroPhoto(64, 11)
         ) : (
@@ -375,8 +375,8 @@ const BoardWidget = (
 
   if (!large) {
     return (
-      <HStack
-        alignment="top"
+      <VStack
+        alignment="leading"
         spacing={0}
         modifiers={[
           containerBackground(doorBackground, 'widget'),
@@ -389,12 +389,17 @@ const BoardWidget = (
           widgetURL(boardUrl),
         ]}
       >
+        <HStack
+          alignment="top"
+          spacing={0}
+          modifiers={[frame({ maxWidth: Infinity })]}
+        >
         <VStack
           alignment="leading"
           spacing={0}
           modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}
         >
-          {hero ? chip(hero) : null}
+          {hero && hero.type !== 'list' ? chip(hero) : null}
           {hero?.type === 'photo' && hero.photoUri ? (
             heroPhoto(70, 11)
           ) : (
@@ -467,7 +472,10 @@ const BoardWidget = (
             ))}
           </VStack>
         </VStack>
-      </HStack>
+        </HStack>
+        <Spacer />
+        {footer(false)}
+      </VStack>
     );
   }
 
@@ -486,7 +494,7 @@ const BoardWidget = (
         widgetURL(boardUrl),
       ]}
     >
-      {hero ? chip(hero) : null}
+      {hero && hero.type !== 'list' ? chip(hero) : null}
       {hero?.type === 'photo' && hero.photoUri ? (
         heroPhoto(100, 13)
       ) : (
