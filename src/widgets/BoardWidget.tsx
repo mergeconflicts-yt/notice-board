@@ -308,19 +308,30 @@ const BoardWidget = (
     return `Updated ${Math.floor(mins / (24 * 60))}d ago`;
   })();
 
-  const footer = (showUpdated: boolean) => (
-    <HStack spacing={6}>
-      <Text
-        modifiers={[
-          font({ size: 9, weight: 'semibold', design: 'rounded' }),
-          foregroundStyle(board.soft),
-          lineLimit(1),
-        ]}
-      >
-        {board.name}
-      </Text>
+  const boardName = (size: number) => (
+    <Text
+      modifiers={[
+        font({ size, weight: 'semibold', design: 'rounded' }),
+        foregroundStyle(board.soft),
+        lineLimit(1),
+      ]}
+    >
+      {board.name}
+    </Text>
+  );
+
+  const topRow = (nameSize: number) => (
+    <HStack spacing={6} modifiers={[frame({ maxWidth: Infinity })]}>
+      {boardName(nameSize)}
       <Spacer />
-      {showUpdated && updatedLabel ? (
+      {hero && hero.type !== 'list' ? chip(hero) : null}
+    </HStack>
+  );
+
+  const updatedFooter = () =>
+    updatedLabel ? (
+      <HStack spacing={6}>
+        <Spacer />
         <Text
           modifiers={[
             font({ size: 9, weight: 'semibold', design: 'rounded' }),
@@ -330,9 +341,8 @@ const BoardWidget = (
         >
           {updatedLabel}
         </Text>
-      ) : null}
-    </HStack>
-  );
+      </HStack>
+    ) : null;
 
   if (small) {
     return (
@@ -350,13 +360,13 @@ const BoardWidget = (
           widgetURL(boardUrl),
         ]}
       >
-        {hero && hero.type !== 'list' ? chip(hero) : null}
+        {topRow(11)}
         {hero?.type === 'photo' && hero.photoUri ? (
           heroPhoto(64, 11)
         ) : (
           <VStack alignment="leading" spacing={2} modifiers={[padding({ top: 5 })]}>
             {heroDateLine}
-            {heroTitle(hero?.type === 'list' ? 21 : 27)}
+            {heroTitle(hero?.type === 'list' ? 19 : 27)}
             {hero?.type === 'list' ? (
               <VStack alignment="leading" spacing={2}>
                 {listMeta(12)}
@@ -368,7 +378,6 @@ const BoardWidget = (
           </VStack>
         )}
         <Spacer />
-        {footer(false)}
       </VStack>
     );
   }
@@ -389,6 +398,7 @@ const BoardWidget = (
           widgetURL(boardUrl),
         ]}
       >
+        {topRow(12)}
         <HStack
           alignment="top"
           spacing={0}
@@ -399,13 +409,12 @@ const BoardWidget = (
           spacing={0}
           modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}
         >
-          {hero && hero.type !== 'list' ? chip(hero) : null}
           {hero?.type === 'photo' && hero.photoUri ? (
             heroPhoto(70, 11)
           ) : (
             <VStack alignment="leading" spacing={2} modifiers={[padding({ top: 5 })]}>
               {heroDateLine}
-              {heroTitle(hero?.type === 'list' ? 21 : 26)}
+              {heroTitle(hero?.type === 'list' ? 19 : 26)}
               {hero?.type === 'list' ? (
                 <VStack alignment="leading" spacing={2}>
                   {listMeta(13)}
@@ -473,8 +482,6 @@ const BoardWidget = (
           </VStack>
         </VStack>
         </HStack>
-        <Spacer />
-        {footer(false)}
       </VStack>
     );
   }
@@ -494,14 +501,14 @@ const BoardWidget = (
         widgetURL(boardUrl),
       ]}
     >
-      {hero && hero.type !== 'list' ? chip(hero) : null}
+      {topRow(13)}
       {hero?.type === 'photo' && hero.photoUri ? (
         heroPhoto(100, 13)
       ) : (
         <VStack alignment="leading" spacing={1} modifiers={[padding({ top: 5 })]}>
           {heroDateLine}
           <HStack spacing={8} modifiers={[frame({ maxWidth: Infinity })]}>
-            {heroTitle(hero?.type === 'list' ? 24 : 30)}
+            {heroTitle(hero?.type === 'list' ? 22 : 30)}
             <Spacer />
             {hero?.heroMeta ? (
               <Text
@@ -535,7 +542,7 @@ const BoardWidget = (
               <VStack alignment="leading" spacing={7}>
                 <Text
                   modifiers={[
-                    font({ size: 13, weight: 'heavy', design: 'rounded' }),
+                    font({ size: 12, weight: 'heavy', design: 'rounded' }),
                     foregroundStyle(board.ink),
                     lineLimit(1),
                   ]}
@@ -644,7 +651,7 @@ const BoardWidget = (
       </VStack>
 
       <Spacer />
-      {footer(true)}
+      {updatedFooter()}
     </VStack>
   );
 };
