@@ -399,89 +399,15 @@ const BoardWidget = (
         ]}
       >
         {topRow(12)}
-        <HStack
-          alignment="top"
-          spacing={0}
-          modifiers={[frame({ maxWidth: Infinity })]}
-        >
-        <VStack
-          alignment="leading"
-          spacing={0}
-          modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}
-        >
-          {hero?.type === 'photo' && hero.photoUri ? (
-            heroPhoto(70, 11)
-          ) : (
-            <VStack alignment="leading" spacing={2} modifiers={[padding({ top: 5 })]}>
-              {heroDateLine}
-              {heroTitle(hero?.type === 'list' ? 19 : 26)}
-              {hero?.type === 'list' ? (
-                <VStack alignment="leading" spacing={2}>
-                  {listMeta(13)}
-                  {heroList(3, 13)}
-                </VStack>
-              ) : (
-                heroMeta
-              )}
-            </VStack>
-          )}
-        </VStack>
-
-        {divider(true)}
-
-        <VStack
-          alignment="leading"
-          spacing={0}
-          modifiers={[
-            frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'leading' }),
-            padding({ leading: 12 }),
-          ]}
-        >
-          <Text
-            modifiers={[
-              font({ size: 11, weight: 'semibold', design: 'rounded' }),
-              foregroundStyle(board.soft),
-            ]}
-          >
-            After that
-          </Text>
-          <VStack
-            alignment="leading"
-            spacing={0}
-            modifiers={[padding({ top: 8 })]}
-          >
-            {after.slice(0, 3).map((note, index) => (
-              <VStack key={note.id} alignment="leading" spacing={0}>
-                <HStack spacing={6} modifiers={[padding({ vertical: 6 })]}>
-                  <Text
-                    modifiers={[
-                      font({ size: 14, weight: 'heavy', design: 'rounded' }),
-                      foregroundStyle(board.ink),
-                      lineLimit(1),
-                    ]}
-                  >
-                    {note.title || 'Note'}
-                  </Text>
-                  <Spacer />
-                  {note.afterValue ? (
-                    <Text
-                      modifiers={[
-                        font({ size: 13, weight: 'heavy', design: 'rounded' }),
-                        foregroundStyle(board.ink),
-                        opacity(0.82),
-                        lineLimit(1),
-                      ]}
-                    >
-                      {note.afterValue}
-                    </Text>
-                  ) : null}
-                </HStack>
-                {index < Math.min(after.length, 3) - 1 ? divider(false) : null}
-              </VStack>
-            ))}
+        {hero?.type === 'photo' && hero.photoUri ? (
+          heroPhoto(80, 12)
+        ) : (
+          <VStack alignment="leading" spacing={2} modifiers={[padding({ top: 5 })]}>
+            {heroDateLine}
+            {heroTitle(hero?.type === 'list' ? 19 : 26)}
+            {hero?.type === 'list' ? heroList(4, 14) : heroMeta}
           </VStack>
-        </VStack>
-        </HStack>
+        )}
       </VStack>
     );
   }
