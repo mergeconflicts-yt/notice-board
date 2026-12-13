@@ -99,6 +99,8 @@ function eventParts(
       if (days >= 0 && days < 7) {
         chip = weekday;
         value = weekday;
+      } else if (days < 0) {
+        chip = 'Past';
       }
     }
     return { chip, dateLine, time, value };

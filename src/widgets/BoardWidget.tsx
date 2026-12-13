@@ -519,7 +519,7 @@ const BoardWidget = (
                     ]}
                   />
                 ) : null}
-                {detail.text ? (
+                {detail.text && detail.text !== 'Photo' ? (
                   <Text
                     modifiers={[
                       font({ size: 13, weight: 'heavy', design: 'rounded' }),
