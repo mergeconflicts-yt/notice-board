@@ -28,6 +28,19 @@ function noteText(note: { type: string; text: string }): string {
   return '';
 }
 
+/** Very subtle darkening for the widget background gradient. */
+function doorShade(hex: string): string {
+  const value = hex.replace('#', '');
+  if (!/^[0-9a-f]{6}$/i.test(value)) return hex;
+  const n = parseInt(value, 16);
+  const channel = (shift: number) =>
+    Math.max(0, Math.round((((n >> shift) & 0xff) * 0.94)));
+  const r = channel(16).toString(16).padStart(2, '0');
+  const g = channel(8).toString(16).padStart(2, '0');
+  const b = channel(0).toString(16).padStart(2, '0');
+  return `#${r}${g}${b}`;
+}
+
 type EventParts = {
   chip: string;
   dateLine: string;
@@ -229,6 +242,7 @@ async function toWidgetBoard(row: WidgetBoardRow): Promise<BoardWidgetBoard> {
     id: row.id,
     name: oneLine(row.name) || 'Our fridge',
     door,
+    doorDeep: doorShade(door),
     ink: doorInk(color),
     soft: doorSoft(color),
     count: Number.isFinite(row.count) ? row.count : notes.length,

@@ -11,6 +11,7 @@ import {
   opacity,
   padding,
   resizable,
+  shadow,
   shapes,
   strikethrough,
   widgetURL,
@@ -51,6 +52,8 @@ export type BoardWidgetBoard = {
   id: string;
   name: string;
   door: string;
+  /** Slightly darker door colour for the background gradient. */
+  doorDeep: string;
   ink: string;
   soft: string;
   /** Total live posts on the board. */
@@ -132,12 +135,18 @@ const BoardWidget = (
   // Large goes deeper on the first list after the hero; otherwise on the
   // next note. This matches the design's "Groceries" detail.
   const detail = after.find((note) => note.type === 'list') ?? after[0];
+  const doorBackground = {
+    type: 'linearGradient' as const,
+    colors: [board.door, board.doorDeep || board.door],
+    startPoint: { x: 0, y: 0 },
+    endPoint: { x: 0.45, y: 1 },
+  };
 
   const divider = (vertical: boolean) => (
     <Rectangle
       modifiers={[
         foregroundStyle(board.ink),
-        opacity(0.2),
+        opacity(0.3),
         ...(vertical
           ? [frame({ width: 1 }), frame({ maxHeight: Infinity })]
           : [frame({ maxWidth: Infinity, minHeight: 1, maxHeight: 1 })]),
@@ -149,16 +158,17 @@ const BoardWidget = (
     <Text
       modifiers={[
         font({
-          size: small ? 9 : 10,
+          size: small ? 10 : 11,
           weight: 'bold',
           design: 'rounded',
         }),
         foregroundStyle(note.paperInk),
         padding({
-          horizontal: small ? 6 : 7,
-          vertical: small ? 3 : 3,
+          horizontal: small ? 8 : 8,
+          vertical: 4,
         }),
-        background(note.paper, shapes.roundedRectangle({ cornerRadius: 6 })),
+        background(note.paper, shapes.roundedRectangle({ cornerRadius: 7 })),
+        shadow({ color: 'rgba(0, 0, 0, 0.16)', radius: 2, y: 1 }),
       ]}
     >
       {note.chipLabel}
@@ -180,7 +190,7 @@ const BoardWidget = (
   const heroDateLine = hero?.dateLine ? (
     <Text
       modifiers={[
-        font({ size: small ? 11 : 12, weight: 'semibold', design: 'rounded' }),
+        font({ size: small ? 12 : 13, weight: 'semibold', design: 'rounded' }),
         foregroundStyle(board.soft),
       ]}
     >
@@ -191,7 +201,7 @@ const BoardWidget = (
   const heroMeta = hero?.heroMeta ? (
     <Text
       modifiers={[
-        font({ size: small ? 18 : large ? 22 : 18, weight: 'heavy', design: 'rounded' }),
+        font({ size: small ? 20 : large ? 24 : 20, weight: 'heavy', design: 'rounded' }),
         foregroundStyle(board.ink),
       ]}
     >
@@ -239,7 +249,7 @@ const BoardWidget = (
     <HStack spacing={6}>
       <Text
         modifiers={[
-          font({ size: 9, weight: 'semibold', design: 'rounded' }),
+          font({ size: 10, weight: 'semibold', design: 'rounded' }),
           foregroundStyle(board.soft),
           lineLimit(1),
         ]}
@@ -250,7 +260,7 @@ const BoardWidget = (
       {showUpdated && updatedLabel ? (
         <Text
           modifiers={[
-            font({ size: 9, weight: 'semibold', design: 'rounded' }),
+            font({ size: 10, weight: 'semibold', design: 'rounded' }),
             foregroundStyle(board.soft),
             lineLimit(1),
           ]}
@@ -267,8 +277,8 @@ const BoardWidget = (
         alignment="leading"
         spacing={0}
         modifiers={[
-          containerBackground(board.door, 'widget'),
-          padding({ horizontal: 13, vertical: 12 }),
+          containerBackground(doorBackground, 'widget'),
+          padding({ horizontal: 14, vertical: 13 }),
           frame({
             maxWidth: Infinity,
             maxHeight: Infinity,
@@ -283,7 +293,7 @@ const BoardWidget = (
         ) : (
           <VStack alignment="leading" spacing={2} modifiers={[padding({ top: 7 })]}>
             {heroDateLine}
-            {heroTitle(23)}
+            {heroTitle(27)}
             {heroMeta}
           </VStack>
         )}
@@ -299,8 +309,8 @@ const BoardWidget = (
         alignment="top"
         spacing={0}
         modifiers={[
-          containerBackground(board.door, 'widget'),
-          padding({ horizontal: 15, vertical: 13 }),
+          containerBackground(doorBackground, 'widget'),
+          padding({ horizontal: 16, vertical: 14 }),
           frame({
             maxWidth: Infinity,
             maxHeight: Infinity,
@@ -320,7 +330,7 @@ const BoardWidget = (
           ) : (
             <VStack alignment="leading" spacing={2} modifiers={[padding({ top: 7 })]}>
               {heroDateLine}
-              {heroTitle(22)}
+              {heroTitle(26)}
               {heroMeta}
             </VStack>
           )}
@@ -338,7 +348,7 @@ const BoardWidget = (
         >
           <Text
             modifiers={[
-              font({ size: 10, weight: 'semibold', design: 'rounded' }),
+              font({ size: 11, weight: 'semibold', design: 'rounded' }),
               foregroundStyle(board.soft),
             ]}
           >
@@ -351,10 +361,10 @@ const BoardWidget = (
           >
             {after.slice(0, 3).map((note, index) => (
               <VStack key={note.id} alignment="leading" spacing={0}>
-                <HStack spacing={6} modifiers={[padding({ vertical: 5 })]}>
+                <HStack spacing={6} modifiers={[padding({ vertical: 6 })]}>
                   <Text
                     modifiers={[
-                      font({ size: 13, weight: 'heavy', design: 'rounded' }),
+                      font({ size: 14, weight: 'heavy', design: 'rounded' }),
                       foregroundStyle(board.ink),
                       lineLimit(1),
                     ]}
@@ -365,7 +375,7 @@ const BoardWidget = (
                   {note.afterValue ? (
                     <Text
                       modifiers={[
-                        font({ size: 12, weight: 'heavy', design: 'rounded' }),
+                        font({ size: 13, weight: 'heavy', design: 'rounded' }),
                         foregroundStyle(board.ink),
                         opacity(0.82),
                         lineLimit(1),
@@ -389,8 +399,8 @@ const BoardWidget = (
       alignment="leading"
       spacing={0}
       modifiers={[
-        containerBackground(board.door, 'widget'),
-        padding({ horizontal: 16, vertical: 14 }),
+        containerBackground(doorBackground, 'widget'),
+        padding({ horizontal: 17, vertical: 16 }),
         frame({
           maxWidth: Infinity,
           maxHeight: Infinity,
@@ -406,12 +416,12 @@ const BoardWidget = (
         <VStack alignment="leading" spacing={1} modifiers={[padding({ top: 7 })]}>
           {heroDateLine}
           <HStack spacing={8} modifiers={[frame({ maxWidth: Infinity })]}>
-            {heroTitle(26)}
+            {heroTitle(30)}
             <Spacer />
             {hero?.heroMeta ? (
               <Text
                 modifiers={[
-                  font({ size: 22, weight: 'heavy', design: 'rounded' }),
+                  font({ size: 24, weight: 'heavy', design: 'rounded' }),
                   foregroundStyle(board.ink),
                   lineLimit(1),
                 ]}
@@ -432,10 +442,10 @@ const BoardWidget = (
         >
           {detail ? (
             detail.type === 'list' ? (
-              <VStack alignment="leading" spacing={6}>
+              <VStack alignment="leading" spacing={7}>
                 <Text
                   modifiers={[
-                    font({ size: 12, weight: 'heavy', design: 'rounded' }),
+                    font({ size: 14, weight: 'heavy', design: 'rounded' }),
                     foregroundStyle(board.ink),
                     lineLimit(1),
                   ]}
@@ -449,14 +459,14 @@ const BoardWidget = (
                   <HStack key={index} spacing={8}>
                     <Image
                       systemName={entry.checked ? 'checkmark.square.fill' : 'square'}
-                      size={13}
+                      size={16}
                       color={board.ink}
                     />
                     <Text
                       modifiers={[
-                        font({ size: 14, weight: 'heavy', design: 'rounded' }),
+                        font({ size: 15, weight: 'heavy', design: 'rounded' }),
                         foregroundStyle(board.ink),
-                        opacity(entry.checked ? 0.55 : 1),
+                        opacity(entry.checked ? 0.5 : 1),
                         strikethrough({
                           isActive: entry.checked,
                           pattern: 'solid',
@@ -483,7 +493,7 @@ const BoardWidget = (
                 <HStack spacing={8}>
                   <Text
                     modifiers={[
-                      font({ size: 17, weight: 'heavy', design: 'rounded' }),
+                      font({ size: 18, weight: 'heavy', design: 'rounded' }),
                       foregroundStyle(board.ink),
                       lineLimit(1),
                     ]}
@@ -493,7 +503,7 @@ const BoardWidget = (
                   <Spacer />
                   <Text
                     modifiers={[
-                      font({ size: 14, weight: 'heavy', design: 'rounded' }),
+                      font({ size: 15, weight: 'heavy', design: 'rounded' }),
                       foregroundStyle(board.ink),
                       lineLimit(1),
                     ]}
@@ -534,7 +544,7 @@ const BoardWidget = (
             ) : (
               <Text
                 modifiers={[
-                  font({ size: 14, weight: 'heavy', design: 'rounded' }),
+                  font({ size: 15, weight: 'heavy', design: 'rounded' }),
                   foregroundStyle(board.ink),
                   lineLimit(4),
                 ]}
@@ -562,6 +572,7 @@ export default createWidget<BoardWidgetProps, BoardWidgetConfiguration>(
         id: 'preview',
         name: "Jack's Family",
         door: '#4E7A5C',
+        doorDeep: '#497356',
         ink: '#FFF8EA',
         soft: '#D8E4D8',
         count: 4,
