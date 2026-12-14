@@ -64,10 +64,10 @@ values (
       "name": "Sunny yellow"
     },
     "papers": [
-      { "id": "canary", "name": "Canary", "bg": "#F4D169", "ink": "#4A3E22", "texture": "plain" },
-      { "id": "periwinkle", "name": "Periwinkle", "bg": "#D6E2FA", "ink": "#33406B", "texture": "plain" },
-      { "id": "study_ruled", "name": "Study ruled", "bg": "#FFF6E2", "ink": "#5A4630", "texture": "ruled" },
-      { "id": "reward_chart", "name": "Reward chart", "bg": "#FFF9EA", "ink": "#3E362E", "texture": "reward", "header": "#F4D169" }
+      { "id": "reward_chart", "name": "Reward chart", "bg": "#FFFCF2", "ink": "#4A3E22", "texture": "reward_chart" },
+      { "id": "star_dots", "name": "Star dots", "bg": "#FFFDF6", "ink": "#3E362E", "texture": "star_dots" },
+      { "id": "tick_boxes", "name": "Tick boxes", "bg": "#FFFDF7", "ink": "#3E3A32", "texture": "tick_boxes" },
+      { "id": "certificate", "name": "Certificate", "bg": "#FFFCF3", "ink": "#4A3E22", "texture": "certificate" }
     ],
     "magnets": [
       "sc_rewardjar", "sc_firstplace", "sc_welldone", "sc_smiley", "sc_medal",
@@ -80,7 +80,127 @@ values (
   'Family',
   false,
   1,
-  2
+  3
+)
+on conflict (id) do update set
+  kind = excluded.kind,
+  name = excluded.name,
+  blurb = excluded.blurb,
+  status = excluded.status,
+  sort = excluded.sort,
+  category_id = excluded.category_id,
+  store_product_id = excluded.store_product_id,
+  price_label = excluded.price_label,
+  spec = excluded.spec,
+  card_art = excluded.card_art,
+  card_bg = excluded.card_bg,
+  card_tag = excluded.card_tag,
+  featured = excluded.featured,
+  min_renderer = excluded.min_renderer,
+  assets_version = excluded.assets_version;
+
+insert into public.pack_catalog (
+  id, kind, name, blurb, status, sort, category_id, store_product_id,
+  price_label, spec, card_art, card_bg, card_tag, featured, min_renderer, assets_version
+)
+values (
+  'birthday',
+  'theme',
+  'Birthday',
+  'A cake, a piñata and party bunting for the big day.',
+  'live',
+  20,
+  'family',
+  'com.fridgeboard.birthday',
+  '$1.99',
+  $json${
+    "door": {
+      "light": "#E2D4FB",
+      "base": "#C9B6F2",
+      "shade": "#A78FDF",
+      "handle": "chrome",
+      "titleInk": "#3E2E55",
+      "name": "Party lilac"
+    },
+    "papers": [
+      { "id": "invitation", "name": "Invitation", "bg": "#FFF9F6", "ink": "#463043", "texture": "invitation" },
+      { "id": "sprinkles", "name": "Sprinkles", "bg": "#FFFDFB", "ink": "#3A3340", "texture": "sprinkles" },
+      { "id": "wrapping_paper", "name": "Wrapping paper", "bg": "#FFFFFF", "ink": "#333A48", "texture": "wrapping_paper" },
+      { "id": "candle_row", "name": "Candle row", "bg": "#FFFBF4", "ink": "#40383A", "texture": "candle_row" }
+    ],
+    "magnets": [
+      "bd_cake", "bd_pinata", "bd_bunting", "bd_cones", "bd_lollipop",
+      "bd_donut", "bd_goodybag", "bd_invite", "bd_badge", "bd_wish"
+    ],
+    "stickers": [],
+    "preview": { "papers": [0, 1, 2, 3] }
+  }$json$::jsonb,
+  array['bd_cake', 'bd_pinata'],
+  '#C9B6F2',
+  'Family',
+  false,
+  1,
+  1
+)
+on conflict (id) do update set
+  kind = excluded.kind,
+  name = excluded.name,
+  blurb = excluded.blurb,
+  status = excluded.status,
+  sort = excluded.sort,
+  category_id = excluded.category_id,
+  store_product_id = excluded.store_product_id,
+  price_label = excluded.price_label,
+  spec = excluded.spec,
+  card_art = excluded.card_art,
+  card_bg = excluded.card_bg,
+  card_tag = excluded.card_tag,
+  featured = excluded.featured,
+  min_renderer = excluded.min_renderer,
+  assets_version = excluded.assets_version;
+
+insert into public.pack_catalog (
+  id, kind, name, blurb, status, sort, category_id, store_product_id,
+  price_label, spec, card_art, card_bg, card_tag, featured, min_renderer, assets_version
+)
+values (
+  'school_days',
+  'theme',
+  'School days',
+  'Backpack, lunch box and A+ work for the school week.',
+  'live',
+  30,
+  'family',
+  'com.fridgeboard.school_days',
+  '$1.99',
+  $json${
+    "door": {
+      "light": "#4FA3A8",
+      "base": "#2E8C93",
+      "shade": "#1F6B72",
+      "handle": "chrome",
+      "titleInk": "#F3FBFB",
+      "name": "Locker teal"
+    },
+    "papers": [
+      { "id": "handwriting", "name": "Handwriting lines", "bg": "#FFFFFF", "ink": "#33415C", "texture": "handwriting" },
+      { "id": "permission_slip", "name": "Permission slip", "bg": "#FFFFFF", "ink": "#333B47", "texture": "permission_slip" },
+      { "id": "blackboard", "name": "Blackboard", "bg": "#2C3A33", "ink": "#F2F6F2", "texture": "blackboard" },
+      { "id": "composition", "name": "Composition", "bg": "#FFFFFF", "ink": "#33383D", "texture": "composition" }
+    ],
+    "magnets": [
+      "sd_backpack", "sd_pencil", "sd_apple", "sd_lunchbox", "sd_crayons",
+      "sd_globe", "sd_calculator", "sd_paint", "sd_aplus", "sd_homework"
+    ],
+    "stickers": [],
+    "preview": { "papers": [0, 1, 2, 3] }
+  }$json$::jsonb,
+  array['sd_backpack', 'sd_apple'],
+  '#2E8C93',
+  'Family',
+  false,
+  1,
+  1
 )
 on conflict (id) do update set
   kind = excluded.kind,
@@ -101,16 +221,36 @@ on conflict (id) do update set
 
 insert into public.pack_art (art_id, pack_id, kind, label, path, status, sort, type)
 values
-  ('sc_rewardjar', 'star_chart', 'magnet', 'Reward jar', 'packs/star_chart/v2/sc_rewardjar@3x.webp', 'live', 10, 'object'),
-  ('sc_firstplace', 'star_chart', 'magnet', 'First place', 'packs/star_chart/v2/sc_firstplace@3x.webp', 'live', 20, 'badge'),
-  ('sc_welldone', 'star_chart', 'magnet', 'Well done', 'packs/star_chart/v2/sc_welldone@3x.webp', 'live', 30, 'badge'),
-  ('sc_smiley', 'star_chart', 'magnet', 'Smiley', 'packs/star_chart/v2/sc_smiley@3x.webp', 'live', 40, 'object'),
-  ('sc_medal', 'star_chart', 'magnet', 'Medal', 'packs/star_chart/v2/sc_medal@3x.webp', 'live', 50, 'badge'),
-  ('sc_choretimer', 'star_chart', 'magnet', 'Chore timer', 'packs/star_chart/v2/sc_choretimer@3x.webp', 'live', 60, 'object'),
-  ('sc_superhelper', 'star_chart', 'magnet', 'Super helper', 'packs/star_chart/v2/sc_superhelper@3x.webp', 'live', 70, 'badge'),
-  ('sc_goldstar', 'star_chart', 'magnet', 'Gold star', 'packs/star_chart/v2/sc_goldstar@3x.webp', 'live', 80, 'badge'),
-  ('sc_crown', 'star_chart', 'magnet', 'Crown', 'packs/star_chart/v2/sc_crown@3x.webp', 'live', 90, 'object'),
-  ('sc_plusone', 'star_chart', 'magnet', '+1', 'packs/star_chart/v2/sc_plusone@3x.webp', 'live', 100, 'badge')
+  ('sc_rewardjar', 'star_chart', 'magnet', 'Reward jar', 'packs/star_chart/v3/sc_rewardjar@3x.webp', 'live', 10, 'object'),
+  ('sc_firstplace', 'star_chart', 'magnet', 'First place', 'packs/star_chart/v3/sc_firstplace@3x.webp', 'live', 20, 'badge'),
+  ('sc_welldone', 'star_chart', 'magnet', 'Well done', 'packs/star_chart/v3/sc_welldone@3x.webp', 'live', 30, 'badge'),
+  ('sc_smiley', 'star_chart', 'magnet', 'Smiley', 'packs/star_chart/v3/sc_smiley@3x.webp', 'live', 40, 'object'),
+  ('sc_medal', 'star_chart', 'magnet', 'Medal', 'packs/star_chart/v3/sc_medal@3x.webp', 'live', 50, 'badge'),
+  ('sc_choretimer', 'star_chart', 'magnet', 'Chore timer', 'packs/star_chart/v3/sc_choretimer@3x.webp', 'live', 60, 'object'),
+  ('sc_superhelper', 'star_chart', 'magnet', 'Super helper', 'packs/star_chart/v3/sc_superhelper@3x.webp', 'live', 70, 'badge'),
+  ('sc_goldstar', 'star_chart', 'magnet', 'Gold star', 'packs/star_chart/v3/sc_goldstar@3x.webp', 'live', 80, 'badge'),
+  ('sc_crown', 'star_chart', 'magnet', 'Crown', 'packs/star_chart/v3/sc_crown@3x.webp', 'live', 90, 'object'),
+  ('sc_plusone', 'star_chart', 'magnet', '+1', 'packs/star_chart/v3/sc_plusone@3x.webp', 'live', 100, 'badge'),
+  ('bd_cake', 'birthday', 'magnet', 'Birthday cake', 'packs/birthday/v1/bd_cake@3x.webp', 'live', 10, 'object'),
+  ('bd_pinata', 'birthday', 'magnet', 'Piñata', 'packs/birthday/v1/bd_pinata@3x.webp', 'live', 20, 'object'),
+  ('bd_bunting', 'birthday', 'magnet', 'Bunting', 'packs/birthday/v1/bd_bunting@3x.webp', 'live', 30, 'object'),
+  ('bd_cones', 'birthday', 'magnet', 'Ice-cream cone', 'packs/birthday/v1/bd_cones@3x.webp', 'live', 40, 'object'),
+  ('bd_lollipop', 'birthday', 'magnet', 'Lollipop', 'packs/birthday/v1/bd_lollipop@3x.webp', 'live', 50, 'object'),
+  ('bd_donut', 'birthday', 'magnet', 'Sprinkle doughnut', 'packs/birthday/v1/bd_donut@3x.webp', 'live', 60, 'object'),
+  ('bd_goodybag', 'birthday', 'magnet', 'Goody bag', 'packs/birthday/v1/bd_goodybag@3x.webp', 'live', 70, 'object'),
+  ('bd_invite', 'birthday', 'magnet', 'Party invite', 'packs/birthday/v1/bd_invite@3x.webp', 'live', 80, 'object'),
+  ('bd_badge', 'birthday', 'magnet', 'It''s my birthday', 'packs/birthday/v1/bd_badge@3x.webp', 'live', 90, 'badge'),
+  ('bd_wish', 'birthday', 'magnet', 'Make a wish', 'packs/birthday/v1/bd_wish@3x.webp', 'live', 100, 'object'),
+  ('sd_backpack', 'school_days', 'magnet', 'Backpack', 'packs/school_days/v1/sd_backpack@3x.webp', 'live', 10, 'object'),
+  ('sd_pencil', 'school_days', 'magnet', 'Pencil', 'packs/school_days/v1/sd_pencil@3x.webp', 'live', 20, 'object'),
+  ('sd_apple', 'school_days', 'magnet', 'Apple', 'packs/school_days/v1/sd_apple@3x.webp', 'live', 30, 'object'),
+  ('sd_lunchbox', 'school_days', 'magnet', 'Lunch box', 'packs/school_days/v1/sd_lunchbox@3x.webp', 'live', 40, 'object'),
+  ('sd_crayons', 'school_days', 'magnet', 'Crayon box', 'packs/school_days/v1/sd_crayons@3x.webp', 'live', 50, 'object'),
+  ('sd_globe', 'school_days', 'magnet', 'Globe', 'packs/school_days/v1/sd_globe@3x.webp', 'live', 60, 'object'),
+  ('sd_calculator', 'school_days', 'magnet', 'Calculator', 'packs/school_days/v1/sd_calculator@3x.webp', 'live', 70, 'object'),
+  ('sd_paint', 'school_days', 'magnet', 'Paint palette', 'packs/school_days/v1/sd_paint@3x.webp', 'live', 80, 'object'),
+  ('sd_aplus', 'school_days', 'magnet', 'A+', 'packs/school_days/v1/sd_aplus@3x.webp', 'live', 90, 'badge'),
+  ('sd_homework', 'school_days', 'magnet', 'Homework', 'packs/school_days/v1/sd_homework@3x.webp', 'live', 100, 'object')
 on conflict (art_id) do update set
   pack_id = excluded.pack_id,
   kind = excluded.kind,
@@ -145,15 +285,15 @@ values (
       "name": "Enamel mint"
     },
     "papers": [
-      { "id": "mint", "name": "Mint", "bg": "#C9EAD9", "ink": "#2F4A3C", "texture": "plain" },
-      { "id": "pink", "name": "Pink", "bg": "#F6CFD8", "ink": "#5E3440", "texture": "plain" },
-      { "id": "butter", "name": "Butter", "bg": "#FFE58F", "ink": "#4A3A1A", "texture": "plain" },
-      { "id": "recipe", "name": "Recipe card", "bg": "#FFF8EA", "ink": "#5A2A1E", "texture": "recipe" }
+      { "id": "recipe_card", "name": "Recipe card", "bg": "#FFF9E9", "ink": "#5A3A26", "texture": "recipe_card" },
+      { "id": "tea_towel", "name": "Tea towel", "bg": "#FFFDF6", "ink": "#5B4038", "texture": "tea_towel" },
+      { "id": "enamel_rim", "name": "Enamel rim", "bg": "#FBFDFF", "ink": "#33445C", "texture": "enamel_rim" },
+      { "id": "lemon_print", "name": "Lemon print", "bg": "#FFFDF0", "ink": "#5A4A1E", "texture": "lemon_print" }
     ],
     "magnets": [
-      "kt_eggcarton", "kt_friedegg", "kt_crackegg", "kt_kettle", "kt_basket",
-      "kt_tomatosack", "kt_breadbag", "kt_toaster", "kt_coffee", "kt_skewer",
-      "kt_espresso", "kt_milk", "kt_done", "kt_ovenmitt"
+      "kt_eggcarton", "kt_friedegg", "kt_whisk", "kt_kettle", "kt_basket",
+      "kt_tomatosack", "kt_breadbag", "kt_toaster", "kt_jamjar", "kt_skewer",
+      "kt_espresso", "kt_milk", "kt_rollingpin", "kt_ovenmitt"
     ],
     "stickers": [],
     "holder": "gingham"
@@ -163,7 +303,7 @@ values (
   'Kitchen',
   false,
   1,
-  1
+  3
 )
 on conflict (id) do update set
   kind = excluded.kind,
@@ -184,20 +324,20 @@ on conflict (id) do update set
 
 insert into public.pack_art (art_id, pack_id, kind, label, path, status, sort, type)
 values
-  ('kt_eggcarton', 'kitchen', 'magnet', 'Egg tray', 'packs/kitchen/v1/kt_eggcarton@3x.webp', 'live', 10, 'object'),
-  ('kt_friedegg', 'kitchen', 'magnet', 'Fried egg', 'packs/kitchen/v1/kt_friedegg@3x.webp', 'live', 20, 'object'),
-  ('kt_crackegg', 'kitchen', 'magnet', 'Cracked egg', 'packs/kitchen/v1/kt_crackegg@3x.webp', 'live', 30, 'object'),
-  ('kt_kettle', 'kitchen', 'magnet', 'Kettle', 'packs/kitchen/v1/kt_kettle@3x.webp', 'live', 40, 'object'),
-  ('kt_basket', 'kitchen', 'magnet', 'Breakfast basket', 'packs/kitchen/v1/kt_basket@3x.webp', 'live', 50, 'object'),
-  ('kt_tomatosack', 'kitchen', 'magnet', 'Tomato sack', 'packs/kitchen/v1/kt_tomatosack@3x.webp', 'live', 60, 'object'),
-  ('kt_breadbag', 'kitchen', 'magnet', 'Bread sack', 'packs/kitchen/v1/kt_breadbag@3x.webp', 'live', 70, 'object'),
-  ('kt_toaster', 'kitchen', 'magnet', 'Toaster', 'packs/kitchen/v1/kt_toaster@3x.webp', 'live', 80, 'object'),
-  ('kt_coffee', 'kitchen', 'magnet', 'Coffee', 'packs/kitchen/v1/kt_coffee@3x.webp', 'live', 90, 'object'),
-  ('kt_skewer', 'kitchen', 'magnet', 'Candied fruit', 'packs/kitchen/v1/kt_skewer@3x.webp', 'live', 100, 'object'),
-  ('kt_espresso', 'kitchen', 'magnet', 'Espresso', 'packs/kitchen/v1/kt_espresso@3x.webp', 'live', 110, 'object'),
-  ('kt_milk', 'kitchen', 'magnet', 'Milk carton', 'packs/kitchen/v1/kt_milk@3x.webp', 'live', 120, 'object'),
-  ('kt_done', 'kitchen', 'magnet', 'Done tick', 'packs/kitchen/v1/kt_done@3x.webp', 'live', 130, 'badge'),
-  ('kt_ovenmitt', 'kitchen', 'magnet', 'Oven mitt', 'packs/kitchen/v1/kt_ovenmitt@3x.webp', 'live', 140, 'object')
+  ('kt_eggcarton', 'kitchen', 'magnet', 'Egg tray', 'packs/kitchen/v3/kt_eggcarton@3x.webp', 'live', 10, 'object'),
+  ('kt_friedegg', 'kitchen', 'magnet', 'Fried egg', 'packs/kitchen/v3/kt_friedegg@3x.webp', 'live', 20, 'object'),
+  ('kt_whisk', 'kitchen', 'magnet', 'Whisk', 'packs/kitchen/v3/kt_whisk@3x.webp', 'live', 30, 'object'),
+  ('kt_kettle', 'kitchen', 'magnet', 'Kettle', 'packs/kitchen/v3/kt_kettle@3x.webp', 'live', 40, 'object'),
+  ('kt_basket', 'kitchen', 'magnet', 'Breakfast basket', 'packs/kitchen/v3/kt_basket@3x.webp', 'live', 50, 'object'),
+  ('kt_tomatosack', 'kitchen', 'magnet', 'Tomato sack', 'packs/kitchen/v3/kt_tomatosack@3x.webp', 'live', 60, 'object'),
+  ('kt_breadbag', 'kitchen', 'magnet', 'Bread sack', 'packs/kitchen/v3/kt_breadbag@3x.webp', 'live', 70, 'object'),
+  ('kt_toaster', 'kitchen', 'magnet', 'Toaster', 'packs/kitchen/v3/kt_toaster@3x.webp', 'live', 80, 'object'),
+  ('kt_jamjar', 'kitchen', 'magnet', 'Jam jar', 'packs/kitchen/v3/kt_jamjar@3x.webp', 'live', 90, 'object'),
+  ('kt_skewer', 'kitchen', 'magnet', 'Candied fruit', 'packs/kitchen/v3/kt_skewer@3x.webp', 'live', 100, 'object'),
+  ('kt_espresso', 'kitchen', 'magnet', 'Espresso', 'packs/kitchen/v3/kt_espresso@3x.webp', 'live', 110, 'object'),
+  ('kt_milk', 'kitchen', 'magnet', 'Milk carton', 'packs/kitchen/v3/kt_milk@3x.webp', 'live', 120, 'object'),
+  ('kt_rollingpin', 'kitchen', 'magnet', 'Rolling pin', 'packs/kitchen/v3/kt_rollingpin@3x.webp', 'live', 130, 'object'),
+  ('kt_ovenmitt', 'kitchen', 'magnet', 'Oven mitt', 'packs/kitchen/v3/kt_ovenmitt@3x.webp', 'live', 140, 'object')
 on conflict (art_id) do update set
   pack_id = excluded.pack_id,
   kind = excluded.kind,
@@ -206,6 +346,11 @@ on conflict (art_id) do update set
   status = excluded.status,
   sort = excluded.sort,
   type = excluded.type;
+
+-- The design board shows exactly 14 magnets: drop the old cracked-egg,
+-- coffee and done-tick rows from earlier local seeds.
+delete from public.pack_art
+where art_id in ('kt_crackegg', 'kt_coffee', 'kt_done');
 
 -- Cute originals — pastel papers, plush magnets and a pink door. No stickers:
 -- only the Starter pack ships stickers, so its old sticker designs are magnets.
@@ -233,15 +378,15 @@ values (
       "name": "Strawberry milk"
     },
     "papers": [
-      { "id": "pink_gingham", "name": "Pink gingham", "bg": "#FBEFF2", "ink": "#6E4550", "texture": "gingham" },
+      { "id": "pink_gingham", "name": "Pink gingham", "bg": "#FBEFF2", "ink": "#6E4550", "texture": "pink_gingham" },
       { "id": "heart_dots", "name": "Heart dots", "bg": "#FFF7F6", "ink": "#6E4550", "texture": "hearts" },
       { "id": "cloud_nine", "name": "Cloud nine", "bg": "#FCE9F0", "ink": "#6B4450", "texture": "clouds" },
-      { "id": "sparkle_dust", "name": "Sparkle dust", "bg": "#FFF1F8", "ink": "#6B4664", "texture": "sparkles" }
+      { "id": "sparkle_dust", "name": "Sparkle dust", "bg": "#F7F1FA", "ink": "#6B4664", "texture": "sparkles" }
     ],
     "magnets": [
       "cu_mochi", "cu_strawberry", "cu_bow", "cu_bunny", "cu_toast",
       "cu_sunglasses", "cu_mic", "cu_rainbow", "cu_butterfly", "cu_lovebracelet",
-      "cu_love", "cu_cherry", "cu_flower", "cu_cupcake", "cu_shake", "cu_cookie",
+      "cu_macaron", "cu_cherry", "cu_flower", "cu_cupcake", "cu_shake", "cu_cookie",
       "cu_cloud", "cu_sparkle"
     ],
     "stickers": [],
@@ -253,7 +398,7 @@ values (
   'Cute',
   false,
   3,
-  2
+  4
 )
 on conflict (id) do update set
   kind = excluded.kind,
@@ -274,25 +419,24 @@ on conflict (id) do update set
 
 insert into public.pack_art (art_id, pack_id, kind, label, path, status, sort, type)
 values
-  ('cu_mochi', 'cute', 'magnet', 'Mochi the cat', 'packs/cute/v2/cu_mochi@3x.webp', 'live', 10, 'object'),
-  ('cu_strawberry', 'cute', 'magnet', 'Strawberry', 'packs/cute/v2/cu_strawberry@3x.webp', 'live', 20, 'object'),
-  ('cu_bow', 'cute', 'magnet', 'Satin bow', 'packs/cute/v2/cu_bow@3x.webp', 'live', 30, 'object'),
-  ('cu_bunny', 'cute', 'magnet', 'Bunny plush', 'packs/cute/v2/cu_bunny@3x.webp', 'live', 40, 'object'),
-  ('cu_toast', 'cute', 'magnet', 'Squishy cat bread', 'packs/cute/v2/cu_toast@3x.webp', 'live', 50, 'object'),
-  ('cu_sunglasses', 'cute', 'magnet', 'Heart sunglasses', 'packs/cute/v2/cu_sunglasses@3x.webp', 'live', 60, 'object'),
-  ('cu_mic', 'cute', 'magnet', 'Sparkle mic', 'packs/cute/v2/cu_mic@3x.webp', 'live', 70, 'object'),
-  ('cu_rainbow', 'cute', 'magnet', 'Rainbow', 'packs/cute/v2/cu_rainbow@3x.webp', 'live', 80, 'object'),
-  ('cu_butterfly', 'cute', 'magnet', 'Butterfly clip', 'packs/cute/v2/cu_butterfly@3x.webp', 'live', 90, 'object'),
-  ('cu_lovebracelet', 'cute', 'magnet', 'LOVE bracelet', 'packs/cute/v2/cu_lovebracelet@3x.webp', 'live', 100, 'object'),
-  ('cu_love', 'cute', 'magnet', 'Love', 'packs/cute/v2/cu_love@3x.webp', 'live', 110, 'object'),
-  ('cu_cherry', 'cute', 'magnet', 'Cherries', 'packs/cute/v2/cu_cherry@3x.webp', 'live', 120, 'object'),
-  ('cu_flower', 'cute', 'magnet', 'Flower', 'packs/cute/v2/cu_flower@3x.webp', 'live', 130, 'object'),
-  ('cu_cupcake', 'cute', 'magnet', 'Cupcake', 'packs/cute/v2/cu_cupcake@3x.webp', 'live', 140, 'object'),
-  ('cu_shake', 'cute', 'magnet', 'Strawberry shake', 'packs/cute/v2/cu_shake@3x.webp', 'live', 150, 'object'),
-  ('cu_cookie', 'cute', 'magnet', 'Cookie', 'packs/cute/v2/cu_cookie@3x.webp', 'live', 160, 'object'),
-  ('cu_cloud', 'cute', 'magnet', 'Sleepy cloud', 'packs/cute/v2/cu_cloud@3x.webp', 'live', 170, 'object'),
-  ('cu_sparkle', 'cute', 'magnet', 'Sparkles', 'packs/cute/v2/cu_sparkle@3x.webp', 'live', 180, 'object'),
-  ('cu_bowholder', 'cute', 'fastener', 'Satin bow', 'packs/cute/v2/cu_bow@3x.webp', 'live', 270, 'holder')
+  ('cu_mochi', 'cute', 'magnet', 'Mochi the cat', 'packs/cute/v4/cu_mochi@3x.webp', 'live', 10, 'object'),
+  ('cu_strawberry', 'cute', 'magnet', 'Strawberry', 'packs/cute/v4/cu_strawberry@3x.webp', 'live', 20, 'object'),
+  ('cu_bow', 'cute', 'magnet', 'Satin bow', 'packs/cute/v4/cu_bow@3x.webp', 'live', 30, 'object'),
+  ('cu_bunny', 'cute', 'magnet', 'Bunny plush', 'packs/cute/v4/cu_bunny@3x.webp', 'live', 40, 'object'),
+  ('cu_toast', 'cute', 'magnet', 'Squishy cat bread', 'packs/cute/v4/cu_toast@3x.webp', 'live', 50, 'object'),
+  ('cu_sunglasses', 'cute', 'magnet', 'Heart sunglasses', 'packs/cute/v4/cu_sunglasses@3x.webp', 'live', 60, 'object'),
+  ('cu_mic', 'cute', 'magnet', 'Sparkle mic', 'packs/cute/v4/cu_mic@3x.webp', 'live', 70, 'object'),
+  ('cu_rainbow', 'cute', 'magnet', 'Rainbow', 'packs/cute/v4/cu_rainbow@3x.webp', 'live', 80, 'object'),
+  ('cu_butterfly', 'cute', 'magnet', 'Butterfly clip', 'packs/cute/v4/cu_butterfly@3x.webp', 'live', 90, 'object'),
+  ('cu_lovebracelet', 'cute', 'magnet', 'LOVE bracelet', 'packs/cute/v4/cu_lovebracelet@3x.webp', 'live', 100, 'object'),
+  ('cu_macaron', 'cute', 'magnet', 'Macaron', 'packs/cute/v4/cu_macaron@3x.webp', 'live', 110, 'object'),
+  ('cu_cherry', 'cute', 'magnet', 'Cherries', 'packs/cute/v4/cu_cherry@3x.webp', 'live', 120, 'object'),
+  ('cu_flower', 'cute', 'magnet', 'Flower', 'packs/cute/v4/cu_flower@3x.webp', 'live', 130, 'object'),
+  ('cu_cupcake', 'cute', 'magnet', 'Cupcake', 'packs/cute/v4/cu_cupcake@3x.webp', 'live', 140, 'object'),
+  ('cu_shake', 'cute', 'magnet', 'Strawberry shake', 'packs/cute/v4/cu_shake@3x.webp', 'live', 150, 'object'),
+  ('cu_cookie', 'cute', 'magnet', 'Cookie', 'packs/cute/v4/cu_cookie@3x.webp', 'live', 160, 'object'),
+  ('cu_cloud', 'cute', 'magnet', 'Sleepy cloud', 'packs/cute/v4/cu_cloud@3x.webp', 'live', 170, 'object'),
+  ('cu_sparkle', 'cute', 'magnet', 'Sparkles', 'packs/cute/v4/cu_sparkle@3x.webp', 'live', 180, 'object')
 on conflict (art_id) do update set
   pack_id = excluded.pack_id,
   kind = excluded.kind,
@@ -308,11 +452,100 @@ delete from public.pack_art
 where pack_id = 'cute'
   and kind = 'sticker';
 
+-- 2026-12-14: the design board lists a macaron instead of the heart magnet and
+-- no separate "Holds notes" tile; the bow still comes from spec.holder.
+delete from public.pack_art
+where pack_id = 'cute'
+  and art_id in ('cu_love', 'cu_bowholder');
+
 -- Replaced 2026-12-09 so packs don't repeat each other's magnets: the Kitchen
 -- heart is now an oven mitt, and Cute's star/milk carton are a cupcake and a
 -- shake (stars stay exclusive to Star chart, milk to Kitchen).
 delete from public.pack_art
 where art_id in ('kt_heart', 'cu_star', 'cu_milk', 'cu_roundmagnet');
+
+-- Japanese stationery — rice-paper door, four writing papers and ten desk
+-- magnets. Local preview only; hosted rows are an admin-script task.
+insert into public.pack_catalog (
+  id, kind, name, blurb, status, sort, category_id, store_product_id,
+  price_label, spec, card_art, card_bg, card_tag, featured, min_renderer, assets_version
+)
+values (
+  'japanese_stationery',
+  'theme',
+  'Japanese stationery',
+  'Rice paper, binsen letters and ten little desk pieces for the fridge door.',
+  'live',
+  20,
+  'cute',
+  'com.fridgeboard.japanese_stationery',
+  '$1.99',
+  $json${
+    "door": {
+      "light": "#FFFDF4",
+      "base": "#F4EDDC",
+      "shade": "#E2D7BE",
+      "handle": "wood",
+      "titleInk": "#3E362E",
+      "name": "Rice paper"
+    },
+    "papers": [
+      { "id": "grid_memo", "name": "Grid memo", "bg": "#FFFDF6", "ink": "#5C5A4E", "texture": "grid" },
+      { "id": "binsen_letter", "name": "Binsen letter", "bg": "#FFFDF7", "ink": "#5E4A4A", "texture": "binsen" },
+      { "id": "kraft", "name": "Kraft", "bg": "#EAD3A0", "ink": "#3F2E16", "texture": "kraft" },
+      { "id": "seigaiha_wave", "name": "Seigaiha wave", "bg": "#F7FAFD", "ink": "#33495C", "texture": "seigaiha" }
+    ],
+    "magnets": [
+      "jp_washitape", "jp_onigiri", "jp_hanko", "jp_inkbottle", "jp_brushpen",
+      "jp_origamicrane", "jp_binderclip", "jp_scissors", "jp_sharpener", "jp_notebook"
+    ],
+    "stickers": [],
+    "preview": { "papers": [0, 1, 2, 3] }
+  }$json$::jsonb,
+  array['jp_washitape', 'jp_origamicrane'],
+  '#F6DCDD',
+  'Cute',
+  false,
+  1,
+  1
+)
+on conflict (id) do update set
+  kind = excluded.kind,
+  name = excluded.name,
+  blurb = excluded.blurb,
+  status = excluded.status,
+  sort = excluded.sort,
+  category_id = excluded.category_id,
+  store_product_id = excluded.store_product_id,
+  price_label = excluded.price_label,
+  spec = excluded.spec,
+  card_art = excluded.card_art,
+  card_bg = excluded.card_bg,
+  card_tag = excluded.card_tag,
+  featured = excluded.featured,
+  min_renderer = excluded.min_renderer,
+  assets_version = excluded.assets_version;
+
+insert into public.pack_art (art_id, pack_id, kind, label, path, status, sort, type)
+values
+  ('jp_washitape', 'japanese_stationery', 'magnet', 'Washi tape', 'packs/japanese_stationery/v1/jp_washitape@3x.webp', 'live', 10, 'object'),
+  ('jp_onigiri', 'japanese_stationery', 'magnet', 'Onigiri eraser', 'packs/japanese_stationery/v1/jp_onigiri@3x.webp', 'live', 20, 'object'),
+  ('jp_hanko', 'japanese_stationery', 'magnet', 'Hanko stamp', 'packs/japanese_stationery/v1/jp_hanko@3x.webp', 'live', 30, 'object'),
+  ('jp_inkbottle', 'japanese_stationery', 'magnet', 'Ink bottle', 'packs/japanese_stationery/v1/jp_inkbottle@3x.webp', 'live', 40, 'object'),
+  ('jp_brushpen', 'japanese_stationery', 'magnet', 'Brush pen', 'packs/japanese_stationery/v1/jp_brushpen@3x.webp', 'live', 50, 'object'),
+  ('jp_origamicrane', 'japanese_stationery', 'magnet', 'Origami crane', 'packs/japanese_stationery/v1/jp_origamicrane@3x.webp', 'live', 60, 'object'),
+  ('jp_binderclip', 'japanese_stationery', 'magnet', 'Binder clip', 'packs/japanese_stationery/v1/jp_binderclip@3x.webp', 'live', 70, 'object'),
+  ('jp_scissors', 'japanese_stationery', 'magnet', 'Scissors', 'packs/japanese_stationery/v1/jp_scissors@3x.webp', 'live', 80, 'object'),
+  ('jp_sharpener', 'japanese_stationery', 'magnet', 'Pencil sharpener', 'packs/japanese_stationery/v1/jp_sharpener@3x.webp', 'live', 90, 'object'),
+  ('jp_notebook', 'japanese_stationery', 'magnet', 'Ring notebook', 'packs/japanese_stationery/v1/jp_notebook@3x.webp', 'live', 100, 'object')
+on conflict (art_id) do update set
+  pack_id = excluded.pack_id,
+  kind = excluded.kind,
+  label = excluded.label,
+  path = excluded.path,
+  status = excluded.status,
+  sort = excluded.sort,
+  type = excluded.type;
 
 -- ---------------------------------------------------------------------------
 -- Seasonal, game day and the collection bundle.
@@ -401,13 +634,13 @@ values (
       "name": "Pine green"
     },
     "papers": [
-      { "id": "kraft_gift", "name": "Kraft gift", "bg": "#F3E3C8", "ink": "#5A3B22", "texture": "plain" },
-      { "id": "snow_grid", "name": "Snow grid", "bg": "#FBFDFF", "ink": "#2C4A5E", "texture": "grid" },
-      { "id": "candy_stripe", "name": "Candy stripe", "bg": "#FFF6F4", "ink": "#7E1A16", "texture": "gingham" }
+      { "id": "candy_stripe", "name": "Candy stripe", "bg": "#FBEEE9", "ink": "#8E241E", "texture": "candy_stripe" },
+      { "id": "snowfall", "name": "Snowfall", "bg": "#FBFDFF", "ink": "#33566E", "texture": "snowfall" },
+      { "id": "fair_isle", "name": "Fair Isle", "bg": "#FBF5E8", "ink": "#4A3A2E", "texture": "fair_isle", "header": "#C0392B" }
     ],
     "magnets": ["cm_tree", "cm_gift", "cm_candycane", "cm_gingerbread", "cm_stocking", "cm_bauble", "cm_holly", "cm_bells"],
     "stickers": [],
-    "preview": { "papers": [2, 0, 1] }
+    "preview": { "papers": [0, 1, 2] }
   }$json$::jsonb,
   array['cm_tree', 'cm_gift'],
   '#1F5A39',
@@ -457,9 +690,9 @@ values (
       "name": "Midnight blue"
     },
     "papers": [
-      { "id": "midnight", "name": "Midnight", "bg": "#1E2A4A", "ink": "#F6E7B0", "texture": "plain" },
-      { "id": "confetti_grid", "name": "Confetti grid", "bg": "#F1F4FF", "ink": "#223A6B", "texture": "grid" },
-      { "id": "gold_ruled", "name": "Gold ruled", "bg": "#FFF9E8", "ink": "#6A4E14", "texture": "ruled" }
+      { "id": "fireworks", "name": "Fireworks", "bg": "#1E2A4A", "ink": "#F6E7B0", "texture": "fireworks" },
+      { "id": "confetti", "name": "Confetti", "bg": "#FFFFFF", "ink": "#22304A", "texture": "confetti" },
+      { "id": "streamers", "name": "Streamers", "bg": "#FFFDF4", "ink": "#3A3A46", "texture": "streamers" }
     ],
     "magnets": ["ny_hat", "ny_clock", "ny_balloon", "ny_popper", "ny_noisemaker", "ny_newyear", "ny_happynewyear"],
     "stickers": [],
@@ -467,6 +700,62 @@ values (
   }$json$::jsonb,
   array['ny_hat', 'ny_clock'],
   '#223A6B',
+  'Seasonal',
+  false,
+  1,
+  1
+)
+on conflict (id) do update set
+  kind = excluded.kind,
+  name = excluded.name,
+  blurb = excluded.blurb,
+  status = excluded.status,
+  sort = excluded.sort,
+  category_id = excluded.category_id,
+  store_product_id = excluded.store_product_id,
+  price_label = excluded.price_label,
+  spec = excluded.spec,
+  card_art = excluded.card_art,
+  card_bg = excluded.card_bg,
+  card_tag = excluded.card_tag,
+  featured = excluded.featured,
+  min_renderer = excluded.min_renderer,
+  assets_version = excluded.assets_version;
+
+insert into public.pack_catalog (
+  id, kind, name, blurb, status, sort, category_id, store_product_id,
+  price_label, spec, card_art, card_bg, card_tag, featured, min_renderer, assets_version
+)
+values (
+  'lunar_new_year',
+  'theme',
+  'Lunar New Year',
+  'Red envelopes, dumplings and a lucky goat for the new year.',
+  'live',
+  40,
+  'seasonal',
+  'com.fridgeboard.lunar_new_year',
+  '$0.99',
+  $json${
+    "door": {
+      "light": "#D0453A",
+      "base": "#AE2A22",
+      "shade": "#7B1813",
+      "handle": "gold",
+      "titleInk": "#FFF3DC",
+      "name": "Lacquer red"
+    },
+    "papers": [
+      { "id": "red_packet", "name": "Red packet", "bg": "#A11E18", "ink": "#FFF6E4", "texture": "red_packet" },
+      { "id": "plum_blossom", "name": "Plum blossom", "bg": "#FDF7F4", "ink": "#5A3340", "texture": "plum_blossom" },
+      { "id": "coin_lattice", "name": "Coin lattice", "bg": "#FBF3DE", "ink": "#5C4310", "texture": "coin_lattice" }
+    ],
+    "magnets": ["ln_envelope", "ln_lion", "ln_oranges", "ln_firecrackers", "ln_dumplings", "ln_fu", "ln_ingot", "ln_goat"],
+    "stickers": [],
+    "preview": { "papers": [0, 1, 2] }
+  }$json$::jsonb,
+  array['ln_envelope', 'ln_lion'],
+  '#AE2A22',
   'Seasonal',
   false,
   1,
@@ -513,23 +802,23 @@ values (
       "name": "Chalkboard"
     },
     "papers": [
-      { "id": "team_sheet", "name": "Team sheet", "bg": "#F2F7FF", "ink": "#1F3566", "texture": "ruled" },
-      { "id": "programme", "name": "Programme", "bg": "#F3DDB4", "ink": "#5A4020", "texture": "grid" },
-      { "id": "pitch", "name": "Pitch", "bg": "#EAF6E4", "ink": "#1F6330", "texture": "plain" }
+      { "id": "tactics_board", "name": "Tactics board", "bg": "#FBFAF2", "ink": "#2F3D31", "texture": "tactics_board" },
+      { "id": "scoreboard", "name": "Scoreboard", "bg": "#232B22", "ink": "#DDE5D6", "texture": "scoreboard" },
+      { "id": "ticket_stub", "name": "Ticket stub", "bg": "#FCF6DC", "ink": "#6B4A2A", "texture": "ticket_stub" }
     ],
     "magnets": [
       "fb_ball", "fb_jersey", "fb_whistle", "fb_scarf", "fb_foamfinger",
       "fb_ticket", "fb_boot", "fb_trophy", "fb_cap", "fb_pennant"
     ],
     "stickers": [],
-    "preview": { "papers": [1, 0, 2] }
+    "preview": { "papers": [0, 1, 2] }
   }$json$::jsonb,
   array['fb_ball', 'fb_jersey'],
   '#D7DBD9',
   'Sport',
   false,
   1,
-  1
+  3
 )
 on conflict (id) do update set
   kind = excluded.kind,
@@ -558,7 +847,7 @@ values (
   'collection',
   'bundle',
   'Complete collection',
-  'All 8 packs, plus every new pack we release.',
+  'All 9 packs, plus every new pack we release.',
   'live',
   0,
   null,
@@ -571,7 +860,7 @@ values (
   true,
   2,
   1,
-  array['starter', 'star_chart', 'kitchen', 'cute', 'diwali', 'christmas', 'new_year', 'football']
+  array['starter', 'star_chart', 'kitchen', 'cute', 'japanese_stationery', 'diwali', 'christmas', 'new_year', 'football']
 )
 on conflict (id) do update set
   kind = excluded.kind,
@@ -614,16 +903,24 @@ values
   ('ny_noisemaker', 'new_year', 'magnet', 'Party blower', 'packs/new_year/v1/ny_noisemaker@3x.webp', 'live', 50, 'object'),
   ('ny_newyear', 'new_year', 'magnet', 'New Year', 'packs/new_year/v1/ny_newyear@3x.webp', 'live', 60, 'badge'),
   ('ny_happynewyear', 'new_year', 'magnet', 'Happy New Year', 'packs/new_year/v1/ny_happynewyear@3x.webp', 'live', 70, 'word'),
-  ('fb_ball', 'football', 'magnet', 'Football', 'packs/football/v1/fb_ball@3x.webp', 'live', 10, 'object'),
-  ('fb_jersey', 'football', 'magnet', 'Team shirt', 'packs/football/v1/fb_jersey@3x.webp', 'live', 20, 'object'),
-  ('fb_whistle', 'football', 'magnet', 'Whistle', 'packs/football/v1/fb_whistle@3x.webp', 'live', 30, 'object'),
-  ('fb_scarf', 'football', 'magnet', 'Scarf', 'packs/football/v1/fb_scarf@3x.webp', 'live', 40, 'object'),
-  ('fb_foamfinger', 'football', 'magnet', 'Foam finger', 'packs/football/v1/fb_foamfinger@3x.webp', 'live', 50, 'object'),
-  ('fb_ticket', 'football', 'magnet', 'Match ticket', 'packs/football/v1/fb_ticket@3x.webp', 'live', 60, 'object'),
-  ('fb_boot', 'football', 'magnet', 'Football boot', 'packs/football/v1/fb_boot@3x.webp', 'live', 70, 'object'),
-  ('fb_trophy', 'football', 'magnet', 'Trophy', 'packs/football/v1/fb_trophy@3x.webp', 'live', 80, 'object'),
-  ('fb_cap', 'football', 'magnet', 'Team cap', 'packs/football/v1/fb_cap@3x.webp', 'live', 90, 'object'),
-  ('fb_pennant', 'football', 'magnet', 'Pennant', 'packs/football/v1/fb_pennant@3x.webp', 'live', 100, 'object')
+  ('ln_envelope', 'lunar_new_year', 'magnet', 'Red envelope', 'packs/lunar_new_year/v1/ln_envelope@3x.webp', 'live', 10, 'object'),
+  ('ln_lion', 'lunar_new_year', 'magnet', 'Lion dance head', 'packs/lunar_new_year/v1/ln_lion@3x.webp', 'live', 20, 'object'),
+  ('ln_oranges', 'lunar_new_year', 'magnet', 'Mandarin oranges', 'packs/lunar_new_year/v1/ln_oranges@3x.webp', 'live', 30, 'object'),
+  ('ln_firecrackers', 'lunar_new_year', 'magnet', 'Firecrackers', 'packs/lunar_new_year/v1/ln_firecrackers@3x.webp', 'live', 40, 'object'),
+  ('ln_dumplings', 'lunar_new_year', 'magnet', 'Dumplings', 'packs/lunar_new_year/v1/ln_dumplings@3x.webp', 'live', 50, 'object'),
+  ('ln_fu', 'lunar_new_year', 'magnet', 'Fu charm', 'packs/lunar_new_year/v1/ln_fu@3x.webp', 'live', 60, 'badge'),
+  ('ln_ingot', 'lunar_new_year', 'magnet', 'Gold ingot', 'packs/lunar_new_year/v1/ln_ingot@3x.webp', 'live', 70, 'object'),
+  ('ln_goat', 'lunar_new_year', 'magnet', 'Lucky goat', 'packs/lunar_new_year/v1/ln_goat@3x.webp', 'live', 80, 'object'),
+  ('fb_ball', 'football', 'magnet', 'Football', 'packs/football/v3/fb_ball@3x.webp', 'live', 10, 'object'),
+  ('fb_jersey', 'football', 'magnet', 'Team shirt', 'packs/football/v3/fb_jersey@3x.webp', 'live', 20, 'object'),
+  ('fb_whistle', 'football', 'magnet', 'Whistle', 'packs/football/v3/fb_whistle@3x.webp', 'live', 30, 'object'),
+  ('fb_scarf', 'football', 'magnet', 'Scarf', 'packs/football/v3/fb_scarf@3x.webp', 'live', 40, 'object'),
+  ('fb_foamfinger', 'football', 'magnet', 'Foam finger', 'packs/football/v3/fb_foamfinger@3x.webp', 'live', 50, 'object'),
+  ('fb_ticket', 'football', 'magnet', 'Match ticket', 'packs/football/v3/fb_ticket@3x.webp', 'live', 60, 'object'),
+  ('fb_boot', 'football', 'magnet', 'Football boot', 'packs/football/v3/fb_boot@3x.webp', 'live', 70, 'object'),
+  ('fb_trophy', 'football', 'magnet', 'Trophy', 'packs/football/v3/fb_trophy@3x.webp', 'live', 80, 'object'),
+  ('fb_cap', 'football', 'magnet', 'Team cap', 'packs/football/v3/fb_cap@3x.webp', 'live', 90, 'object'),
+  ('fb_pennant', 'football', 'magnet', 'Pennant', 'packs/football/v3/fb_pennant@3x.webp', 'live', 100, 'object')
 on conflict (art_id) do update set
   pack_id = excluded.pack_id,
   kind = excluded.kind,
@@ -649,7 +946,7 @@ select p.id, pc.id, 'promo'
 from public.profiles p
 cross join public.pack_catalog pc
 where pc.kind <> 'bundle'
-  and pc.id in ('kitchen', 'star_chart', 'football', 'cute')
+  and pc.id in ('kitchen', 'star_chart', 'football', 'cute', 'christmas', 'new_year', 'lunar_new_year', 'birthday', 'school_days')
 on conflict (user_id, pack_id) do update set revoked_at = null;
 
 create or replace function public.dev_grant_promo_packs()
@@ -662,7 +959,7 @@ begin
   select new.id, pc.id, 'promo'
   from public.pack_catalog pc
   where pc.kind <> 'bundle'
-    and pc.id in ('kitchen', 'star_chart', 'football', 'cute')
+    and pc.id in ('kitchen', 'star_chart', 'football', 'cute', 'christmas', 'new_year', 'lunar_new_year', 'birthday', 'school_days')
   on conflict (user_id, pack_id) do update set revoked_at = null;
   return new;
 end;

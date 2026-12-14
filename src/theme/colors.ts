@@ -43,8 +43,49 @@ export const colors = {
   paperPattern: {
     gingham: 'rgba(226, 124, 150, 0.30)',
     hearts: '#EFA0B2',
+    sparkle: '#CFC6D8',
     diaryMargin: '#C3B2D6',
     cloud: 'rgba(255, 255, 255, 0.92)',
+  },
+
+  /** Festival paper patterns (candy stripe, snowfall, fireworks, …). A pattern
+   *  that needs more than the paper's own ink colour reads its palette here. */
+  packPaper: {
+    candyStripe: '#E9908A',
+    snowfall: '#9FC0D8',
+    fairIsle: { band: '#C73B31', motif: '#FBF3E4' },
+    fireworks: '#F0C763',
+    confetti: ['#E4574F', '#F0C443', '#4E9E7A', '#5B8DD6', '#B07BC4'],
+    streamers: ['#E4574F', '#F0C443', '#4E9E7A', '#5B8DD6', '#E58BA4'],
+    redPacket: {
+      coin: '#EFC765',
+      coinEdge: '#B8860B',
+      hole: 'rgba(120, 20, 16, 0.5)',
+    },
+    plumBlossom: { petal: '#EFA2B4', center: '#E0B45C', branch: '#A98A6E' },
+    coinLattice: { coin: '#D9B45A' },
+    /** Star chart / birthday / school papers. */
+    goldStar: '#E9BE4B',
+    certificate: { frame: 'rgba(74, 62, 34, 0.55)', seal: '#E9BE4B' },
+    sprinkles: ['#F2A9BE', '#F2D24B', '#7FD3B4', '#8FB8E8', '#BFA2EE'],
+    wrapping: ['#F7C6D4', '#CFE4F7', '#D8F0DF', '#F3E6B8'],
+    candles: ['#F2A9BE', '#F2D24B', '#7FD3B4', '#8FB8E8', '#BFA2EE', '#F7C6D4'],
+    blackboard: {
+      smudge: 'rgba(255, 255, 255, 0.06)',
+      chalk: 'rgba(242, 246, 242, 0.18)',
+      edge: 'rgba(255, 255, 255, 0.14)',
+    },
+    composition: 'rgba(51, 56, 61, 0.35)',
+    /** Matchday papers: pitch marks, scoreboard dots and ticket tear line. */
+    matchday: {
+      markRed: '#C4553F',
+      markBlue: '#5B7FB8',
+      pitchLine: 'rgba(74, 122, 78, 0.55)',
+      boardBar: '#F2D24B',
+      boardDot: 'rgba(214, 226, 206, 0.42)',
+      ticketBar: '#E2542C',
+      ticketDash: 'rgba(150, 104, 64, 0.8)',
+    },
   },
 
   // Overlays

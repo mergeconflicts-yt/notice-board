@@ -47,8 +47,15 @@ Widgets are native code and do not work in Expo Go:
 
 ```bash
 npx expo run:ios          # local development build
+npx expo run:ios --device # physical iPhone (no expo-dev-client installed)
 npx eas-cli build --profile development
 ```
+
+`ERROR [Error: Cannot find native module 'ExpoWidgets']` means the running app
+binary predates the widget extension, not that the JS is wrong. `expo-widgets`
+is a native module, so reloading JS or clearing the Metro cache cannot add it:
+rebuild with `npx expo run:ios` (or install a new development build). This is
+also what you get in Expo Go, which has no widget module at all.
 
 The plugin reuses `group.com.fridgeboard.app.sharing` (already used by the
 share extension), so no second App Group is needed. On EAS, the generated

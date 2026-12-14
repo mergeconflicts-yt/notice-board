@@ -119,9 +119,9 @@ That way decorating never gets in the way of everyday reading.
 | Pack | Contents | Price |
 |---|---|---|
 | Starter | current magnets + 4 souvenirs + 8 stickers + 7 papers | Free |
-| Kitchen | 14 magnets, recipe/gingham papers, cream door | $1.99 |
-| Japanese stationery | 8 magnets, grid/kraft papers, 4 washi tapes, light door | $1.99 |
-| Cute originals | 18 magnets (Mochi the fridge cat & friends), pastel papers, pink door | $1.99 |
+| Kitchen | 14 magnets (egg tray, fried egg, whisk, kettle, breakfast basket, tomato sack, bread sack, toaster, jam jar, candied fruit, espresso, milk carton, rolling pin, oven mitt), recipe card/tea towel/enamel rim/lemon print papers, enamel mint door | $1.99 |
+| Japanese stationery | 10 magnets (washi tape, onigiri eraser, hanko, ink bottle, brush pen, origami crane, binder clip, scissors, pencil sharpener, ring notebook), grid/binsen/kraft/seigaiha papers, rice-paper door | $1.99 |
+| Cute originals | 18 magnets (Mochi the cat, strawberry, satin bow, bunny plush, squishy cat bread, heart sunglasses, sparkle mic, rainbow, butterfly clip, LOVE bracelet, macaron, cherries, flower, cupcake, strawberry shake, cookie, sleepy cloud, sparkles), pink gingham/heart dots/cloud nine/sparkle dust papers, strawberry milk door | $1.99 |
 | Aesthetic | 6 magnets, linen papers, brass clips, linen door | $1.99 |
 | Dorm life | 8 magnets, legal-pad papers, navy door | $1.99 |
 | Festival (Diwali, Lunar New Year, Christmas...) | 6 magnets, 3 papers, door | $0.99, Limited |

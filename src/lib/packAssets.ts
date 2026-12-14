@@ -1,4 +1,4 @@
-import type { ImageProps } from 'expo-image';
+import { Image, type ImageProps } from 'expo-image';
 import { packArtUrl } from './api';
 import type { PackArt } from '../types';
 
@@ -56,4 +56,25 @@ export function artSources(art: PackArt): ArtSources | null {
   if (art.kind === 'sticker') return { body };
   const shadowPath = art.path.replace(/@3x\.webp$/, '_shadow@3x.webp');
   return { body, shadow: { uri: packArtUrl(shadowPath) } };
+}
+
+type ArtImageRef = Pick<PackArt, 'packId' | 'kind' | 'path'>;
+
+/** Remote URLs needed to draw one art item. Bundled Starter art needs no
+ *  prefetch; stickers have no baked shadow sibling. */
+export function artImageUrls(art: ArtImageRef, includeShadow = true): string[] {
+  if (art.packId === 'starter') return [];
+  const urls = [packArtUrl(art.path)];
+  if (includeShadow && art.kind !== 'sticker') {
+    urls.push(packArtUrl(art.path.replace(/@3x\.webp$/, '_shadow@3x.webp')));
+  }
+  return urls;
+}
+
+/** Warm the in-memory + disk image cache before a virtualized list scrolls
+ *  onto these items, so remounts don't block a frame fetching/decoding. */
+export function prefetchPackArt(art: ArtImageRef[], includeShadow = true): void {
+  const urls = [...new Set(art.flatMap((item) => artImageUrls(item, includeShadow)))];
+  if (urls.length === 0) return;
+  void Image.prefetch(urls, 'memory-disk').catch(() => undefined);
 }

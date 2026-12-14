@@ -43,7 +43,7 @@ export function ShopArt({ art, size, tilt = true }: Props) {
               index > 0 && { marginLeft: -size * 0.22 },
             ]}
             contentFit="contain"
-            cachePolicy="disk"
+            cachePolicy="memory-disk"
             accessible={false}
           />
         ) : (

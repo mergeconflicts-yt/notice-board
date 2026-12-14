@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -17,6 +19,7 @@ import { colors, fonts } from '../../theme';
 import { useSession } from '../../store/session';
 import { useToast } from '../../store/toast';
 import { useMyBoards } from '../../hooks/useBoards';
+import { prefetchPackArt } from '../../lib/packAssets';
 import { recallBoard } from '../../lib/lastBoard';
 import { canUseStore } from '../../lib/purchaseGate';
 import { boardCanUse, friendlyMessage, getPacks, getShop } from '../../lib/api';
@@ -51,6 +54,15 @@ function storeError(e: unknown): string {
 }
 
 const EMPTY_PRICES = new Map<string, StorePrice>();
+
+type ShopRow =
+  | { kind: 'bundle'; key: string }
+  | { kind: 'filters'; key: string }
+  | { kind: 'sectionHead'; key: string; title: string }
+  | { kind: 'gridRow'; key: string; packs: ShopPack[]; last: boolean }
+  | { kind: 'rowSection'; key: string; title: string; packs: ShopPack[] }
+  | { kind: 'empty'; key: string }
+  | { kind: 'footer'; key: string };
 
 export default function ShopScreen() {
   const user = useSession((s) => s.user);
@@ -327,6 +339,17 @@ export default function ShopScreen() {
   }, [bundleItems, featured, data]);
   const bundleExtra = Math.max(0, bundleItems.length - bundleArtTiles.length);
 
+  useEffect(() => {
+    if (!data) return;
+    prefetchPackArt(
+      [
+        ...data.packs.flatMap((pack) => pack.cardArt),
+        ...bundleItems.flatMap((item) => item.cardArt),
+      ],
+      false,
+    );
+  }, [data, bundleItems]);
+
   const savingPercent = useMemo(() => {
     if (!bundlePricing?.normal) return null;
     const notOwned = bundleItems.filter(
@@ -346,37 +369,43 @@ export default function ShopScreen() {
   const cardWidth = columns === 1 ? gridWidth : (gridWidth - 12) / 2;
   const rowCardWidth = Math.min(180, gridWidth * 0.46);
 
-  const openPack = (pack: ShopPack) =>
-    router.push(
-      selectedBoard
-        ? `/shop/${pack.id}?boardId=${selectedBoard.id}`
-        : `/shop/${pack.id}`,
-    );
+  const openPack = useCallback(
+    (pack: ShopPack) =>
+      router.push(
+        selectedBoard
+          ? `/shop/${pack.id}?boardId=${selectedBoard.id}`
+          : `/shop/${pack.id}`,
+      ),
+    [selectedBoard],
+  );
 
-  const buyPack = async (pack: ShopPack, pricing: PackPricing) => {
-    if (!canUseStore(user)) return;
-    if (!storeConfigured) {
-      showToast("Purchases aren't available in this build.");
-      return;
-    }
-    if (offline) return;
-    const productId =
-      pricing.sale && pack.saleStoreProductId
-        ? pack.saleStoreProductId
-        : pack.storeProductId;
-    if (!productId) return;
-    setBusyPack(pack.id);
-    try {
-      const result = await purchaseProduct(productId);
-      if (result === 'cancelled') return;
-      showToast(`${pack.name} is yours`);
-      void waitForEntitlements([pack.id]);
-    } catch (e) {
-      showToast(storeError(e));
-    } finally {
-      setBusyPack(null);
-    }
-  };
+  const buyPack = useCallback(
+    async (pack: ShopPack, pricing: PackPricing) => {
+      if (!canUseStore(user)) return;
+      if (!storeConfigured) {
+        showToast("Purchases aren't available in this build.");
+        return;
+      }
+      if (offline) return;
+      const productId =
+        pricing.sale && pack.saleStoreProductId
+          ? pack.saleStoreProductId
+          : pack.storeProductId;
+      if (!productId) return;
+      setBusyPack(pack.id);
+      try {
+        const result = await purchaseProduct(productId);
+        if (result === 'cancelled') return;
+        showToast(`${pack.name} is yours`);
+        void waitForEntitlements([pack.id]);
+      } catch (e) {
+        showToast(storeError(e));
+      } finally {
+        setBusyPack(null);
+      }
+    },
+    [user, storeConfigured, offline, showToast, waitForEntitlements],
+  );
 
   const buyBundle = async () => {
     if (!featured || !bundlePricing) return;
@@ -420,64 +449,180 @@ export default function ShopScreen() {
     }
   };
 
-  const stateFor = (pack: ShopPack): ShopCardState => {
-    if (selectedBoard?.themePack === pack.id) return 'in-use';
-    if (owned[pack.id] || isFreePack(pack)) return 'owned';
-    const pricing = pricingFor(pack, prices, pricesLoading);
-    if (pack.saleStoreProductId && pricing.sale && pricing.normal) return 'sale';
-    return 'locked';
-  };
+  const stateFor = useCallback(
+    (pack: ShopPack): ShopCardState => {
+      if (selectedBoard?.themePack === pack.id) return 'in-use';
+      if (owned[pack.id] || isFreePack(pack)) return 'owned';
+      const pricing = pricingFor(pack, prices, pricesLoading);
+      if (pack.saleStoreProductId && pricing.sale && pricing.normal) return 'sale';
+      return 'locked';
+    },
+    [selectedBoard, owned, prices, pricesLoading],
+  );
 
-  const activePacks =
-    activeFilter === 'owned'
-      ? ownedPacks
-      : activeFilter === 'all'
-        ? visiblePacks
-        : sections.find((section) => section.category.id === activeFilter)?.packs ?? [];
+  const handleAction = useCallback(
+    (pack: ShopPack) => {
+      const state = stateFor(pack);
+      if (state === 'owned' || state === 'in-use') {
+        openPack(pack);
+        return;
+      }
+      void buyPack(pack, pricingFor(pack, prices, pricesLoading));
+    },
+    [stateFor, openPack, buyPack, prices, pricesLoading],
+  );
 
-  const renderCard = (pack: ShopPack, widthForCard: number) => {
-    const state = stateFor(pack);
-    const pricing = pricingFor(pack, prices, pricesLoading);
+  const activePacks = useMemo(
+    () =>
+      activeFilter === 'owned'
+        ? ownedPacks
+        : activeFilter === 'all'
+          ? visiblePacks
+          : sections.find((section) => section.category.id === activeFilter)?.packs ?? [],
+    [activeFilter, ownedPacks, visiblePacks, sections],
+  );
+
+  const listRows = useMemo<ShopRow[]>(() => {
+    const result: ShopRow[] = [];
+    if (activeFilter === 'all' && bundleVisible && featured && bundlePricing) {
+      result.push({ kind: 'bundle', key: 'bundle' });
+    }
+    result.push({ kind: 'filters', key: 'filters' });
+    const pushGrid = (title: string, packs: ShopPack[]) => {
+      result.push({ kind: 'sectionHead', key: `h:${title}`, title });
+      for (let start = 0; start < packs.length; start += columns) {
+        result.push({
+          kind: 'gridRow',
+          key: `g:${title}:${start}`,
+          packs: packs.slice(start, start + columns),
+          last: start + columns >= packs.length,
+        });
+      }
+    };
+    if (activeFilter === 'owned') {
+      if (activePacks.length > 0) pushGrid('Your packs', activePacks);
+      else result.push({ kind: 'empty', key: 'empty' });
+    } else if (activePacks.length === 0 || sections.length === 0) {
+      result.push({ kind: 'empty', key: 'empty' });
+    } else {
+      const shown =
+        activeFilter === 'all'
+          ? sections
+          : sections.filter((section) => section.category.id === activeFilter);
+      shown.forEach((section) => {
+        if (section.category.layout === 'row') {
+          result.push({
+            kind: 'rowSection',
+            key: `s:${section.category.id}`,
+            title: section.category.title,
+            packs: section.packs,
+          });
+        } else {
+          pushGrid(section.category.title, section.packs);
+        }
+      });
+    }
+    result.push({ kind: 'footer', key: 'footer' });
+    return result;
+  }, [activeFilter, bundleVisible, featured, bundlePricing, columns, activePacks, sections]);
+
+  const renderCard = (pack: ShopPack, widthForCard: number) => (
+    <ShopPackCard
+      key={pack.id}
+      pack={pack}
+      state={stateFor(pack)}
+      pricing={pricingFor(pack, prices, pricesLoading)}
+      disabled={offline}
+      buying={busyPack === pack.id}
+      width={widthForCard}
+      onOpen={openPack}
+      onAction={handleAction}
+    />
+  );
+
+  const renderItem = ({ item }: { item: ShopRow }) => {
+    if (item.kind === 'bundle') {
+      if (!featured || !bundlePricing) return null;
+      return (
+        <View style={styles.pad}>
+          <CollectionOffer
+            bundle={featured}
+            pricing={bundlePricing}
+            artTiles={bundleArtTiles}
+            extraCount={bundleExtra}
+            savingPercent={savingPercent}
+            ownedEvery={ownedEvery}
+            disabled={offline}
+            buying={busyPack === featured.id}
+            onBuy={() => void buyBundle()}
+          />
+        </View>
+      );
+    }
+    if (item.kind === 'filters') {
+      return (
+        <FilterChips filters={filters} selected={activeFilter} onSelect={setFilter} />
+      );
+    }
+    if (item.kind === 'sectionHead') {
+      return (
+        <View style={[styles.pad, styles.sectionHeadWrap]}>
+          <View style={styles.sectionHead}>
+            <Text style={styles.sectionTitle}>{item.title}</Text>
+            <View style={styles.sectionRule} />
+          </View>
+        </View>
+      );
+    }
+    if (item.kind === 'gridRow') {
+      return (
+        <View style={[styles.pad, styles.gridRow, item.last && styles.gridRowLast]}>
+          {item.packs.map((pack) => renderCard(pack, cardWidth))}
+        </View>
+      );
+    }
+    if (item.kind === 'rowSection') {
+      return (
+        <View style={[styles.pad, styles.sectionWrap]}>
+          <View style={styles.sectionHead}>
+            <Text style={styles.sectionTitle}>{item.title}</Text>
+            <View style={styles.sectionRule} />
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            decelerationRate="fast"
+            snapToInterval={rowCardWidth + 12}
+            snapToAlignment="start"
+            contentContainerStyle={styles.rowContent}
+          >
+            {item.packs.map((pack) => renderCard(pack, rowCardWidth))}
+          </ScrollView>
+        </View>
+      );
+    }
+    if (item.kind === 'empty') {
+      return (
+        <View style={styles.pad}>
+          <Text style={styles.empty}>Nothing here yet.</Text>
+        </View>
+      );
+    }
     return (
-      <ShopPackCard
-        key={pack.id}
-        pack={pack}
-        state={state}
-        pricing={pricing}
-        disabled={offline}
-        buying={busyPack === pack.id}
-        width={widthForCard}
-        onOpen={() => openPack(pack)}
-        onAction={() => {
-          if (state === 'owned' || state === 'in-use') openPack(pack);
-          else void buyPack(pack, pricing);
-        }}
-      />
+      <View style={styles.pad}>
+        {data && data.hiddenForUpdate > 0 ? (
+          <Text style={styles.updateLine}>
+            Update the app to see {data.hiddenForUpdate} new pack
+            {data.hiddenForUpdate === 1 ? '' : 's'}
+          </Text>
+        ) : null}
+        <Text style={styles.footer}>
+          One-time purchases. Shared with everyone on the board and with Family Sharing.
+          All art is original to Fridge Board.
+        </Text>
+      </View>
     );
   };
-
-  const renderSection = (title: string, packs: ShopPack[], layout: 'grid' | 'row') => (
-    <View key={title} style={styles.section}>
-      <View style={styles.sectionHead}>
-        <Text style={styles.sectionTitle}>{title}</Text>
-        <View style={styles.sectionRule} />
-      </View>
-      {layout === 'row' ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          decelerationRate="fast"
-          snapToInterval={rowCardWidth + 12}
-          snapToAlignment="start"
-          contentContainerStyle={styles.rowContent}
-        >
-          {packs.map((pack) => renderCard(pack, rowCardWidth))}
-        </ScrollView>
-      ) : (
-        <View style={styles.grid}>{packs.map((pack) => renderCard(pack, cardWidth))}</View>
-      )}
-    </View>
-  );
 
   const header = (
     <View style={styles.header}>
@@ -557,7 +702,11 @@ export default function ShopScreen() {
             </Pressable>
           </View>
         ) : (
-          <ScrollView
+          <FlatList
+            data={listRows}
+            keyExtractor={(row) => row.key}
+            renderItem={renderItem}
+            style={styles.list}
             contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}
             refreshControl={
@@ -570,67 +719,12 @@ export default function ShopScreen() {
                 tintColor={colors.ink}
               />
             }
-          >
-            {activeFilter === 'all' && bundleVisible && featured && bundlePricing ? (
-              <View style={styles.pad}>
-                <CollectionOffer
-                  bundle={featured}
-                  pricing={bundlePricing}
-                  artTiles={bundleArtTiles}
-                  extraCount={bundleExtra}
-                  savingPercent={savingPercent}
-                  ownedEvery={ownedEvery}
-                  disabled={offline}
-                  buying={busyPack === featured.id}
-                  onBuy={() => void buyBundle()}
-                />
-              </View>
-            ) : null}
-
-            <FilterChips filters={filters} selected={activeFilter} onSelect={setFilter} />
-
-            <View style={styles.pad}>
-              {activeFilter === 'owned' ? (
-                activePacks.length > 0 ? (
-                  renderSection('Your packs', activePacks, 'grid')
-                ) : (
-                  <Text style={styles.empty}>Nothing here yet.</Text>
-                )
-              ) : activePacks.length === 0 || sections.length === 0 ? (
-                <Text style={styles.empty}>Nothing here yet.</Text>
-              ) : activeFilter === 'all' ? (
-                sections.map((section) =>
-                  renderSection(
-                    section.category.title,
-                    section.packs,
-                    section.category.layout,
-                  ),
-                )
-              ) : (
-                sections
-                  .filter((section) => section.category.id === filter)
-                  .map((section) =>
-                    renderSection(
-                      section.category.title,
-                      section.packs,
-                      section.category.layout,
-                    ),
-                  )
-              )}
-
-              {data && data.hiddenForUpdate > 0 ? (
-                <Text style={styles.updateLine}>
-                  Update the app to see {data.hiddenForUpdate} new pack
-                  {data.hiddenForUpdate === 1 ? '' : 's'}
-                </Text>
-              ) : null}
-
-              <Text style={styles.footer}>
-                One-time purchases. Shared with everyone on the board and with Family Sharing.
-                All art is original to Fridge Board.
-              </Text>
-            </View>
-          </ScrollView>
+            initialNumToRender={4}
+            maxToRenderPerBatch={4}
+            updateCellsBatchingPeriod={32}
+            windowSize={5}
+            removeClippedSubviews={Platform.OS === 'android'}
+          />
         )}
       </SafeAreaView>
     </View>
@@ -759,6 +853,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   offlineText: { fontFamily: fonts.ui.bold, fontSize: 13, color: colors.onPine },
+  list: { flex: 1 },
   content: { paddingBottom: 28 },
   pad: { paddingHorizontal: 20 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 16 },
@@ -779,6 +874,10 @@ const styles = StyleSheet.create({
   },
   retryText: { fontFamily: fonts.ui.extraBold, fontSize: 16, color: colors.ink },
   section: { marginTop: 22 },
+  sectionHeadWrap: { marginTop: 22 },
+  sectionWrap: { marginTop: 22 },
+  gridRow: { flexDirection: 'row', gap: 12, marginBottom: 12 },
+  gridRowLast: { marginBottom: 0 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
   sectionTitle: {
     fontFamily: fonts.hand.bold,

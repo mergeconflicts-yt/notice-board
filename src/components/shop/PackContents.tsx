@@ -49,13 +49,13 @@ function ArtTile({ art, size }: { art: PackArt; size: number }) {
     <View style={[styles.tile, { width: size }]}>
       <View style={[styles.tileArt, { width: size, height: size }]}>
         {isMagnet ? (
-          <MagnetArt art={art} size={size - 20} />
+          <MagnetArt art={art} size={size - 20} static />
         ) : source ? (
           <Image
             source={source}
             style={{ width: size - 20, height: size - 20 }}
             contentFit="contain"
-            cachePolicy="disk"
+            cachePolicy="memory-disk"
             accessible={false}
           />
         ) : (
@@ -96,13 +96,13 @@ function IncludeTile({
     <View style={[styles.tile, { width: size }]}>
       <View style={[styles.tileArt, { width: size, height: size }]}>
         {packArt && isMagnet ? (
-          <MagnetArt art={packArt} size={size - 20} />
+          <MagnetArt art={packArt} size={size - 20} static />
         ) : source ? (
           <Image
             source={source}
             style={{ width: size - 20, height: size - 20 }}
             contentFit="contain"
-            cachePolicy="disk"
+            cachePolicy="memory-disk"
             accessible={false}
           />
         ) : (

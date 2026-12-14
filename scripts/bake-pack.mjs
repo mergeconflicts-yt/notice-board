@@ -53,14 +53,15 @@ const RESIN_FILTER = `
 // grey next to the other packs. Light stays top-left.
 const RESIN_BRIGHT_FILTER = `
 <filter id="f" x="-20%" y="-20%" width="150%" height="150%" color-interpolation-filters="sRGB">
-  <feColorMatrix in="SourceGraphic" type="saturate" values="1.4" result="sat"/>
-  <feComponentTransfer in="sat" result="src"><feFuncR type="gamma" amplitude="1" exponent=".75" offset="0"/><feFuncG type="gamma" amplitude="1" exponent=".75" offset="0"/><feFuncB type="gamma" amplitude="1" exponent=".75" offset="0"/></feComponentTransfer>
-  <feComponentTransfer in="src" result="dk"><feFuncR type="linear" slope=".62"/><feFuncG type="linear" slope=".62"/><feFuncB type="linear" slope=".62"/></feComponentTransfer>
+  <feColorMatrix in="SourceGraphic" type="saturate" values="1.5" result="sat"/>
+  <feComponentTransfer in="sat" result="lift"><feFuncR type="gamma" amplitude="1.02" exponent=".92" offset="-.005"/><feFuncG type="gamma" amplitude="1.02" exponent=".92" offset="-.005"/><feFuncB type="gamma" amplitude="1.02" exponent=".92" offset="-.005"/></feComponentTransfer>
+  <feColorMatrix in="lift" type="saturate" values="1.2" result="src"/>
+  <feComponentTransfer in="src" result="dk"><feFuncR type="linear" slope=".58"/><feFuncG type="linear" slope=".58"/><feFuncB type="linear" slope=".58"/></feComponentTransfer>
   <feOffset in="dk" dx=".45" dy=".7" result="e1"/><feOffset in="dk" dx=".9" dy="1.4" result="e2"/><feOffset in="dk" dx="1.3" dy="2" result="e3"/>
   <feGaussianBlur in="SourceAlpha" stdDeviation="1.1" result="bump"/>
-  <feSpecularLighting in="bump" surfaceScale="2.6" specularConstant=".75" specularExponent="28" lighting-color="#fff" result="spec"><feDistantLight azimuth="225" elevation="50"/></feSpecularLighting>
+  <feSpecularLighting in="bump" surfaceScale="2.6" specularConstant=".62" specularExponent="34" lighting-color="#fff" result="spec"><feDistantLight azimuth="225" elevation="50"/></feSpecularLighting>
   <feComposite in="spec" in2="SourceAlpha" operator="in" result="specIn"/>
-  <feComposite in="src" in2="specIn" operator="arithmetic" k2="1" k3=".55" result="face0"/>
+  <feComposite in="src" in2="specIn" operator="arithmetic" k2="1" k3=".45" result="face0"/>
   <feComposite in="face0" in2="SourceAlpha" operator="in" result="face"/>
   <feMerge><feMergeNode in="e3"/><feMergeNode in="e2"/><feMergeNode in="e1"/><feMergeNode in="face"/></feMerge>
 </filter>`;

@@ -391,10 +391,13 @@ implemented slightly differently. Appended as work proceeds.
 47. **Star chart pack built from the design board.** No vector prototypes were
     provided, so the 10 magnets and the four paper styles are original SVG art
     following the board (Family category, sunny-yellow door, reward jar, star,
-    badges, chore timer, crown and +1). The bake contact sheet is
+    badges, chore timer, crown and +1). The medal and crown were later redrawn
+    to match the printed pack render (struck coin with a ribbon and a beaded
+    rim; gold crown with pearls, velvet and a jewel band), which bumped the
+    pack to v3 so cached v2 images cannot win. The bake contact sheet is
     `dist/packs/preview.html`; the baked files are in
-    `dist/packs/star_chart/v2` (assets_version 2) and were uploaded to the local
-    `packs` bucket. Use `PACK_ASSETS_VERSION=2 npm run bake:packs -- --pack
+    `dist/packs/star_chart/v3` (assets_version 3) and were uploaded to the local
+    `packs` bucket. Use `PACK_ASSETS_VERSION=3 npm run bake:packs -- --pack
     star_chart` when re-baking.
     The catalogue/category rows live in `supabase/seed.sql` only (not hosted).
     RevenueCat/App Store still needs the product `com.fridgeboard.star_chart`;
@@ -566,8 +569,8 @@ implemented slightly differently. Appended as work proceeds.
       almost the same as Starter's door. Football `Matchday green` →
       `Chalkboard`, so Christmas keeps the only pine-green door.
     - Kitchen Mint/Pink/Butter/Recipe papers were retuned off Starter's plain
-      colours; Star chart Sky/Ruled/Reward, Football Team sheet and New Year
-      Confetti grid were retuned so no two packs share a `bg` + `texture`.
+      colours; Star chart Sky/Ruled/Reward and New Year Confetti grid were
+      retuned so no two packs share a `bg` + `texture`.
     - Kitchen `Heart` → `Oven mitt`, Cute `Star` → `Cupcake`, Cute
       `Strawberry milk` → `Strawberry shake`. Stars stay Star chart's, hearts
       stay Cute's, milk cartons stay Kitchen's.
@@ -697,3 +700,80 @@ implemented slightly differently. Appended as work proceeds.
     `store_apply` ignores anonymous accounts and `store_transfer` refuses an
     anonymous destination, so an old client or a stray RevenueCat delivery
     cannot create guest ownership.
+
+67. **Matchday rebuilt from its design board (2026-12-14).** The printed
+    Matchday board arrived with a chalkboard door, three papers (Tactics
+    board, Scoreboard, Ticket stub) and ten magnets. The door already matched.
+    The papers replaced the invented Team sheet/Programme/Pitch set in
+    `pack_catalog.spec`, with new RN textures in `NotePaper.tsx`
+    (`tactics_board`, `scoreboard`, `ticket_stub`) and palette tokens under
+    `colors.packPaper.matchday`. The magnets were redrawn to the board: royal
+    blue team shirt with a navy `12` panel, white pea whistle with a red
+    lanyard, red/white rolled scarf with fringes, blue foam finger `#1`,
+    cream/green match ticket (`MATCH DAY · KICK-OFF · 3:00 PM`, barcode),
+    black boot with a lime sole, gold trophy, red cap with a star patch, and a
+    `GO TEAM` pennant. No club crests or brand marks were used. Re-baked to
+    `dist/packs/football/v3` (`assets_version` 3) and uploaded to the local
+    `packs` bucket; re-bake with
+    `PACK_ASSETS_VERSION=3 npm run bake:packs -- --pack football`. Notes saved
+    with the old `team_sheet`/`programme`/`pitch` paper keys lost only their
+    texture; the paper colour and text remain.
+
+68. **Japanese stationery rebuilt from its design board (2026-12-14).** The
+    design board has a rice-paper door, four papers (Grid memo, Binsen letter,
+    Kraft, Seigaiha wave) and ten desk magnets. The pack now matches it:
+    `japanese_stationery` in `supabase/seed.sql` (local preview, `cute`
+    category, `assets_version` 1), ten original resin magnets in
+    `art/magnets/catalog.mjs` (washi tape, onigiri eraser, hanko stamp, ink
+    bottle, brush pen, origami crane, binder clip, scissors, pencil sharpener,
+    ring notebook) and four RN textures in `NotePaper.tsx`
+    (`grid`, `binsen`, `kraft`, `seigaiha`). The kraft fibres and seigaiha
+    scales are percentage-based so the pattern holds at swatch and note sizes.
+    The old `jp_torii` art stays in the catalog for the collection tile but is
+    not in the pack's `pack_art` rows, so the pack shows exactly 10 magnets.
+    Re-bake with `npm run bake:packs -- --pack japanese_stationery`; upload the
+    `dist/packs/japanese_stationery/v1` files to the `packs` bucket. Two shop
+    bugs surfaced while checking this pack: `pack_art.path` already starts with
+    `packs/`, so `packArtUrl` was producing `/public/packs/packs/...` (all
+    remote pack art 400'd — fixed by stripping the bucket prefix in
+    `src/lib/api.ts`), and the pack-contents thumbnails used the animated
+    `Magnet` wrapper instead of `MagnetArt`'s `static` mode. Both are fixed.
+    The collection bundle now includes the pack and says "All 9 packs".
+
+69. **Kitchen rebuilt from its design board (2026-12-14).** The board lists
+    four papers (Recipe card, Tea towel, Enamel rim, Lemon print) and exactly
+    14 magnets in this order: egg tray, fried egg, whisk, kettle, breakfast
+    basket, tomato sack, bread sack, toaster, jam jar, candied fruit, espresso,
+    milk carton, rolling pin, oven mitt. The mint enamel door already matched.
+    `pack_catalog.spec` now uses the four papers, and the pack drops the old
+    cracked egg, coffee and done tick. Egg tray, fried egg, kettle, breakfast
+    basket, tomato sack, bread sack, toaster, espresso and oven mitt were
+    redrawn; `kt_whisk`, `kt_jamjar` and `kt_rollingpin` are new. New RN
+    textures in `NotePaper.tsx` (`recipe_card`, `tea_towel`, `enamel_rim`,
+    `lemon_print`). Kettle and oven mitt were refined after review: the kettle
+    now has a chrome handle with the dark top grip, a chrome spout with a dark
+    opening and a chrome base; the mitt is a proper quilted mitten with a
+    separate thumb, cream cuff and small hanging loop. Re-baked to
+    `dist/packs/kitchen/v3` with
+    `PACK_ASSETS_VERSION=3 npm run bake:packs -- --pack kitchen` and uploaded
+    to the local `packs` bucket; `assets_version` is now 3.
+
+70. **Cute originals rebuilt from its design boards (2026-12-14).** The two
+    boards list four papers (Pink gingham, Heart dots, Cloud nine, Sparkle
+    dust) and 18 magnets: Mochi the cat, strawberry, satin bow, bunny plush,
+    squishy cat bread, heart sunglasses, sparkle mic, rainbow, butterfly clip,
+    LOVE bracelet, macaron, cherries, flower, cupcake, strawberry shake,
+    cookie, sleepy cloud, sparkles. The heart magnet is gone and `cu_macaron`
+    replaces it at sort 110; the separate `cu_bowholder` "Holds notes" tile is
+    gone too (the bow still comes from `spec.holder`). The flower is now a
+    white daisy, the cookie a bitten chocolate-chip cookie, the cloud has its
+    horn/tassel, and the sparkles are all gold. Paper work: `pink_gingham` is
+    a stronger 5×5 check, hearts and sparkles are sparser and larger, and
+    sparkle dust is lavender with a silver `colors.paperPattern.sparkle`.
+    The pastel bake looked washed out next to the boards, so the
+    `resin-bright` filter now lifts saturation twice (1.5 then 1.2) with a
+    gentler gamma and a tighter, weaker gloss, and the shared `cuPink`,
+    `cuPinkDeep`, `cuLav`, `cuMint` and `cuToast` gradients are deeper. Re-baked
+    to `dist/packs/cute/v4` with
+    `PACK_ASSETS_VERSION=4 npm run bake:packs -- --pack cute` and uploaded to
+    the local `packs` bucket; `assets_version` is now 4.

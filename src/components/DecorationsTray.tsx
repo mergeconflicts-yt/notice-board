@@ -6,6 +6,7 @@ import {
   BackHandler,
   Easing,
   FlatList,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -31,6 +32,7 @@ import {
   writeRecentDecorations,
 } from '../lib/recentDecorations';
 import { useSession } from '../store/session';
+import { prefetchPackArt } from '../lib/packAssets';
 import { MagnetArt } from './MagnetArt';
 import { PackArt } from '../types';
 
@@ -68,12 +70,25 @@ type TraySection = {
   items: PackArt[];
 };
 
+type TrayRow =
+  | { kind: 'header'; key: string; section: TraySection }
+  | {
+      kind: 'items';
+      key: string;
+      section: TraySection;
+      items: PackArt[];
+      last: boolean;
+    };
+
 const CELL_GAP = 10;
 const SHEET_PAD = 18;
 /** Target minimum cell width; the grid then shares the row evenly. */
 const CELL_MIN = 84;
 /** Floating magnet size while dragging out of the tray. */
 const DRAG_SIZE = 72;
+/** Fixed header row height, matching sectionHeadWrap + sectionHeadRow. */
+const HEADER_HEIGHT = 68;
+const SECTION_BOTTOM_PAD = 18;
 
 function packLabel(packId: string): string {
   return packId
@@ -85,10 +100,11 @@ function packLabel(packId: string): string {
  *  packs that are already on screen. */
 const TrayCell = memo(function TrayCell({
   art,
+  section,
   size,
   width,
   premium = false,
-  onPlace,
+  onItem,
   draggable = false,
   dragX,
   dragY,
@@ -96,23 +112,24 @@ const TrayCell = memo(function TrayCell({
   onDragEnd,
 }: {
   art: PackArt;
+  section: TraySection;
   size: number;
   width: number;
   premium?: boolean;
-  onPlace: (artId: string) => void;
+  onItem: (section: TraySection, artId: string) => void;
   draggable?: boolean;
   dragX: SharedValue<number>;
   dragY: SharedValue<number>;
   onDragStart: (artId: string, x: number, y: number) => void;
   onDragEnd: (artId: string, x: number, y: number) => void;
 }) {
-  const onPlaceRef = useRef(onPlace);
+  const onItemRef = useRef(onItem);
   useEffect(() => {
-    onPlaceRef.current = onPlace;
+    onItemRef.current = onItem;
   });
   const tapHandler = useCallback(() => {
-    onPlaceRef.current(art.artId);
-  }, [art.artId]);
+    onItemRef.current(section, art.artId);
+  }, [art.artId, section]);
 
   const pan = useMemo(() => {
     if (!draggable) return null;
@@ -133,50 +150,33 @@ const TrayCell = memo(function TrayCell({
       });
   }, [art.artId, draggable, dragX, dragY, onDragEnd, onDragStart]);
 
-  const tap = useMemo(
-    () =>
-      Gesture.Tap()
-        .maxDistance(24)
-        // Gesture callbacks run after render, never during it.
-        // eslint-disable-next-line react-hooks/refs
-        .onEnd((_event, success) => {
-          if (success) runOnJS(tapHandler)();
-        }),
-    [tapHandler],
+  const cell = (
+    <Pressable
+      onPress={tapHandler}
+      style={[styles.cell, { width }]}
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={
+        premium
+          ? `Preview ${art.label}`
+          : `Add ${art.label}. Long-press and drag to place it yourself`
+      }
+    >
+      {/* Thumbnails never lift, so render them without Reanimated: the board's
+          `Magnet` would mount two animated views + a shared value per cell. */}
+      <MagnetArt art={art} size={size} static />
+      {premium ? (
+        <View style={styles.cellStar}>
+          <MaterialCommunityIcons name="star" size={9} color={colors.ink} />
+        </View>
+      ) : null}
+      <Text numberOfLines={1} style={styles.cellLabel}>
+        {art.label}
+      </Text>
+    </Pressable>
   );
 
-  const gesture = useMemo(
-    () => (pan ? Gesture.Race(pan, tap) : tap),
-    [pan, tap],
-  );
-
-  return (
-    <GestureDetector gesture={gesture}>
-      <View
-        style={[styles.cell, { width }]}
-        accessible
-        accessibilityRole="button"
-        accessibilityLabel={
-          premium
-            ? `Preview ${art.label}`
-            : `Add ${art.label}. Long-press and drag to place it yourself`
-        }
-        onAccessibilityTap={() => onPlace(art.artId)}
-      >
-        {/* Thumbnails never lift, so render them without Reanimated: the board's
-            `Magnet` would mount two animated views + a shared value per cell. */}
-        <MagnetArt art={art} size={size} static />
-        {premium ? (
-          <View style={styles.cellStar}>
-            <MaterialCommunityIcons name="star" size={9} color={colors.ink} />
-          </View>
-        ) : null}
-        <Text numberOfLines={1} style={styles.cellLabel}>
-          {art.label}
-        </Text>
-      </View>
-    </GestureDetector>
-  );
+  return pan ? <GestureDetector gesture={pan}>{cell}</GestureDetector> : cell;
 });
 
 /** Decorations tray (M-9, §6.1 interaction model): tap a magnet to drop it on
@@ -375,21 +375,40 @@ export function DecorationsTray({
   const cellArt = Math.min(96, cellWidth - 16);
   const cellHeight = cellArt + 26;
 
-  // Fixed-height section layout for FlatList scrollToIndex.
-  const { sectionHeights, sectionOffsets } = useMemo(() => {
-    const heights = sections.map((section) => {
-      const rows = Math.ceil(section.items.length / columns);
-      return 92 + rows * cellHeight + Math.max(0, rows - 1) * CELL_GAP;
-    });
+  // Flatten sections into fixed-height header + grid-row items so FlatList
+  // virtualizes individual rows instead of mounting a whole pack at once.
+  const { rows, rowHeights, rowOffsets, headerIndex } = useMemo(() => {
+    const list: TrayRow[] = [];
+    const heights: number[] = [];
     const offsets: number[] = [];
-    heights.reduce((offset, height, index) => {
-      offsets[index] = offset;
-      return offset + height;
-    }, 0);
-    return { sectionHeights: heights, sectionOffsets: offsets };
+    const headers = new Map<string, number>();
+    let offset = 0;
+    sections.forEach((section) => {
+      headers.set(section.id, list.length);
+      list.push({ kind: 'header', key: `h:${section.id}`, section });
+      offsets.push(offset);
+      heights.push(HEADER_HEIGHT);
+      offset += HEADER_HEIGHT;
+      for (let start = 0; start < section.items.length; start += columns) {
+        const items = section.items.slice(start, start + columns);
+        const last = start + columns >= section.items.length;
+        const bottom = last ? SECTION_BOTTOM_PAD : CELL_GAP;
+        list.push({
+          kind: 'items',
+          key: `r:${section.id}:${start}`,
+          section,
+          items,
+          last,
+        });
+        offsets.push(offset);
+        heights.push(cellHeight + bottom);
+        offset += cellHeight + bottom;
+      }
+    });
+    return { rows: list, rowHeights: heights, rowOffsets: offsets, headerIndex: headers };
   }, [sections, columns, cellHeight]);
 
-  const listRef = useRef<FlatList<TraySection>>(null);
+  const listRef = useRef<FlatList<TrayRow>>(null);
   const stripRef = useRef<ScrollViewInstance | null>(null);
   const stripX = useRef(new Map<string, number>());
   const stripScrollX = useRef(0);
@@ -410,15 +429,25 @@ export function DecorationsTray({
     }
   }, [activeId, stripReady]);
 
+  // Warm the active pack and its neighbours before the rows enter the window.
+  useEffect(() => {
+    if (!visible || sections.length === 0) return;
+    const current = sections.findIndex((section) => section.id === activeId);
+    const start = Math.max(0, current < 0 ? 0 : current - 1);
+    prefetchPackArt(
+      sections.slice(start, start + 3).flatMap((section) => section.items),
+    );
+  }, [visible, activeId, sections]);
+
   const scrollToPack = useCallback(
     (packId: string) => {
       setSelectedId(packId);
-      const index = sections.findIndex((section) => section.id === packId);
-      if (index >= 0) {
+      const index = headerIndex.get(packId);
+      if (index !== undefined) {
         listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0 });
       }
     },
-    [sections],
+    [headerIndex],
   );
 
   const handleItem = useCallback(
@@ -440,55 +469,67 @@ export function DecorationsTray({
   const syncSelection = useCallback(
     (offsetY: number) => {
       let current = sections[0]?.id;
-      sections.forEach((section, index) => {
-        if (sectionOffsets[index] <= offsetY + 24) current = section.id;
-      });
+      for (const section of sections) {
+        const index = headerIndex.get(section.id);
+        if (index !== undefined && (rowOffsets[index] ?? 0) <= offsetY + 24) {
+          current = section.id;
+        }
+      }
       if (current && current !== selectedId) setSelectedId(current);
     },
-    [sections, sectionOffsets, selectedId],
+    [sections, headerIndex, rowOffsets, selectedId],
   );
 
-  const renderSection = useCallback(
-    ({ item: section }: { item: TraySection }) => {
+  const renderRow = useCallback(
+    ({ item }: { item: TrayRow }) => {
+      const { section } = item;
       const premium = !section.recent && !section.owned;
-      const sub = section.recent
-        ? 'Tap to add · long-press and drag to place'
-        : premium
-          ? 'Tap a magnet to preview it on your fridge'
-          : 'Tap to add · long-press and drag to place';
-      return (
-        <View style={styles.sectionBlock}>
-          <View style={styles.sectionHeadRow}>
-            <View style={styles.sectionHeadCopy}>
-              <Text style={styles.sectionTitle} numberOfLines={1}>
-                {section.name}
-              </Text>
-              <Text style={styles.sectionSub} numberOfLines={2}>
-                {sub}
-              </Text>
-            </View>
-            {premium ? (
-              <Pressable
-                onPress={() => onOpenPack(section.id)}
-                style={styles.getBtn}
-                accessibilityRole="button"
-                accessibilityLabel={`See ${section.name} pack details`}
-              >
-                <Text style={styles.getText}>
-                  Get for {section.priceLabel ?? 'pack'}
+      if (item.kind === 'header') {
+        const sub = section.recent
+          ? 'Tap to add · long-press and drag to place'
+          : premium
+            ? 'Tap a magnet to preview it on your fridge'
+            : 'Tap to add · long-press and drag to place';
+        return (
+          <View style={styles.sectionHeadWrap}>
+            <View style={styles.sectionHeadRow}>
+              <View style={styles.sectionHeadCopy}>
+                <Text style={styles.sectionTitle} numberOfLines={1}>
+                  {section.name}
                 </Text>
-              </Pressable>
-            ) : null}
+                <Text style={styles.sectionSub} numberOfLines={2}>
+                  {sub}
+                </Text>
+              </View>
+              {premium ? (
+                <Pressable
+                  onPress={() => onOpenPack(section.id)}
+                  style={styles.getBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={`See ${section.name} pack details`}
+                >
+                  <Text style={styles.getText}>
+                    Get for {section.priceLabel ?? 'pack'}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
           </View>
-          <View style={styles.itemGrid}>
-            {section.items.map((item) => (
+        );
+      }
+      const bottom = item.last ? SECTION_BOTTOM_PAD : CELL_GAP;
+      return (
+        <View style={{ height: cellHeight + bottom, paddingBottom: bottom }}>
+          <View style={styles.itemRow}>
+            {item.items.map((art) => (
               <TrayCell
-                key={item.artId}
-                art={item}
+                key={art.artId}
+                art={art}
+                section={section}
                 size={cellArt}
                 width={cellWidth}
                 premium={premium}
-                onPlace={(artId) => handleItem(section, artId)}
+                onItem={handleItem}
                 draggable={!premium}
                 dragX={dragX}
                 dragY={dragY}
@@ -503,6 +544,7 @@ export function DecorationsTray({
     [
       beginDrag,
       cellArt,
+      cellHeight,
       cellWidth,
       dragX,
       dragY,
@@ -514,11 +556,11 @@ export function DecorationsTray({
 
   const getItemLayout = useCallback(
     (_: unknown, index: number) => ({
-      length: sectionHeights[index] ?? 0,
-      offset: sectionOffsets[index] ?? 0,
+      length: rowHeights[index] ?? 0,
+      offset: rowOffsets[index] ?? 0,
       index,
     }),
-    [sectionHeights, sectionOffsets],
+    [rowHeights, rowOffsets],
   );
 
   // Render the sheet in the screen's own hierarchy rather than in a native
@@ -685,14 +727,11 @@ export function DecorationsTray({
         {sections.length > 0 ? (
           <FlatList
             ref={listRef}
-            data={sections}
-            keyExtractor={(section) => section.id}
-            renderItem={renderSection}
+            data={rows}
+            keyExtractor={(row) => row.key}
+            renderItem={renderRow}
             getItemLayout={getItemLayout}
-            initialScrollIndex={Math.max(
-              0,
-              sections.findIndex((section) => section.id === selectedId),
-            )}
+            initialScrollIndex={Math.max(0, headerIndex.get(activeId ?? '') ?? 0)}
             onMomentumScrollEnd={(event) =>
               syncSelection(event.nativeEvent.contentOffset.y)
             }
@@ -701,7 +740,7 @@ export function DecorationsTray({
             }
             onScrollToIndexFailed={(info) => {
               listRef.current?.scrollToOffset({
-                offset: sectionOffsets[info.index] ?? 0,
+                offset: rowOffsets[info.index] ?? 0,
                 animated: true,
               });
             }}
@@ -709,10 +748,11 @@ export function DecorationsTray({
             style={styles.sectionList}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.listContent}
-            initialNumToRender={2}
-            maxToRenderPerBatch={2}
-            windowSize={4}
-            removeClippedSubviews
+            initialNumToRender={8}
+            maxToRenderPerBatch={8}
+            updateCellsBatchingPeriod={32}
+            windowSize={7}
+            removeClippedSubviews={Platform.OS === 'android'}
           />
         ) : (
           <View style={styles.emptyWrap}>
@@ -994,8 +1034,14 @@ const styles = StyleSheet.create({
   },
   getText: { fontFamily: fonts.ui.extraBold, fontSize: 13, color: colors.ink },
   sectionList: { flex: 1, marginTop: 2 },
-  sectionBlock: { paddingTop: 6, paddingBottom: 18 },
-  sectionHeadRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sectionHeadWrap: { paddingTop: 6, paddingBottom: 10 },
+  sectionHeadRow: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  itemRow: { flexDirection: 'row', gap: CELL_GAP },
   sectionHeadCopy: { flex: 1, minWidth: 0 },
   sectionTitle: {
     fontFamily: fonts.ui.extraBold,

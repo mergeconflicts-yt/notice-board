@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -24,8 +24,8 @@ type Props = {
   disabled: boolean;
   buying: boolean;
   width: number;
-  onOpen: () => void;
-  onAction: () => void;
+  onOpen: (pack: ShopPack) => void;
+  onAction: (pack: ShopPack) => void;
 };
 
 function Shimmer({ text }: { text: string }) {
@@ -52,7 +52,7 @@ function badgeFor(pack: ShopPack, pricing: PackPricing, state: ShopCardState): s
   return endDateBadge(pack.availableUntil);
 }
 
-export function ShopPackCard({
+export const ShopPackCard = memo(function ShopPackCard({
   pack,
   state,
   pricing,
@@ -82,7 +82,7 @@ export function ShopPackCard({
 
   return (
     <Pressable
-      onPress={onOpen}
+      onPress={() => onOpen(pack)}
       style={({ pressed }) => [styles.card, { width }, pressed && styles.cardPressed]}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -127,7 +127,7 @@ export function ShopPackCard({
         </Text>
 
         <Pressable
-          onPress={onAction}
+          onPress={() => onAction(pack)}
           disabled={actionDisabled}
           hitSlop={8}
           style={({ pressed }) => [
@@ -176,7 +176,7 @@ export function ShopPackCard({
       </View>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {

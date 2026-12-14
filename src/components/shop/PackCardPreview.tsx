@@ -86,6 +86,7 @@ export function PackCardPreview({ pack, width, height }: Props) {
                 <NotePaper
                   item={item}
                   compact
+                  liteTexture
                   maxEntries={3}
                   entries={kind === 'list' ? SAMPLE_ENTRIES : []}
                   photoUrl={kind === 'photo' ? SAMPLE_PHOTO_URI : null}

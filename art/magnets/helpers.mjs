@@ -12,14 +12,15 @@ export function khi(cx, cy, rx, ry, opacity = 0.62, rotate = -28) {
 }
 
 /** Five-point star. */
-export function star5(cx = 20, cy = 20, outer = 16, inner = 7, fill = 'url(#scGoldRadial)') {
+export function star5(cx = 20, cy = 20, outer = 16, inner = 7, fill = 'url(#scGoldRadial)', stroked = true) {
   const pts = [];
   for (let i = 0; i < 10; i += 1) {
     const angle = (-Math.PI / 2) + (i * Math.PI) / 5;
     const radius = i % 2 === 0 ? outer : inner;
     pts.push(`${(cx + Math.cos(angle) * radius).toFixed(2)},${(cy + Math.sin(angle) * radius).toFixed(2)}`);
   }
-  return `<path ${soft(`d="M${pts.join(' L')} Z"`)} fill="${fill}"/>`;
+  const d = `d="M${pts.join(' L')} Z"`;
+  return `<path ${stroked ? soft(d) : d} fill="${fill}"/>`;
 }
 
 /** Burst / rosette polygon. */
@@ -89,6 +90,46 @@ export function pentagon(cx = 20, cy = 20, r = 5, rotate = -90, fill = 'url(#scN
     pts.push(`${(cx + Math.cos(angle) * r).toFixed(2)},${(cy + Math.sin(angle) * r).toFixed(2)}`);
   }
   return `<path ${soft(`d="M${pts.join(' L')} Z"`)} fill="${fill}"/>`;
+}
+
+/**
+ * Straight ribbon strap between two centre points, built from `bands`:
+ * [fraction of width, fill] pairs measured across the strap from the left-hand
+ * edge (looking along it from start to end). The soft edge and a fold shadow
+ * at the top end are included.
+ */
+export function strap(x1, y1, x2, y2, halfWidth, bands, fold = true) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy);
+  const ux = dx / len;
+  const uy = dy / len;
+  const px = -uy;
+  const py = ux;
+  const at = (t, o) => [x1 + ux * len * t + px * o, y1 + uy * len * t + py * o];
+  const quad = (t0, t1, o0, o1) => {
+    const a = at(t0, o0);
+    const b = at(t1, o0);
+    const c = at(t1, o1);
+    const d = at(t0, o1);
+    const f = (p) => `${p[0].toFixed(2)} ${p[1].toFixed(2)}`;
+    return `M${f(a)} L${f(b)} L${f(c)} L${f(d)} Z`;
+  };
+
+  const outline = quad(0, 1, -halfWidth, halfWidth);
+  let o = -halfWidth;
+  const parts = bands.map(([frac, fill]) => {
+    const o0 = o;
+    o += frac * halfWidth * 2;
+    return `<path d="${quad(0, 1, o0, o)}" fill="${fill}"/>`;
+  });
+
+  return `
+    ${parts.join('\n    ')}
+    <path d="${outline}" fill="url(#scSheen)" opacity=".45"/>
+    ${fold ? `<path d="${quad(0.84, 1, -halfWidth, halfWidth)}" fill="rgba(18,28,50,.24)"/>` : ''}
+    <path ${soft(`d="${outline}"`)} fill="none"/>
+  `;
 }
 
 /** Two steam curves. */

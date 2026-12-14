@@ -807,7 +807,11 @@ export async function setBoardPlainDoor(
 
 /** Public URL for a pack-art Storage path (the `packs` bucket is public). */
 export function packArtUrl(path: string): string {
-  return supabase.storage.from('packs').getPublicUrl(path).data.publicUrl;
+  // pack_art.path already names the bucket (`packs/<pack>/v<n>/...`), but
+  // getPublicUrl adds the bucket itself — strip it so the CDN path isn't
+  // doubled into /public/packs/packs/...
+  const objectPath = path.replace(/^\/?packs\//, '');
+  return supabase.storage.from('packs').getPublicUrl(objectPath).data.publicUrl;
 }
 
 // ---------------------------------------------------------------------------
