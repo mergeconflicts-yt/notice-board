@@ -33,6 +33,7 @@ import {
   type StorePrice,
 } from '../../lib/purchases';
 import { SHOP_RENDERER, deviceRegion, isFreePack } from '../../lib/shop';
+import { invalidateTrayOwnership } from '../../lib/trayCache';
 import { cachedPhotoUri } from '../../lib/photoCache';
 import { PackPreview } from '../../components/shop/PackPreview';
 import { PackContents } from '../../components/shop/PackContents';
@@ -221,6 +222,7 @@ export default function PackDetailScreen() {
       const result = await purchaseProduct(productId);
       if (result === 'cancelled') return;
       showToast(`${pack.name} is yours`);
+      invalidateTrayOwnership(board?.id);
       setReloadKey((key) => key + 1);
     } catch (e) {
       showToast(storeError(e));

@@ -71,10 +71,22 @@ export function artImageUrls(art: ArtImageRef, includeShadow = true): string[] {
   return urls;
 }
 
+const prefetchedUrls = new Set<string>();
+
 /** Warm the in-memory + disk image cache before a virtualized list scrolls
- *  onto these items, so remounts don't block a frame fetching/decoding. */
+ *  onto these items, so remounts don't block a frame fetching/decoding.
+ *  URLs are requested at most once per session (failed requests are retried). */
 export function prefetchPackArt(art: ArtImageRef[], includeShadow = true): void {
-  const urls = [...new Set(art.flatMap((item) => artImageUrls(item, includeShadow)))];
+  const urls = [
+    ...new Set(art.flatMap((item) => artImageUrls(item, includeShadow))),
+  ].filter((url) => !prefetchedUrls.has(url));
   if (urls.length === 0) return;
-  void Image.prefetch(urls, 'memory-disk').catch(() => undefined);
+  urls.forEach((url) => prefetchedUrls.add(url));
+  void Image.prefetch(urls, 'memory-disk')
+    .then((ok) => {
+      if (!ok) urls.forEach((url) => prefetchedUrls.delete(url));
+    })
+    .catch(() => {
+      urls.forEach((url) => prefetchedUrls.delete(url));
+    });
 }

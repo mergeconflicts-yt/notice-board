@@ -20,6 +20,7 @@ import { useSession } from '../../store/session';
 import { useToast } from '../../store/toast';
 import { useMyBoards } from '../../hooks/useBoards';
 import { prefetchPackArt } from '../../lib/packAssets';
+import { invalidateTrayOwnership } from '../../lib/trayCache';
 import { recallBoard } from '../../lib/lastBoard';
 import { canUseStore } from '../../lib/purchaseGate';
 import { boardCanUse, friendlyMessage, getPacks, getShop } from '../../lib/api';
@@ -397,14 +398,16 @@ export default function ShopScreen() {
         const result = await purchaseProduct(productId);
         if (result === 'cancelled') return;
         showToast(`${pack.name} is yours`);
-        void waitForEntitlements([pack.id]);
+        void waitForEntitlements([pack.id])
+          .finally(() => invalidateTrayOwnership(selectedBoard?.id))
+          .catch(() => undefined);
       } catch (e) {
         showToast(storeError(e));
       } finally {
         setBusyPack(null);
       }
     },
-    [user, storeConfigured, offline, showToast, waitForEntitlements],
+    [user, storeConfigured, offline, showToast, waitForEntitlements, selectedBoard?.id],
   );
 
   const buyBundle = async () => {
@@ -425,7 +428,9 @@ export default function ShopScreen() {
       const result = await purchaseProduct(productId);
       if (result === 'cancelled') return;
       showToast(`${featured.name} is yours`);
-      void waitForEntitlements(bundleItems.map((item) => item.id));
+      void waitForEntitlements(bundleItems.map((item) => item.id))
+        .finally(() => invalidateTrayOwnership(selectedBoard?.id))
+        .catch(() => undefined);
     } catch (e) {
       showToast(storeError(e));
     } finally {
@@ -441,6 +446,7 @@ export default function ShopScreen() {
       if (!storeConfigured) throw new Error('store_unavailable');
       await restorePurchases();
       await refreshOwnership();
+      invalidateTrayOwnership(selectedBoard?.id);
       showToast('Purchases restored');
     } catch (e) {
       showToast(storeError(e));

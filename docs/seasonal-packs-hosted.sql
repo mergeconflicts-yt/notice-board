@@ -5,8 +5,9 @@
 -- Run this once against the hosted project after the art is uploaded:
 --
 --   1. Upload the baked art to the public `packs` bucket:
---        packs/lunar_new_year/v1/<art>@1x.webp, @2x, @3x and `_shadow` siblings
---      (`npm run bake:packs -- --pack lunar_new_year` writes dist/packs).
+--        packs/lunar_new_year/v2/<art>@1x.webp, @2x, @3x and `_shadow` siblings
+--      (`PACK_ASSETS_VERSION=2 npm run bake:packs -- --pack lunar_new_year`
+--      writes dist/packs). v2 redraws the magnets so each one reads at 56 pt.
 --   2. Create the store product `com.fridgeboard.lunar_new_year` in
 --      RevenueCat / App Store Connect ($0.99, same tier as Christmas).
 --   3. Run this file in the Supabase SQL editor (or `psql "$DATABASE_URL"`).
@@ -93,7 +94,7 @@ values (
   'Seasonal',
   false,
   1,
-  1
+  2
 )
 on conflict (id) do update set
   kind = excluded.kind,
@@ -114,14 +115,14 @@ on conflict (id) do update set
 
 insert into public.pack_art (art_id, pack_id, kind, label, path, status, sort, type, w, h)
 values
-  ('ln_envelope', 'lunar_new_year', 'magnet', 'Red envelope', 'packs/lunar_new_year/v1/ln_envelope@3x.webp', 'live', 10, 'object', 64, 64),
-  ('ln_lion', 'lunar_new_year', 'magnet', 'Lion dance head', 'packs/lunar_new_year/v1/ln_lion@3x.webp', 'live', 20, 'object', 64, 64),
-  ('ln_oranges', 'lunar_new_year', 'magnet', 'Mandarin oranges', 'packs/lunar_new_year/v1/ln_oranges@3x.webp', 'live', 30, 'object', 64, 64),
-  ('ln_firecrackers', 'lunar_new_year', 'magnet', 'Firecrackers', 'packs/lunar_new_year/v1/ln_firecrackers@3x.webp', 'live', 40, 'object', 64, 64),
-  ('ln_dumplings', 'lunar_new_year', 'magnet', 'Dumplings', 'packs/lunar_new_year/v1/ln_dumplings@3x.webp', 'live', 50, 'object', 64, 64),
-  ('ln_fu', 'lunar_new_year', 'magnet', 'Fu charm', 'packs/lunar_new_year/v1/ln_fu@3x.webp', 'live', 60, 'badge', 64, 64),
-  ('ln_ingot', 'lunar_new_year', 'magnet', 'Gold ingot', 'packs/lunar_new_year/v1/ln_ingot@3x.webp', 'live', 70, 'object', 64, 64),
-  ('ln_goat', 'lunar_new_year', 'magnet', 'Lucky goat', 'packs/lunar_new_year/v1/ln_goat@3x.webp', 'live', 80, 'object', 64, 64)
+  ('ln_envelope', 'lunar_new_year', 'magnet', 'Red envelope', 'packs/lunar_new_year/v2/ln_envelope@3x.webp', 'live', 10, 'object', 64, 64),
+  ('ln_lion', 'lunar_new_year', 'magnet', 'Lion dance head', 'packs/lunar_new_year/v2/ln_lion@3x.webp', 'live', 20, 'object', 64, 64),
+  ('ln_oranges', 'lunar_new_year', 'magnet', 'Mandarin oranges', 'packs/lunar_new_year/v2/ln_oranges@3x.webp', 'live', 30, 'object', 64, 64),
+  ('ln_firecrackers', 'lunar_new_year', 'magnet', 'Firecrackers', 'packs/lunar_new_year/v2/ln_firecrackers@3x.webp', 'live', 40, 'object', 64, 64),
+  ('ln_dumplings', 'lunar_new_year', 'magnet', 'Dumplings', 'packs/lunar_new_year/v2/ln_dumplings@3x.webp', 'live', 50, 'object', 64, 64),
+  ('ln_fu', 'lunar_new_year', 'magnet', 'Fu charm', 'packs/lunar_new_year/v2/ln_fu@3x.webp', 'live', 60, 'badge', 64, 64),
+  ('ln_ingot', 'lunar_new_year', 'magnet', 'Gold ingot', 'packs/lunar_new_year/v2/ln_ingot@3x.webp', 'live', 70, 'object', 64, 64),
+  ('ln_goat', 'lunar_new_year', 'magnet', 'Lucky goat', 'packs/lunar_new_year/v2/ln_goat@3x.webp', 'live', 80, 'object', 64, 64)
 on conflict (art_id) do update set
   pack_id = excluded.pack_id,
   kind = excluded.kind,

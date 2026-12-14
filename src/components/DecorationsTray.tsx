@@ -25,7 +25,6 @@ import Reanimated, {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, fonts } from '../theme';
-import { boardCanUse, getPacks } from '../lib/api';
 import {
   readRecentDecorations,
   RECENT_LIMIT,
@@ -33,6 +32,14 @@ import {
 } from '../lib/recentDecorations';
 import { useSession } from '../store/session';
 import { prefetchPackArt } from '../lib/packAssets';
+import {
+  getCachedTrayOwnership,
+  getCachedTrayPacks,
+  loadTrayOwnership,
+  loadTrayPacks,
+  readStoredTrayOwnership,
+  type TrayPack as TrayPackMeta,
+} from '../lib/trayCache';
 import { MagnetArt } from './MagnetArt';
 import { PackArt } from '../types';
 
@@ -52,13 +59,10 @@ type Props = {
   onPreview: (artId: string, packId: string) => void;
 };
 
-type TrayPack = {
-  id: string;
-  name: string;
-  priceLabel: string | null;
-  availableUntil: string | null;
-  owned: boolean;
-};
+type TrayPack = Pick<
+  TrayPackMeta,
+  'id' | 'name' | 'priceLabel' | 'availableUntil'
+> & { owned: boolean };
 
 type TraySection = {
   id: string;
@@ -212,42 +216,59 @@ export function DecorationsTray({
   useEffect(() => {
     if (!visible) return;
     let alive = true;
+
+    const withOwned = (
+      list: TrayPackMeta[],
+      owned: Record<string, boolean> | null | undefined,
+    ) =>
+      list.map((pack) => ({
+        id: pack.id,
+        name: pack.name,
+        priceLabel: pack.priceLabel,
+        availableUntil: pack.availableUntil,
+        owned: pack.id === 'starter' || owned?.[pack.id] === true,
+      }));
+
+    const packsFromArt = (owned: Record<string, boolean> | null | undefined) => {
+      const ids = [...new Set(art.map((item) => item.packId))];
+      return ids.map((id) => ({
+        id,
+        name: packLabel(id),
+        priceLabel: null,
+        availableUntil: null,
+        owned: id === 'starter' || owned?.[id] === true,
+      }));
+    };
+
+    // Paint from memory immediately; never make the sheet wait on the
+    // entitlement RPCs before it can show the packs.
+    const cachedPacks = getCachedTrayPacks();
+    const cachedOwned = getCachedTrayOwnership(boardId);
+
     void (async () => {
+      if (cachedPacks) setPacks(withOwned(cachedPacks, cachedOwned));
+      else if (art.length > 0) setPacks(packsFromArt(cachedOwned));
+
+      const storedOwned = cachedOwned ?? (await readStoredTrayOwnership(boardId));
+      if (!alive) return;
+      if (!cachedPacks && art.length > 0) setPacks(packsFromArt(storedOwned));
+
       try {
-        const list = (await getPacks()).filter((pack) => pack.kind !== 'bundle');
-        const usable = await Promise.all(
-          list.map((pack) =>
-            pack.id === 'starter'
-              ? Promise.resolve(true)
-              : boardCanUse(boardId, pack.id).catch(() => false),
-          ),
+        const list = await loadTrayPacks();
+        if (!alive) return;
+        const known = getCachedTrayOwnership(boardId) ?? storedOwned;
+        setPacks(withOwned(list, known));
+
+        // Refresh locks in the background; the rows are already on screen.
+        const usable = await loadTrayOwnership(
+          boardId,
+          list.map((pack) => pack.id),
         );
-        if (alive) {
-          setPacks(
-            list.map((pack, index) => ({
-              id: pack.id,
-              name: pack.name,
-              priceLabel: pack.priceLabel,
-              availableUntil: pack.availableUntil,
-              owned: usable[index] === true,
-            })),
-          );
-        }
+        if (alive) setPacks(withOwned(list, usable));
       } catch {
         // Offline: still show the packs represented by the loaded art, with
         // unknown paid packs marked premium.
-        if (alive) {
-          const ids = [...new Set(art.map((item) => item.packId))];
-          setPacks(
-            ids.map((id) => ({
-              id,
-              name: packLabel(id),
-              priceLabel: null,
-              availableUntil: null,
-              owned: id === 'starter',
-            })),
-          );
-        }
+        if (alive) setPacks(packsFromArt(storedOwned));
       }
     })();
     void readRecentDecorations(useSession.getState().user?.id ?? null).then((ids) => {
@@ -429,25 +450,28 @@ export function DecorationsTray({
     }
   }, [activeId, stripReady]);
 
-  // Warm the active pack and its neighbours before the rows enter the window.
+  // Warm the active pack and the next few sections before their rows enter the
+  // window, so a fast scroll never waits on a thumbnail download.
   useEffect(() => {
     if (!visible || sections.length === 0) return;
     const current = sections.findIndex((section) => section.id === activeId);
     const start = Math.max(0, current < 0 ? 0 : current - 1);
     prefetchPackArt(
-      sections.slice(start, start + 3).flatMap((section) => section.items),
+      sections.slice(start, start + 5).flatMap((section) => section.items),
     );
   }, [visible, activeId, sections]);
 
   const scrollToPack = useCallback(
     (packId: string) => {
       setSelectedId(packId);
+      const section = sections.find((item) => item.id === packId);
+      if (section) prefetchPackArt(section.items);
       const index = headerIndex.get(packId);
       if (index !== undefined) {
         listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0 });
       }
     },
-    [headerIndex],
+    [headerIndex, sections],
   );
 
   const handleItem = useCallback(
@@ -465,6 +489,17 @@ export function DecorationsTray({
     const items = itemsByPack.get(packId) ?? [];
     return items.find((item) => item.kind === 'magnet') ?? items[0];
   };
+
+  // The horizontal pack strip renders every pack icon at once.
+  useEffect(() => {
+    if (!visible || packs.length === 0) return;
+    const icons = packs.flatMap((pack) => {
+      const items = itemsByPack.get(pack.id) ?? [];
+      const icon = items.find((item) => item.kind === 'magnet') ?? items[0];
+      return icon ? [icon] : [];
+    });
+    prefetchPackArt(icons);
+  }, [visible, packs, itemsByPack]);
 
   const syncSelection = useCallback(
     (offsetY: number) => {

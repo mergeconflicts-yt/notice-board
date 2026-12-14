@@ -759,7 +759,7 @@ values (
   'Seasonal',
   false,
   1,
-  1
+  2
 )
 on conflict (id) do update set
   kind = excluded.kind,
@@ -903,14 +903,14 @@ values
   ('ny_noisemaker', 'new_year', 'magnet', 'Party blower', 'packs/new_year/v1/ny_noisemaker@3x.webp', 'live', 50, 'object'),
   ('ny_newyear', 'new_year', 'magnet', 'New Year', 'packs/new_year/v1/ny_newyear@3x.webp', 'live', 60, 'badge'),
   ('ny_happynewyear', 'new_year', 'magnet', 'Happy New Year', 'packs/new_year/v1/ny_happynewyear@3x.webp', 'live', 70, 'word'),
-  ('ln_envelope', 'lunar_new_year', 'magnet', 'Red envelope', 'packs/lunar_new_year/v1/ln_envelope@3x.webp', 'live', 10, 'object'),
-  ('ln_lion', 'lunar_new_year', 'magnet', 'Lion dance head', 'packs/lunar_new_year/v1/ln_lion@3x.webp', 'live', 20, 'object'),
-  ('ln_oranges', 'lunar_new_year', 'magnet', 'Mandarin oranges', 'packs/lunar_new_year/v1/ln_oranges@3x.webp', 'live', 30, 'object'),
-  ('ln_firecrackers', 'lunar_new_year', 'magnet', 'Firecrackers', 'packs/lunar_new_year/v1/ln_firecrackers@3x.webp', 'live', 40, 'object'),
-  ('ln_dumplings', 'lunar_new_year', 'magnet', 'Dumplings', 'packs/lunar_new_year/v1/ln_dumplings@3x.webp', 'live', 50, 'object'),
-  ('ln_fu', 'lunar_new_year', 'magnet', 'Fu charm', 'packs/lunar_new_year/v1/ln_fu@3x.webp', 'live', 60, 'badge'),
-  ('ln_ingot', 'lunar_new_year', 'magnet', 'Gold ingot', 'packs/lunar_new_year/v1/ln_ingot@3x.webp', 'live', 70, 'object'),
-  ('ln_goat', 'lunar_new_year', 'magnet', 'Lucky goat', 'packs/lunar_new_year/v1/ln_goat@3x.webp', 'live', 80, 'object'),
+  ('ln_envelope', 'lunar_new_year', 'magnet', 'Red envelope', 'packs/lunar_new_year/v2/ln_envelope@3x.webp', 'live', 10, 'object'),
+  ('ln_lion', 'lunar_new_year', 'magnet', 'Lion dance head', 'packs/lunar_new_year/v2/ln_lion@3x.webp', 'live', 20, 'object'),
+  ('ln_oranges', 'lunar_new_year', 'magnet', 'Mandarin oranges', 'packs/lunar_new_year/v2/ln_oranges@3x.webp', 'live', 30, 'object'),
+  ('ln_firecrackers', 'lunar_new_year', 'magnet', 'Firecrackers', 'packs/lunar_new_year/v2/ln_firecrackers@3x.webp', 'live', 40, 'object'),
+  ('ln_dumplings', 'lunar_new_year', 'magnet', 'Dumplings', 'packs/lunar_new_year/v2/ln_dumplings@3x.webp', 'live', 50, 'object'),
+  ('ln_fu', 'lunar_new_year', 'magnet', 'Fu charm', 'packs/lunar_new_year/v2/ln_fu@3x.webp', 'live', 60, 'badge'),
+  ('ln_ingot', 'lunar_new_year', 'magnet', 'Gold ingot', 'packs/lunar_new_year/v2/ln_ingot@3x.webp', 'live', 70, 'object'),
+  ('ln_goat', 'lunar_new_year', 'magnet', 'Lucky goat', 'packs/lunar_new_year/v2/ln_goat@3x.webp', 'live', 80, 'object'),
   ('fb_ball', 'football', 'magnet', 'Football', 'packs/football/v3/fb_ball@3x.webp', 'live', 10, 'object'),
   ('fb_jersey', 'football', 'magnet', 'Team shirt', 'packs/football/v3/fb_jersey@3x.webp', 'live', 20, 'object'),
   ('fb_whistle', 'football', 'magnet', 'Whistle', 'packs/football/v3/fb_whistle@3x.webp', 'live', 30, 'object'),

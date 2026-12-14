@@ -2006,16 +2006,22 @@ const MAGNETS_ART = [
     type: 'object',
     style: 'resin',
     svg: `
-      <rect ${soft('x="9.8" y="4.4" width="20.4" height="30.4" rx="2.6"')} fill="url(#lnRed)"/>
-      <path ${soft('d="M9.8 6.6 C9.8 5.4 10.8 4.4 12 4.4 H28 C29.2 4.4 30.2 5.4 30.2 6.6 V13.4 C26.8 16.6 23.4 18 20 18 C16.6 18 13.2 16.6 9.8 13.4 Z"')} fill="#A61E18"/>
-      <path d="M9.8 13.4 C13.2 16.6 16.6 18 20 18 C23.4 18 26.8 16.6 30.2 13.4" fill="none" stroke="#7A1310" stroke-width=".8" opacity=".7"/>
-      <path d="M9.8 27.6 L20 33.4 L30.2 27.6" fill="none" stroke="#8E1712" stroke-width=".8" opacity=".35"/>
-      <rect ${soft('x="9.8" y="26.2" width="20.4" height="8.6" rx="1.6"')} fill="url(#lnGold)"/>
-      <circle ${soft('cx="20" cy="19.8" r="5.2"')} fill="url(#lnGold)"/>
-      <rect x="18.4" y="18.2" width="3.2" height="3.2" rx=".4" fill="#A61E18" transform="rotate(45 20 19.8)"/>
-      <path d="M12.2 29.2 H27.8" stroke="#FFF6CC" stroke-width=".8" opacity=".5" stroke-linecap="round"/>
-      ${khi(12.8, 7.8, 2.2, 1.2, 0.45)}
-      ${khi(13.6, 15.6, 1.2, .8, 0.35)}
+      <g transform="rotate(-16 14 20)">
+        <rect ${soft('x="4.6" y="5.6" width="18.4" height="27.4" rx="2.4"')} fill="#931812"/>
+        <path ${soft('d="M4.6 8.4 C7.8 11 10.6 12 13.8 12 C17 12 19.8 11 23 8.4 V5.6 H4.6 Z"')} fill="#6E110D"/>
+        <rect x="4.6" y="27.2" width="18.4" height="5.8" rx="1.8" fill="url(#lnGold)" opacity=".85"/>
+      </g>
+      <g transform="rotate(7 26 24)">
+        <rect ${soft('x="15.4" y="4.6" width="21" height="29.4" rx="2.8"')} fill="url(#lnRed)"/>
+        <path ${soft('d="M15.4 9.4 C18.6 12.4 21.8 13.6 25.9 13.6 C30 13.6 33.2 12.4 36.4 9.4 V4.6 H15.4 Z"')} fill="#B5221B"/>
+        <path d="M15.4 9.4 C18.6 12.4 21.8 13.6 25.9 13.6 C30 13.6 33.2 12.4 36.4 9.4" fill="none" stroke="#7A1310" stroke-width=".8" opacity=".7"/>
+        <rect ${soft('x="15.4" y="26.8" width="21" height="7.2" rx="1.8"')} fill="url(#lnGold)"/>
+        <path d="M17.4 29 H34.4" stroke="#FFF6CC" stroke-width=".8" opacity=".55" stroke-linecap="round"/>
+        <circle ${soft('cx="25.9" cy="19.4" r="5.2"')} fill="url(#lnGold)"/>
+        <circle cx="25.9" cy="19.4" r="3.2" fill="none" stroke="#9C6E18" stroke-width=".7" opacity=".55"/>
+        <rect x="24.1" y="17.6" width="3.6" height="3.6" rx=".5" fill="#A61E18" transform="rotate(45 25.9 19.4)"/>
+        ${khi(20.6, 7.6, 3.4, 1.2, 0.5)}
+      </g>
     `,
   },
   {
@@ -2025,23 +2031,29 @@ const MAGNETS_ART = [
     type: 'object',
     style: 'resin',
     svg: `
-      ${burst(20, 20.4, 14, 17.8, 13.2, 'url(#lnJade)')}
-      <circle ${soft('cx="20" cy="20.4" r="11.8"')} fill="url(#lnRed)"/>
-      <path ${soft('d="M20 7.8 L24.6 13.4 H15.4 Z"')} fill="url(#lnGold)"/>
-      <ellipse ${soft('cx="15.2" cy="19.2" rx="3.7" ry="4.5"')} fill="#FFFDF6"/>
-      <ellipse ${soft('cx="24.8" cy="19.2" rx="3.7" ry="4.5"')} fill="#FFFDF6"/>
-      <circle cx="15.4" cy="19.8" r="1.9" fill="#2B1B12"/>
-      <circle cx="24.6" cy="19.8" r="1.9" fill="#2B1B12"/>
-      <circle cx="14.8" cy="19.1" r=".7" fill="#fff"/>
-      <circle cx="24" cy="19.1" r=".7" fill="#fff"/>
-      <ellipse ${soft('cx="20" cy="26.6" rx="5.9" ry="4.1"')} fill="url(#lnCream)"/>
-      <path ${soft('d="M17.2 24.4 H22.8 L20 27.8 Z"')} fill="url(#lnGold)"/>
-      <path d="M20 27.8 V29.6" stroke="#8E2A22" stroke-width=".9" stroke-linecap="round"/>
-      <rect x="17.2" y="29.8" width="2.4" height="1.8" rx=".4" fill="#FFFDF6"/>
-      <rect x="20.4" y="29.8" width="2.4" height="1.8" rx=".4" fill="#FFFDF6"/>
-      <circle ${soft('cx="9.2" cy="10.4" r="2.7"')} fill="url(#lnGold)"/>
-      <circle ${soft('cx="30.8" cy="10.4" r="2.7"')} fill="url(#lnGold)"/>
-      ${khi(12.6, 13.4, 2.2, 1.4, 0.38)}
+      ${burst(20, 19.8, 18, 17.8, 13.8, 'url(#lnGold)')}
+      <circle ${soft('cx="20" cy="20" r="13.4"')} fill="url(#lnCream)"/>
+      <path ${soft('d="M8.6 28 C10.6 33 14.8 35.4 20 35.4 C25.2 35.4 29.4 33 31.4 28 C27.6 30 23.8 30.8 20 30.8 C16.2 30.8 12.4 30 8.6 28 Z"')} fill="url(#lnCream)"/>
+      <circle ${soft('cx="20" cy="19.8" r="11.2"')} fill="url(#lnRed)"/>
+      <circle ${soft('cx="20" cy="7.8" r="2.5"')} fill="url(#lnGold)"/>
+      <circle cx="20" cy="7.8" r="1.4" fill="#E8C15E"/>
+      <ellipse ${soft('cx="15" cy="18.6" rx="3.5" ry="4.4"')} fill="#FFFDF6"/>
+      <ellipse ${soft('cx="25" cy="18.6" rx="3.5" ry="4.4"')} fill="#FFFDF6"/>
+      <circle cx="15.2" cy="19.4" r="1.9" fill="#2B1B12"/>
+      <circle cx="24.8" cy="19.4" r="1.9" fill="#2B1B12"/>
+      <circle cx="14.6" cy="18.6" r=".7" fill="#fff"/>
+      <circle cx="24.2" cy="18.6" r=".7" fill="#fff"/>
+      <path d="M11.8 13.2 Q15 11.8 18.2 13" fill="none" stroke="url(#lnGold)" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="M21.8 13 Q25 11.8 28.2 13.2" fill="none" stroke="url(#lnGold)" stroke-width="1.5" stroke-linecap="round"/>
+      <ellipse ${soft('cx="20" cy="23.8" rx="4.4" ry="3.2"')} fill="#8E1712"/>
+      <path ${soft('d="M16.4 25.6 C17.4 28.2 18.6 29.4 20 29.4 C21.4 29.4 22.6 28.2 23.6 25.6 Z"')} fill="#FFFDF6"/>
+      <path d="M20 27 V29" stroke="#8E2A22" stroke-width=".8" stroke-linecap="round"/>
+      <path d="M14.6 30.6 L16.4 33 L18 30.6 Z" fill="#FFFDF6" stroke="#8E2A22" stroke-width=".5"/>
+      <path d="M22 30.6 L23.6 33 L25.4 30.6 Z" fill="#FFFDF6" stroke="#8E2A22" stroke-width=".5"/>
+      <circle ${soft('cx="7.8" cy="20.4" r="2.6"')} fill="url(#lnGold)"/>
+      <circle ${soft('cx="32.2" cy="20.4" r="2.6"')} fill="url(#lnGold)"/>
+      <path d="M7.8 23.4 V27.4 M32.2 23.4 V27.4" stroke="#C0271F" stroke-width="1.5" stroke-linecap="round"/>
+      ${khi(14.6, 14.4, 2.2, 1.3, 0.4)}
     `,
   },
   {
@@ -2073,23 +2085,32 @@ const MAGNETS_ART = [
     type: 'object',
     style: 'resin',
     svg: `
-      <path d="M20 12.4 C18.8 9.4 20.4 7.4 23 6.4" fill="none" stroke="#8A6A3A" stroke-width="1.3" stroke-linecap="round"/>
-      ${sparkle(25.4, 6.6, 3.4, 'url(#lnGold)')}
-      <g transform="rotate(-14 20 24)">
-        <rect ${soft('x="9.4" y="13.4" width="7.2" height="20" rx="1.8"')} fill="url(#lnRed)"/>
-        <rect x="9.4" y="17.6" width="7.2" height="2.8" fill="url(#lnGold)"/>
-        <rect x="9.4" y="26.6" width="7.2" height="2.8" fill="url(#lnGold)"/>
+      <path d="M10.6 13 C9.2 9.2 11.8 6.4 15.6 7.2" fill="none" stroke="#8A6A3A" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M20 12.4 C19.4 9.2 20.4 6.8 22.4 5.4" fill="none" stroke="#8A6A3A" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M29.4 13 C30.8 9.2 28.2 6.4 24.4 7.2" fill="none" stroke="#8A6A3A" stroke-width="1.3" stroke-linecap="round"/>
+      ${sparkle(22.4, 5, 3.2, 'url(#lnGold)')}
+      <g transform="rotate(-7 12 24)">
+        <rect ${soft('x="5.4" y="12.4" width="7" height="21.4" rx="2"')} fill="url(#lnRed)"/>
+        <rect x="5.4" y="16.4" width="7" height="2.8" fill="url(#lnGold)"/>
+        <rect x="5.4" y="24.8" width="7" height="2.8" fill="url(#lnGold)"/>
+        <ellipse cx="8.9" cy="12.4" rx="3.5" ry="1.4" fill="#A61E18"/>
       </g>
-      <g transform="rotate(14 20 24)">
-        <rect ${soft('x="23.4" y="13.4" width="7.2" height="20" rx="1.8"')} fill="url(#lnRed)"/>
-        <rect x="23.4" y="17.6" width="7.2" height="2.8" fill="url(#lnGold)"/>
-        <rect x="23.4" y="26.6" width="7.2" height="2.8" fill="url(#lnGold)"/>
+      <g transform="rotate(7 28 24)">
+        <rect ${soft('x="27.6" y="12.4" width="7" height="21.4" rx="2"')} fill="url(#lnRed)"/>
+        <rect x="27.6" y="16.4" width="7" height="2.8" fill="url(#lnGold)"/>
+        <rect x="27.6" y="24.8" width="7" height="2.8" fill="url(#lnGold)"/>
+        <ellipse cx="31.1" cy="12.4" rx="3.5" ry="1.4" fill="#A61E18"/>
       </g>
-      <rect ${soft('x="16.2" y="12.4" width="7.6" height="21.4" rx="1.9"')} fill="url(#lnRed)"/>
-      <rect x="16.2" y="16.6" width="7.6" height="2.8" fill="url(#lnGold)"/>
-      <rect x="16.2" y="25.8" width="7.6" height="2.8" fill="url(#lnGold)"/>
-      <rect x="17.6" y="20" width="4.8" height="4" rx=".8" fill="#7A1310" opacity=".55"/>
-      ${khi(18.4, 14.4, 1.6, 1, 0.55)}
+      <rect ${soft('x="16.4" y="11.4" width="7.2" height="22.4" rx="2.1"')} fill="url(#lnRed)"/>
+      <rect x="16.4" y="15.4" width="7.2" height="2.8" fill="url(#lnGold)"/>
+      <rect x="16.4" y="24.2" width="7.2" height="2.8" fill="url(#lnGold)"/>
+      <ellipse cx="20" cy="11.4" rx="3.6" ry="1.4" fill="#A61E18"/>
+      <path ${soft('d="M20 18 L26.4 24.4 L20 30.8 L13.6 24.4 Z"')} fill="url(#lnGold)"/>
+      <path d="M20 20.4 L24 24.4 L20 28.4 L16 24.4 Z" fill="#B5221B"/>
+      <circle cx="20" cy="24.4" r="1.4" fill="#FFF6CC" opacity=".8"/>
+      ${khi(18.2, 13.4, 1.4, .9, 0.5)}
+      ${khi(7.6, 14.4, 1.4, .8, 0.45)}
+      ${khi(29.8, 14.4, 1.4, .8, 0.45)}
     `,
   },
   {
@@ -2099,19 +2120,21 @@ const MAGNETS_ART = [
     type: 'object',
     style: 'resin',
     svg: `
-      ${steam(20, 13.6)}
-      <path ${soft('d="M7.6 26.4 C7.6 21.6 10.2 18.8 12.9 18.8 C15.6 18.8 18.2 21.6 18.2 26.4 Z"')} fill="url(#lnCream)"/>
-      <path ${soft('d="M21.8 26.4 C21.8 21.6 24.4 18.8 27.1 18.8 C29.8 18.8 32.4 21.6 32.4 26.4 Z"')} fill="url(#lnCream)"/>
-      <path ${soft('d="M13.6 26.4 C13.6 22.4 16.4 19.6 20 19.6 C23.6 19.6 26.4 22.4 26.4 26.4 Z"')} fill="url(#lnCream)"/>
-      <path d="M9.6 23.4 C10.6 22 11.6 21.6 13 21.4 M12.8 22.6 C13.6 21.2 14.4 21 15.4 21" fill="none" stroke="#C2A67A" stroke-width=".9" stroke-linecap="round"/>
-      <path d="M23.4 23.4 C24.4 22 25.4 21.6 26.8 21.4 M26.6 22.6 C27.4 21.2 28.2 21 29.2 21" fill="none" stroke="#C2A67A" stroke-width=".9" stroke-linecap="round"/>
-      <path d="M15.6 23 C16.8 21.4 18.4 21 20 21 M18.8 22.4 C19.8 21.2 21 21 22.2 21.2 M20 18.6 C20 20.4 20 23 20 25.8" fill="none" stroke="#C2A67A" stroke-width=".9" stroke-linecap="round"/>
-      <ellipse ${soft('cx="20" cy="29.2" rx="16" ry="5.4"')} fill="url(#lnBamboo)"/>
-      <path d="M5 29.2 H35" stroke="#A98A5E" stroke-width=".9" opacity=".5"/>
-      <path ${soft('d="M4.4 29.2 C4.4 33.2 11.4 36.2 20 36.2 C28.6 36.2 35.6 33.2 35.6 29.2 Z"')} fill="#C6A87C"/>
-      <path d="M6.4 30.6 C9 33.4 14 34.8 20 34.8 C26 34.8 31 33.4 33.6 30.6" fill="none" stroke="#A98A5E" stroke-width=".8" opacity=".45"/>
-      ${khi(15.4, 21.6, 2, 1, 0.45)}
-      ${khi(9.4, 31.4, 2.6, 1.2, 0.3)}
+      ${steam(20, 10.6)}
+      <ellipse ${soft('cx="20" cy="29.4" rx="16.4" ry="4.6"')} fill="#E4CDA4"/>
+      <path ${soft('d="M5 29.4 C5.2 23.4 8 19 12.2 19 C16.4 19 19.4 23.4 19.8 29.4 Z"')} fill="url(#lnCream)"/>
+      <path d="M8.4 20.8 C9.2 23.2 9.2 25.8 8.8 28.6 M11 19.4 C12 22 12.2 25.2 12 28.8 M13.8 20.6 C13.2 23.2 13.2 25.8 13.6 28.8" fill="none" stroke="#C2A67A" stroke-width=".8" stroke-linecap="round"/>
+      <path ${soft('d="M20.2 29.4 C20.4 23.2 23.2 18.8 27.8 18.8 C32.4 18.8 35.2 23.2 35.4 29.4 Z"')} fill="url(#lnCream)"/>
+      <path d="M24 20.6 C24.8 23 24.8 25.8 24.4 28.8 M26.6 19.2 C27.6 22 27.8 25.2 27.6 28.8 M29.4 20.4 C28.8 23 28.8 25.8 29.2 28.8" fill="none" stroke="#C2A67A" stroke-width=".8" stroke-linecap="round"/>
+      <path ${soft('d="M12.4 30 C12.6 23 15.6 17.8 20 17.8 C24.4 17.8 27.4 23 27.6 30 Z"')} fill="url(#lnCream)"/>
+      <path d="M15.8 19.8 C16.6 22.6 16.8 25.8 16.4 29.4 M18.8 18.4 C19.8 21.6 20.2 25.4 20 29.6 M22.2 19.6 C21.6 22.6 21.6 25.8 22 29.4" fill="none" stroke="#C2A67A" stroke-width=".8" stroke-linecap="round"/>
+      <ellipse ${soft('cx="20" cy="30.4" rx="16.4" ry="4.8"')} fill="url(#lnBamboo)"/>
+      <ellipse cx="20" cy="30.2" rx="13.6" ry="3.4" fill="#EAD6AF" opacity=".55"/>
+      <path ${soft('d="M3.6 30.4 C4 35.2 10.4 37.8 20 37.8 C29.6 37.8 36 35.2 36.4 30.4 Z"')} fill="#D3B789"/>
+      <path d="M5.6 31.8 C9 34.6 14 36.2 20 36.2 C26 36.2 31 34.6 34.4 31.8" fill="none" stroke="#A98A5E" stroke-width=".8" opacity=".5"/>
+      <path d="M4.4 30.8 C8.4 33 13.6 34 20 34 C26.4 34 31.6 33 35.6 30.8" fill="none" stroke="#8B6B3E" stroke-width=".7" opacity=".55"/>
+      ${khi(15, 21.4, 2.2, 1, 0.45)}
+      ${khi(8.4, 31.6, 2.6, 1.1, 0.3)}
     `,
   },
   {
@@ -2121,10 +2144,12 @@ const MAGNETS_ART = [
     type: 'badge',
     style: 'resin',
     svg: `
-      <path ${soft('d="M20 4 L35.8 19.8 L20 35.6 L4.2 19.8 Z"')} fill="url(#lnGold)"/>
-      <path ${soft('d="M20 7.4 L32.4 19.8 L20 32.2 L7.6 19.8 Z"')} fill="url(#lnRed)"/>
-      <text x="20" y="25.6" text-anchor="middle" font-family="'PingFang SC','Hiragino Sans GB','Noto Sans CJK SC','Songti SC',serif" font-weight="700" font-size="12.6" fill="url(#lnGold)">福</text>
-      <rect x="19.2" y="4.6" width="1.6" height="3" rx=".8" fill="url(#lnGold)"/>
+      <path ${soft('d="M20 3.2 L35.4 18.6 L20 34 L4.6 18.6 Z"')} fill="url(#lnGold)"/>
+      <path ${soft('d="M20 6.2 L32.4 18.6 L20 31 L7.6 18.6 Z"')} fill="url(#lnRed)"/>
+      <text x="20" y="24" text-anchor="middle" font-family="'PingFang SC','Hiragino Sans GB','Noto Sans CJK SC','Songti SC',serif" font-weight="700" font-size="11.6" fill="url(#lnGold)">福</text>
+      <rect x="19.2" y="2.2" width="1.6" height="3" rx=".8" fill="url(#lnGold)"/>
+      <circle ${soft('cx="20" cy="35.4" r="1.8"')} fill="url(#lnGold)"/>
+      <path d="M18.8 37 L18.4 38.6 M20 37.2 V39 M21.2 37 L21.6 38.6" stroke="#C0271F" stroke-width="1" stroke-linecap="round"/>
       ${khi(12.6, 12.4, 2.6, 1.3, 0.4)}
     `,
   },
@@ -2135,14 +2160,16 @@ const MAGNETS_ART = [
     type: 'object',
     style: 'resin',
     svg: `
-      <path ${soft('d="M4.6 26 C4 23.4 5.6 21 8.2 20 C8.2 22.6 7 24.6 4.6 26 Z"')} fill="url(#lnGold)"/>
-      <path ${soft('d="M35.4 26 C36 23.4 34.4 21 31.8 20 C31.8 22.6 33 24.6 35.4 26 Z"')} fill="url(#lnGold)"/>
-      <path ${soft('d="M4.6 26 C8.6 26 10.8 23.4 14.8 22.6 C17.3 22.1 22.7 22.1 25.2 22.6 C29.2 23.4 31.4 26 35.4 26 C36 30.8 29.8 34 20 34 C10.2 34 4 30.8 4.6 26 Z"')} fill="url(#lnGold)"/>
-      <ellipse ${soft('cx="20" cy="22.6" rx="7.4" ry="6.8"')} fill="url(#scGoldRadial)"/>
-      <path d="M13 22.8 C15.2 25.8 24.8 25.8 27 22.8" fill="none" stroke="#9C6E18" stroke-width=".9" opacity=".5"/>
-      <path d="M8.2 28.6 C11.6 31.4 28.4 31.4 31.8 28.6" fill="none" stroke="#FFF6CC" stroke-width=".8" opacity=".4"/>
-      ${khi(15.4, 18.6, 2.8, 1.5, 0.55)}
-      ${khi(7.6, 30, 1.8, .9, 0.35)}
+      <path ${soft('d="M3.2 25.6 C3.2 21.6 6.6 19.2 10.8 19.8 C13.8 20.2 16 22.2 20 22.2 C24 22.2 26.2 20.2 29.2 19.8 C33.4 19.2 36.8 21.6 36.8 25.6 C36.8 30.8 29.2 34.4 20 34.4 C10.8 34.4 3.2 30.8 3.2 25.6 Z"')} fill="url(#lnGold)"/>
+      <path ${soft('d="M3.4 24 C2.2 20 4 16.6 7.6 15.4 C7.8 19 6.2 22.2 3.4 24 Z"')} fill="url(#lnGold)"/>
+      <path ${soft('d="M36.6 24 C37.8 20 36 16.6 32.4 15.4 C32.2 19 33.8 22.2 36.6 24 Z"')} fill="url(#lnGold)"/>
+      <ellipse ${soft('cx="20" cy="20" rx="8.2" ry="5.4"')} fill="url(#scGoldRadial)"/>
+      <path d="M12.8 21.2 C15.4 24.2 24.6 24.2 27.2 21.2" fill="none" stroke="#9C6E18" stroke-width=".8" opacity=".5"/>
+      <path d="M7.2 28 C11.4 31.2 28.6 31.2 32.8 28" fill="none" stroke="#FFF6CC" stroke-width=".8" opacity=".45" stroke-linecap="round"/>
+      ${sparkle(7.4, 10.4, 3.2, 'url(#lnGold)')}
+      ${sparkle(32.6, 10.4, 2.6, 'url(#lnGold)')}
+      ${khi(15.4, 18.4, 2.8, 1.4, 0.55)}
+      ${khi(7.2, 29.4, 1.8, .9, 0.35)}
     `,
   },
   {
@@ -2152,22 +2179,31 @@ const MAGNETS_ART = [
     type: 'object',
     style: 'resin',
     svg: `
-      <path ${soft('d="M13.6 14 C10.2 9.4 12.4 5.4 16.8 4.8 C15 7.4 15.4 10.6 17.8 12.6"')} fill="url(#lnGold)"/>
-      <path ${soft('d="M26.4 14 C29.8 9.4 27.6 5.4 23.2 4.8 C25 7.4 24.6 10.6 22.2 12.6"')} fill="url(#lnGold)"/>
-      <ellipse ${soft('cx="11.2" cy="17.6" rx="4.2" ry="2.4"')} fill="url(#lnCream)" transform="rotate(-16 11.2 17.6)"/>
-      <ellipse ${soft('cx="28.8" cy="17.6" rx="4.2" ry="2.4"')} fill="url(#lnCream)" transform="rotate(16 28.8 17.6)"/>
-      <path ${soft('d="M13.6 19.6 C13.6 14.8 16.4 12.2 20 12.2 C23.6 12.2 26.4 14.8 26.4 19.6 C26.4 25.6 23.6 29.8 20 29.8 C16.4 29.8 13.6 25.6 13.6 19.6 Z"')} fill="url(#lnCream)"/>
-      <circle cx="17.2" cy="20.6" r="1.5" fill="#2B1B12"/>
-      <circle cx="22.8" cy="20.6" r="1.5" fill="#2B1B12"/>
-      <circle cx="16.7" cy="20" r=".5" fill="#fff"/>
-      <circle cx="22.3" cy="20" r=".5" fill="#fff"/>
-      <ellipse ${soft('cx="20" cy="25.2" rx="4.2" ry="3.1"')} fill="#F6DFD4"/>
-      <path d="M20 25.6 V27" stroke="#B5746A" stroke-width=".8" stroke-linecap="round"/>
-      <circle cx="18.2" cy="24.4" r=".6" fill="#B5746A"/>
-      <circle cx="21.8" cy="24.4" r=".6" fill="#B5746A"/>
-      <rect ${soft('x="14.4" y="29.2" width="11.2" height="3" rx="1.5"')} fill="url(#lnRed)"/>
-      <circle ${soft('cx="20" cy="32.6" r="1.9"')} fill="url(#lnGold)"/>
-      ${khi(15.6, 16.6, 1.8, 2.4, 0.45)}
+      <rect ${soft('x="14.4" y="25.4" width="3" height="8.8" rx="1.4"')} fill="url(#lnCream)"/>
+      <rect ${soft('x="17.8" y="25.8" width="3" height="8.4" rx="1.4"')} fill="url(#lnCream)"/>
+      <rect ${soft('x="27.4" y="25.4" width="3" height="8.8" rx="1.4"')} fill="url(#lnCream)"/>
+      <rect ${soft('x="30.8" y="25.8" width="3" height="8.4" rx="1.4"')} fill="url(#lnCream)"/>
+      <rect x="14.2" y="32.6" width="3.4" height="2.1" rx=".8" fill="url(#lnGold)"/>
+      <rect x="17.6" y="32.6" width="3.4" height="2.1" rx=".8" fill="url(#lnGold)"/>
+      <rect x="27.2" y="32.6" width="3.4" height="2.1" rx=".8" fill="url(#lnGold)"/>
+      <rect x="30.6" y="32.6" width="3.4" height="2.1" rx=".8" fill="url(#lnGold)"/>
+      <path ${soft('d="M33 21.4 C36 21.8 37.2 24.6 35.4 26.6 C35.8 24.8 35.2 23.4 33.4 22.8 Z"')} fill="url(#lnCream)"/>
+      <ellipse ${soft('cx="23.2" cy="23.4" rx="10.2" ry="5.9"')} fill="url(#lnCream)"/>
+      <path ${soft('d="M10.4 11.6 C10 7.4 7.2 4.4 3.6 4.8 C6.8 5.8 8.4 8.2 8.6 11.4 Z"')} fill="url(#lnGold)"/>
+      <path ${soft('d="M14.4 12.2 C15.4 8.6 13.8 5.4 10.8 4.6 C12.8 6.4 13 9.2 12 11.8 Z"')} fill="url(#lnGold)"/>
+      <ellipse ${soft('cx="10.8" cy="16.6" rx="5.4" ry="4.8"')} fill="url(#lnCream)"/>
+      <ellipse ${soft('cx="15.4" cy="14.8" rx="2.4" ry="1.4"')} fill="url(#lnCream)" transform="rotate(20 15.4 14.8)"/>
+      <ellipse ${soft('cx="7.6" cy="18.8" rx="2.9" ry="2.2"')} fill="#F6DFD4"/>
+      <circle cx="9.6" cy="15.8" r="1.2" fill="#2B1B12"/>
+      <circle cx="9.3" cy="15.4" r=".4" fill="#fff"/>
+      <ellipse cx="5.6" cy="18.4" rx="1.1" ry=".8" fill="#B5746A"/>
+      <path d="M6.8 20 C7.8 20.8 9 21 10.2 20.6" fill="none" stroke="#B5746A" stroke-width=".7" stroke-linecap="round"/>
+      <path ${soft('d="M8.2 20.6 L7.4 25.2 L10 21.8 Z"')} fill="url(#lnCream)"/>
+      <path ${soft('d="M13 19.8 C15.4 22 18 22.8 21 22.6 L20.4 24.8 C17.4 25 14.6 23.8 12.2 21.6 Z"')} fill="#C0271F"/>
+      <circle ${soft('cx="17.2" cy="24.4" r="1.6"')} fill="url(#lnGold)"/>
+      ${sparkle(26.8, 21.6, 1.8, '#C0271F')}
+      ${sparkle(23, 25.4, 1.4, '#C0271F')}
+      ${khi(25.4, 19.6, 3, 1.2, 0.45)}
     `,
   },
 
