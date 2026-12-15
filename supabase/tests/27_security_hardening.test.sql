@@ -182,8 +182,8 @@ insert into public.user_entitlements (user_id, pack_id, source) values
   ('a0000000-0000-0000-0000-0000000000d1', 'sec_promo', 'promo');
 
 select is(
-  public.store_apply('a0000000-0000-0000-0000-0000000000d1', array['com.test.sec.store'],
-    true, 'app_store', 'txn-sec', 1000),
+  ((public.store_apply('a0000000-0000-0000-0000-0000000000d1', array['com.test.sec.store'],
+    true, 'app_store', 'txn-sec', 1000) ->> 'packs')::integer),
   1, 'purchase grants the store pack');
 
 -- Simulate guest sign-out / account deletion.
@@ -217,8 +217,8 @@ select is(
 
 -- A purchase event that arrives after the account is already gone is kept.
 select is(
-  public.store_apply('a0000000-0000-0000-0000-0000000000d3', array['com.test.sec.store'],
-    true, 'app_store', 'txn-late', 3000),
+  ((public.store_apply('a0000000-0000-0000-0000-0000000000d3', array['com.test.sec.store'],
+    true, 'app_store', 'txn-late', 3000) ->> 'packs')::integer),
   0, 'a purchase for a deleted account grants no live row');
 select is(
   (select count(*)::int from public.store_entitlement_history

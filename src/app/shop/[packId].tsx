@@ -64,7 +64,7 @@ export default function PackDetailScreen() {
   const user = useSession((s) => s.user);
   const status = useSession((s) => s.status);
   const showToast = useToast((s) => s.show);
-  const { boards } = useMyBoards();
+  const { boards, loading: boardsLoading } = useMyBoards();
   const params = useLocalSearchParams<{ packId: string; boardId?: string }>();
   const region = useMemo(() => deviceRegion(), []);
   const { height } = useWindowDimensions();
@@ -87,6 +87,7 @@ export default function PackDetailScreen() {
   const [buying, setBuying] = useState(false);
   const [applying, setApplying] = useState(false);
   const [rememberedBoardId, setRememberedBoardId] = useState<string | null>(null);
+  const [boardReady, setBoardReady] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -97,9 +98,14 @@ export default function PackDetailScreen() {
 
   useEffect(() => {
     let alive = true;
-    void recallBoard().then((id) => {
-      if (alive) setRememberedBoardId(id);
-    });
+    void recallBoard()
+      .then((id) => {
+        if (alive) setRememberedBoardId(id);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (alive) setBoardReady(true);
+      });
     return () => {
       alive = false;
     };
@@ -122,6 +128,9 @@ export default function PackDetailScreen() {
 
   useEffect(() => {
     if (status !== 'ready' || !user?.id) return;
+    // Wait for the selected/remembered board so ownership is scoped to it
+    // before the Buy/Use button can appear.
+    if (boardsLoading || !boardReady) return;
     let alive = true;
     void getPackDetail(params.packId, SHOP_RENDERER, region, board?.id ?? null)
       .then((next) => {
@@ -138,7 +147,16 @@ export default function PackDetailScreen() {
     return () => {
       alive = false;
     };
-  }, [status, user?.id, params.packId, region, reloadKey, board?.id]);
+  }, [
+    status,
+    user?.id,
+    params.packId,
+    region,
+    reloadKey,
+    board?.id,
+    boardsLoading,
+    boardReady,
+  ]);
 
   useEffect(() => {
     if (!board?.id) return;
@@ -227,12 +245,12 @@ export default function PackDetailScreen() {
       const result = await purchaseProduct(productId, user?.id);
       if (result === 'cancelled') return;
       showToast(`${pack.name} is yours`);
-      invalidateTrayOwnership(board?.id);
       // The webhook can land a few seconds after the store sheet closes.
       // Poll the pack detail (and nudge a server-side RevenueCat sync) until
       // the entitlement arrives instead of reloading once and showing Buy.
       void syncPurchases().catch(() => undefined);
       const deadline = Date.now() + 30_000;
+      let unlocked = false;
       for (;;) {
         const next = await getPackDetail(
           params.packId,
@@ -243,11 +261,15 @@ export default function PackDetailScreen() {
         if (next) {
           setDetail(next);
           setError(null);
-          if (next.pack.owned) break;
+          if (next.pack.owned) {
+            unlocked = true;
+            break;
+          }
         }
         if (Date.now() >= deadline) break;
         await new Promise((resolve) => setTimeout(resolve, 1_500));
       }
+      if (unlocked) invalidateTrayOwnership();
     } catch (e) {
       showToast(storeError(e));
     } finally {

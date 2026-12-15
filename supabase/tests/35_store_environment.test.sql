@@ -12,24 +12,24 @@ insert into public.pack_catalog (id, kind, name, status, store_product_id) value
   ('env_pack_c', 'theme', 'Env pack C', 'live', 'com.test.env.c');
 
 select is(
-  public.store_apply('a0000000-0000-0000-0000-0000000000e1',
-    array['com.test.env.a'], true, 'app_store', 'txn-env-a', 100, 'SANDBOX'),
+  ((public.store_apply('a0000000-0000-0000-0000-0000000000e1',
+    array['com.test.env.a'], true, 'app_store', 'txn-env-a', 100, 'SANDBOX') ->> 'packs')::integer),
   1, 'a sandbox purchase grants the pack');
 select is(
   (select environment from public.user_entitlements
     where user_id = 'a0000000-0000-0000-0000-0000000000e1' and pack_id = 'env_pack_a'),
   'SANDBOX', 'the entitlement records the SANDBOX environment');
 select is(
-  public.store_apply('a0000000-0000-0000-0000-0000000000e1',
-    array['com.test.env.a'], true, 'app_store', 'txn-env-a', 200, 'PRODUCTION'),
+  ((public.store_apply('a0000000-0000-0000-0000-0000000000e1',
+    array['com.test.env.a'], true, 'app_store', 'txn-env-a', 200, 'PRODUCTION') ->> 'packs')::integer),
   1, 'a newer production event applies');
 select is(
   (select environment from public.user_entitlements
     where user_id = 'a0000000-0000-0000-0000-0000000000e1' and pack_id = 'env_pack_a'),
   'PRODUCTION', 'the environment follows the newest event');
 select is(
-  public.store_apply('a0000000-0000-0000-0000-0000000000e1',
-    array['com.test.env.b'], true, 'app_store', 'txn-env-b', 250, 'SANDBOX'),
+  ((public.store_apply('a0000000-0000-0000-0000-0000000000e1',
+    array['com.test.env.b'], true, 'app_store', 'txn-env-b', 250, 'SANDBOX') ->> 'packs')::integer),
   1, 'a second sandbox purchase grants');
 
 select ok(
@@ -66,8 +66,8 @@ select is(
   'SANDBOX', 'the restored entitlement keeps its environment');
 
 select is(
-  public.store_apply('a0000000-0000-0000-0000-0000000000e1',
-    array['com.test.env.c'], true, 'app_store', 'txn-env-c', 500),
+  ((public.store_apply('a0000000-0000-0000-0000-0000000000e1',
+    array['com.test.env.c'], true, 'app_store', 'txn-env-c', 500) ->> 'packs')::integer),
   1, 'a six-argument call still grants');
 select ok(
   (select environment is null from public.user_entitlements

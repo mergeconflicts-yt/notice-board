@@ -12,6 +12,7 @@ const {
   sourceForStore,
   environmentAllowed,
   activePurchases,
+  transferredFrom,
 } = require(`${BUILD}/revenuecat.js`);
 
 const uid = 'a0000000-0000-0000-0000-0000000000a1';
@@ -93,5 +94,16 @@ describe('revenuecat helpers', () => {
 
   it('tolerates a missing subscriber purchases map', () => {
     assert.deepEqual(activePurchases({}, 0), []);
+  });
+
+  it('detects a transferred previous identified owner', () => {
+    const oldUid = 'a0000000-0000-0000-0000-0000000000b2';
+    assert.equal(transferredFrom({ original_app_user_id: oldUid }, uid), oldUid);
+    assert.equal(transferredFrom({ original_app_user_id: uid }, uid), null);
+    assert.equal(
+      transferredFrom({ original_app_user_id: '$RCAnonymousID:abc' }, uid),
+      null,
+    );
+    assert.equal(transferredFrom({}, uid), null);
   });
 });

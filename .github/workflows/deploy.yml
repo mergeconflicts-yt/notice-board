@@ -70,6 +70,26 @@ jobs:
           JOB_SECRET: ${{ secrets.JOB_SECRET }}
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
 
+      - name: Check catalogue product ids
+        # Migration 20261215000046 makes board_can_use treat non-draft packs
+        # with a null store_product_id as free. A live paid pack missing its
+        # product id would become free for everyone, so fail before pushing.
+        run: |
+          DB_URL="${SUPABASE_DB_URL%%\?*}"
+          bad=$(psql "$DB_URL" -tAc "
+            select string_agg(id, ',')
+            from public.pack_catalog
+            where kind <> 'bundle'
+              and status <> 'draft'
+              and id <> 'starter'
+              and store_product_id is null
+              and (price_label is not null or sale_store_product_id is not null)")
+          if [ -n "$bad" ]; then
+            echo "live paid packs missing store_product_id would become free: $bad"; exit 1
+          fi
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+
       - name: Push migrations
         run: supabase db push --db-url "$SUPABASE_DB_URL"
         env:

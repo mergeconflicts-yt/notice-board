@@ -357,7 +357,7 @@ function timelineTimes(timezones: (string | null)[], nowMs: number): number[] {
   for (const timeZone of unique) {
     try {
       const base = zonedParts(nowMs, timeZone);
-      for (let day = 1; day <= 31; day += 1) {
+      for (let day = 1; day <= 7; day += 1) {
         const ts = midnightForOffset(base, day, timeZone);
         if (ts > nowMs) times.add(ts);
       }
@@ -365,7 +365,7 @@ function timelineTimes(timezones: (string | null)[], nowMs: number): number[] {
       // Invalid/unsupported timezone: the base snapshot still works.
     }
   }
-  return [...times].sort((a, b) => a - b).slice(0, 64);
+  return [...times].sort((a, b) => a - b).slice(0, 32);
 }
 
 async function widget() {

@@ -70,6 +70,7 @@ export type RcPurchase = {
 };
 
 export type RcSubscriber = {
+  original_app_user_id?: string;
   non_subscriptions?: Record<string, RcPurchase[] | null>;
 };
 
@@ -80,6 +81,18 @@ export type ActivePurchase = {
   source: RevenueCatStoreSource;
   environment: RevenueCatEnvironment;
 };
+
+/** The previous identified owner when RevenueCat transferred this customer to
+ *  a different Supabase user id; null for a normal/current customer or an
+ *  anonymous original id. */
+export function transferredFrom(
+  subscriber: RcSubscriber,
+  currentUserId: string,
+): string | null {
+  const original = subscriber.original_app_user_id;
+  if (typeof original !== 'string' || original === currentUserId) return null;
+  return UUID_RE.test(original) ? original : null;
+}
 
 /** Flatten active non-subscription purchases, oldest first so re-purchases
  *  resolve deterministically through store_apply's timestamp. */

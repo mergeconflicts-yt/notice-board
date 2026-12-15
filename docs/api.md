@@ -124,7 +124,8 @@ the last two entries can't both recompute `keep_until` from stale state.
 | `get_pack_detail(p_pack_id, p_renderer, p_region, p_board_id?)` → `{pack, art}` | any user | same visibility/ownership as `get_shop` (hidden owned packs open too; free packs only when not draft); evaluated directly for the requested pack instead of building the whole shop; adds `spec` and every live/draft-visible art row |
 | `is_shop_tester()` | authenticated | policy helper for the `shop_testers` allow-list; drafts are visible only to these accounts |
 | `board_can_use_many(p_board_id, p_pack_ids)` → `{packId: boolean}` | member | one batched ownership map for the shop poll, tray and paper picker; mirrors `board_can_use` |
-| `store_apply(p_user_id, p_product_ids, p_grant, p_source, p_txn, p_event_ms, p_environment?)` | service_role | RevenueCat webhook + sync-purchases only: records per-product grants in `store_entitlement_grants` and keeps the aggregate pack entitlement (guests included), expands bundles, ignores older events, records the PRODUCTION/SANDBOX environment; a refund only removes the matching product grant |
+| `store_apply(p_user_id, p_product_ids, p_grant, p_source, p_txn, p_event_ms, p_environment?)` → `{packs, reason}` | service_role | RevenueCat webhook + sync-purchases only: records per-product grants in `store_entitlement_grants` and keeps the aggregate pack entitlement (guests included), expands bundles, ignores older events, records the PRODUCTION/SANDBOX environment; a refund only removes the matching product grant; `reason` is `applied`, `stale`, `profile_missing`, or `unknown_product` |
+| `store_sync_rate_limit(p_user_id)` | service_role | Per-user 20/hour cap for `sync-purchases` RevenueCat REST reads |
 | `store_transfer(p_from, p_to, p_event_ms)` | service_role | RevenueCat webhook only: moves live store entitlements to the destination profile (guests included) |
 
 ### Photo uploads

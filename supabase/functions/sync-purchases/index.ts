@@ -10,7 +10,11 @@
 // Auth: caller JWT (verify_jwt on). Fails closed when
 // REVENUECAT_SECRET_API_KEY is not configured.
 import { createClient } from 'jsr:@supabase/supabase-js@2.116.0';
-import { activePurchases, type RcSubscriber } from '../_shared/revenuecat.ts';
+import {
+  activePurchases,
+  transferredFrom,
+  type RcSubscriber,
+} from '../_shared/revenuecat.ts';
 
 const RC_BASE = 'https://api.revenuecat.com/v1/subscribers/';
 
@@ -46,6 +50,19 @@ Deno.serve(async (req: Request) => {
     return bad('store_sync_unavailable', 503);
   }
 
+  const admin = createClient(
+    Deno.env.get('SUPABASE_URL')!,
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+  );
+  const { error: rateError } = await admin.rpc('store_sync_rate_limit', {
+    p_user_id: user.id,
+  });
+  if (rateError) {
+    if (/rate_limited/i.test(rateError.message ?? '')) return bad('rate_limited', 429);
+    console.error('sync-purchases: rate limit check failed:', rateError.message);
+    return bad('could_not_check_rate_limit', 500);
+  }
+
   let response: Response;
   try {
     response = await fetch(`${RC_BASE}${encodeURIComponent(user.id)}`, {
@@ -78,11 +95,23 @@ Deno.serve(async (req: Request) => {
     return bad('invalid_revenuecat_response', 502);
   }
 
+  // If RevenueCat transferred purchases from another identified app user id
+  // and that TRANSFER webhook was missed, move the old account's live grants
+  // to this caller before applying the current purchases.
+  const original = transferredFrom(subscriber, user.id);
+  if (original) {
+    const { error: transferError } = await admin.rpc('store_transfer', {
+      p_from: original,
+      p_to: user.id,
+      p_event_ms: Date.now(),
+    });
+    if (transferError) {
+      console.error('sync-purchases: store_transfer failed:', transferError.message);
+      return bad('could_not_transfer_purchases', 500);
+    }
+  }
+
   const purchases = activePurchases(subscriber);
-  const admin = createClient(
-    Deno.env.get('SUPABASE_URL')!,
-    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-  );
   let packs = 0;
   for (const purchase of purchases) {
     const { data, error } = await admin.rpc('store_apply', {
@@ -98,10 +127,11 @@ Deno.serve(async (req: Request) => {
       console.error('sync-purchases: store_apply failed:', error.message);
       return bad('could_not_apply_purchase', 500);
     }
-    const applied = Number(data ?? 0);
+    const result = (data ?? {}) as { packs?: number; reason?: string };
+    const applied = Number(result.packs ?? 0);
     if (applied === 0) {
       console.error(
-        `sync-purchases: product ${purchase.productId} matched 0 catalogue packs`,
+        `sync-purchases: product ${purchase.productId} applied 0 packs (${result.reason ?? 'unknown'})`,
       );
     }
     packs += applied;

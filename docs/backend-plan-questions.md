@@ -806,3 +806,14 @@ implemented slightly differently. Appended as work proceeds.
     RevenueCat pure helpers have unit tests; `delete-account` also deletes the
     RevenueCat customer; deploy posture check rejects seed promo
     trigger/function/rows; RevenueCat dashboard settings checklist expanded.
+
+74. **Review follow-ups (2026-12-15).** Account deletion continues after a
+    RevenueCat delete error. Restore skips the 30s poll when sync-purchases
+    succeeds and only reports restored when a new pack appears. sync-purchases
+    is rate-limited per user and moves previously-owned grants on a missed
+    TRANSFER (`original_app_user_id` -> `store_transfer`). `store_apply`
+    returns `{packs, reason}` so the webhook fails only on unknown products.
+    Pack detail waits for board resolution, invalidates all tray ownership
+    after a successful poll, widget timelines cover 7 days, and the
+    history-table FK on pack_id is dropped. Deploy preflight checks live paid
+    packs have store_product_id before migration 46's free-pack rule applies.

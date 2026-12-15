@@ -274,7 +274,11 @@ export default function ShopScreen() {
       const deadline = Date.now() + 30_000;
       for (;;) {
         const merged = await refreshOwnership();
-        if (ids.every((id) => merged[id]) || Date.now() >= deadline) return;
+        if (ids.every((id) => merged[id])) {
+          invalidateTrayOwnership();
+          return;
+        }
+        if (Date.now() >= deadline) return;
         await new Promise((resolve) => setTimeout(resolve, 1_500));
       }
     },
@@ -405,16 +409,14 @@ export default function ShopScreen() {
         if (result === 'cancelled') return;
         showToast(`${pack.name} is yours`);
         void syncPurchases().catch(() => undefined);
-        void waitForEntitlements([pack.id])
-          .finally(() => invalidateTrayOwnership(selectedBoard?.id))
-          .catch(() => undefined);
+        void waitForEntitlements([pack.id]).catch(() => undefined);
       } catch (e) {
         showToast(storeError(e));
       } finally {
         setBusyPack(null);
       }
     },
-    [user, storeConfigured, offline, showToast, waitForEntitlements, selectedBoard?.id],
+    [user, storeConfigured, offline, showToast, waitForEntitlements],
   );
 
   const buyBundle = async () => {
@@ -436,9 +438,9 @@ export default function ShopScreen() {
       if (result === 'cancelled') return;
       showToast(`${featured.name} is yours`);
       void syncPurchases().catch(() => undefined);
-      void waitForEntitlements(bundleItems.map((item) => item.id))
-        .finally(() => invalidateTrayOwnership(selectedBoard?.id))
-        .catch(() => undefined);
+      void waitForEntitlements(bundleItems.map((item) => item.id)).catch(
+        () => undefined,
+      );
     } catch (e) {
       showToast(storeError(e));
     } finally {
@@ -453,34 +455,35 @@ export default function ShopScreen() {
     try {
       if (!storeConfigured) throw new Error('store_unavailable');
       const before = owned;
-      const hadPaidOwned = Boolean(
-        data?.packs.some(
-          (pack) =>
-            (Boolean(pack.storeProductId) && before[pack.id]) ||
-            pack.bundleItems.some(
-              (item) => Boolean(item.storeProductId) && before[item.id],
-            ),
-        ),
-      );
       await restorePurchases(user?.id);
-      await syncPurchases().catch(() => undefined);
-      // RevenueCat's restore may only trigger a later webhook; poll long
-      // enough for the entitlement to land before claiming success.
-      const deadline = Date.now() + 30_000;
-      let restored = false;
-      for (;;) {
-        const merged = await refreshOwnership();
-        if (Object.keys(merged).some((id) => merged[id] && !before[id])) {
-          restored = true;
-          break;
-        }
-        if (Date.now() >= deadline) break;
-        await new Promise((resolve) => setTimeout(resolve, 1_500));
+      let syncOk = true;
+      try {
+        await syncPurchases();
+      } catch {
+        syncOk = false;
       }
-      invalidateTrayOwnership(selectedBoard?.id);
-      showToast(
-        restored || hadPaidOwned ? 'Purchases restored' : 'No purchases to restore',
-      );
+      let restored = false;
+      if (syncOk) {
+        // The sync already applied RevenueCat's current purchases; one fresh
+        // ownership read is enough when there is nothing new.
+        const merged = await refreshOwnership();
+        restored = Object.keys(merged).some((id) => merged[id] && !before[id]);
+      } else {
+        // RevenueCat's restore may only trigger a later webhook; poll long
+        // enough for the entitlement to land before claiming success.
+        const deadline = Date.now() + 30_000;
+        for (;;) {
+          const merged = await refreshOwnership();
+          if (Object.keys(merged).some((id) => merged[id] && !before[id])) {
+            restored = true;
+            break;
+          }
+          if (Date.now() >= deadline) break;
+          await new Promise((resolve) => setTimeout(resolve, 1_500));
+        }
+      }
+      invalidateTrayOwnership();
+      showToast(restored ? 'Purchases restored' : 'No purchases to restore');
     } catch (e) {
       showToast(storeError(e));
     } finally {

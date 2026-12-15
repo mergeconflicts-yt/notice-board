@@ -20,8 +20,8 @@ values
 
 -- --- Purchase, out-of-order retries and refund ----------------------------
 select is(
-  public.store_apply('a0000000-0000-0000-0000-0000000000a1', array['com.test.store.a'],
-    true, 'app_store', 'txn-1', 1000),
+  ((public.store_apply('a0000000-0000-0000-0000-0000000000a1', array['com.test.store.a'],
+    true, 'app_store', 'txn-1', 1000) ->> 'packs')::integer),
   1, 'purchase grants the pack');
 
 select is(
@@ -30,8 +30,8 @@ select is(
   true, 'the granted entitlement is live');
 
 select is(
-  public.store_apply('a0000000-0000-0000-0000-0000000000a1', array['com.test.store.a'],
-    false, 'app_store', 'txn-1', 500),
+  ((public.store_apply('a0000000-0000-0000-0000-0000000000a1', array['com.test.store.a'],
+    false, 'app_store', 'txn-1', 500) ->> 'packs')::integer),
   0, 'an older refund cannot undo a newer purchase');
 
 select is(
@@ -40,8 +40,8 @@ select is(
   true, 'the pack is still owned after the stale event');
 
 select is(
-  public.store_apply('a0000000-0000-0000-0000-0000000000a1', array['com.test.store.a'],
-    false, 'app_store', 'txn-1', 2000),
+  ((public.store_apply('a0000000-0000-0000-0000-0000000000a1', array['com.test.store.a'],
+    false, 'app_store', 'txn-1', 2000) ->> 'packs')::integer),
   1, 'a newer refund revokes the pack');
 
 select is(
@@ -50,8 +50,8 @@ select is(
   true, 'the refunded pack is no longer owned');
 
 select is(
-  public.store_apply('a0000000-0000-0000-0000-0000000000a1', array['com.test.store.a'],
-    true, 'app_store', 'txn-1', 1000),
+  ((public.store_apply('a0000000-0000-0000-0000-0000000000a1', array['com.test.store.a'],
+    true, 'app_store', 'txn-1', 1000) ->> 'packs')::integer),
   0, 'a retried old purchase cannot re-grant after the refund');
 
 select is(
@@ -61,8 +61,8 @@ select is(
 
 -- --- Bundle expansion -----------------------------------------------------
 select is(
-  public.store_apply('a0000000-0000-0000-0000-0000000000a1', array['com.test.store.bundle'],
-    true, 'app_store', 'txn-bundle', 3000),
+  ((public.store_apply('a0000000-0000-0000-0000-0000000000a1', array['com.test.store.bundle'],
+    true, 'app_store', 'txn-bundle', 3000) ->> 'packs')::integer),
   2, 'a bundle purchase grants each pack in bundle_of');
 
 select is(
@@ -77,16 +77,16 @@ select is(
   0, 'the bundle itself is not an entitlement');
 
 select is(
-  public.store_apply('a0000000-0000-0000-0000-0000000000a1', array['com.test.unknown'],
-    true, 'app_store', 'txn-unknown', 3500),
+  ((public.store_apply('a0000000-0000-0000-0000-0000000000a1', array['com.test.unknown'],
+    true, 'app_store', 'txn-unknown', 3500) ->> 'packs')::integer),
   0, 'an unknown product grants nothing');
 
 insert into public.pack_catalog (id, kind, name, status)
 values ('test_store_promo', 'theme', 'Promo pack', 'live');
 
 select is(
-  public.store_apply('a0000000-0000-0000-0000-0000000000a9', array['com.test.store.a'],
-    true, 'app_store', 'txn-deleted', 3600),
+  ((public.store_apply('a0000000-0000-0000-0000-0000000000a9', array['com.test.store.a'],
+    true, 'app_store', 'txn-deleted', 3600) ->> 'packs')::integer),
   0, 'a deleted account gets no live entitlement');
 
 -- --- Transfer -------------------------------------------------------------

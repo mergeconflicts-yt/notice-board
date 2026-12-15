@@ -10,8 +10,8 @@ insert into public.pack_catalog (id, kind, name, status, store_product_id) value
   ('transfer_pack', 'theme', 'Transfer pack', 'live', 'com.test.transfer');
 
 select is(
-  public.store_apply('a0000000-0000-0000-0000-0000000000b1',
-    array['com.test.transfer'], true, 'app_store', 'txn-transfer', 100),
+  ((public.store_apply('a0000000-0000-0000-0000-0000000000b1',
+    array['com.test.transfer'], true, 'app_store', 'txn-transfer', 100) ->> 'packs')::integer),
   1, 'A buys the pack at event 100');
 
 select ok(
@@ -45,8 +45,8 @@ select is(
   0, 'B no longer owns it');
 
 select is(
-  public.store_apply('a0000000-0000-0000-0000-0000000000b1',
-    array['com.test.transfer'], false, 'app_store', 'txn-transfer', 400),
+  ((public.store_apply('a0000000-0000-0000-0000-0000000000b1',
+    array['com.test.transfer'], false, 'app_store', 'txn-transfer', 400) ->> 'packs')::integer),
   1, 'a later refund still applies to A');
 select is(
   (select count(*)::int from public.user_entitlements

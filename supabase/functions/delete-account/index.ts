@@ -46,12 +46,12 @@ Deno.serve(async (req: Request) => {
         },
       );
       if (!rcResponse.ok && rcResponse.status !== 404) {
-        console.error(`delete-account RevenueCat delete failed: HTTP ${rcResponse.status}`);
-        return new Response('could not delete account', { status: 500 });
+        console.error(
+          `delete-account RevenueCat delete failed: HTTP ${rcResponse.status}; continuing with auth delete`,
+        );
       }
     } catch (e) {
-      console.error('delete-account RevenueCat delete failed:', e);
-      return new Response('could not delete account', { status: 500 });
+      console.error('delete-account RevenueCat delete failed; continuing with auth delete:', e);
     }
   } else {
     console.warn(

@@ -225,20 +225,20 @@ Deno.serve(async (req: Request) => {
 
   if (error) return fail('store_apply_failed');
 
-  const packs = Number(data ?? 0);
-  if (grant && packs === 0) {
-    const { data: matched, error: matchError } = await admin.rpc('store_target_packs', {
-      p_product_ids: productIds,
-    });
-    if (matchError) return fail('product_lookup_failed');
-    if (!Array.isArray(matched) || matched.length === 0) {
-      console.error(
-        `revenuecat ${event.type} ${event.id}: no catalogue packs for product ${productIds.join(', ')}`,
-      );
-      return fail('unknown_product');
-    }
-    return fail('no_packs_granted');
+  const result = (data ?? {}) as { packs?: number; reason?: string };
+  const packs = Number(result.packs ?? 0);
+  const reason = typeof result.reason === 'string' ? result.reason : null;
+  if (reason === 'unknown_product') {
+    console.error(
+      `revenuecat ${event.type} ${event.id}: no catalogue packs for product ${productIds.join(', ')}`,
+    );
+    return fail('unknown_product');
   }
 
-  return finish({ ok: true, applied: grant ? 'grant' : 'revoke', packs });
+  return finish({
+    ok: true,
+    applied: grant ? 'grant' : 'revoke',
+    packs,
+    ...(reason && reason !== 'applied' ? { reason } : {}),
+  });
 });

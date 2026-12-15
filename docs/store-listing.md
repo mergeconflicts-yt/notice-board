@@ -125,8 +125,8 @@ account.
   same Supabase user id so boards and packs come with it (no account is
   required to buy).
 - **Account deletion**: deleting the account removes the Supabase profile/auth
-  user, deletes the RevenueCat customer, and keeps the minimal store purchase
-  record needed for Restore.
+  user, requests deletion of the RevenueCat customer, and keeps the minimal
+  store purchase record needed for Restore.
 - **UGC moderation** (both stores ask): any member can Report a post to the
   board owner from the post screen; owners can remove posts/members and
   block rejoin (from the fridge menu). State this in the review notes.

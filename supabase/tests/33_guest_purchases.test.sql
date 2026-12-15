@@ -11,8 +11,8 @@ insert into public.pack_catalog (id, kind, name, status, store_product_id) value
   ('guest_guard_pack', 'theme', 'Guest purchase pack', 'live', 'com.test.guest.guard');
 
 select is(
-  public.store_apply('a0000000-0000-0000-0000-0000000000f1',
-    array['com.test.guest.guard'], true, 'app_store', 'txn-guest', 100),
+  ((public.store_apply('a0000000-0000-0000-0000-0000000000f1',
+    array['com.test.guest.guard'], true, 'app_store', 'txn-guest', 100) ->> 'packs')::integer),
   1, 'a purchase for an anonymous guest grants the pack');
 select is(
   (select count(*)::int from public.user_entitlements
@@ -21,8 +21,8 @@ select is(
   1, 'the guest owns the entitlement');
 
 select is(
-  public.store_apply('a0000000-0000-0000-0000-0000000000f2',
-    array['com.test.guest.guard'], true, 'app_store', 'txn-signed', 200),
+  ((public.store_apply('a0000000-0000-0000-0000-0000000000f2',
+    array['com.test.guest.guard'], true, 'app_store', 'txn-signed', 200) ->> 'packs')::integer),
   1, 'a signed-in account still buys normally');
 select ok(
   public.store_transfer('a0000000-0000-0000-0000-0000000000f2',

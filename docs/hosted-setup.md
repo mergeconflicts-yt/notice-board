@@ -653,7 +653,22 @@ purchase grants the pack and records `SANDBOX`.
   `scripts/test-revenuecat-webhook.sh` remains the local end-to-end script.
 - **Account deletion.** `delete-account` also DELETEs the RevenueCat customer
   (`DELETE /v1/subscribers/{user.id}`) before removing the auth user when
-  `REVENUECAT_SECRET_API_KEY` is set; failures are retryable.
+  `REVENUECAT_SECRET_API_KEY` is set. RevenueCat failures are logged and the
+  auth delete still continues (guest sign-out must not be blocked).
+- **Post-review fixes (2026-12-15).** `delete-account` logs RevenueCat delete
+  failures and still removes the auth user. Restore refreshes once after a
+  successful `sync-purchases` and only polls when the sync fails; the restore
+  toast requires a real newly-owned pack. `sync-purchases` is rate-limited per
+  user (20/hour via `store_sync_rate_limit`) and calls `store_transfer` when
+  RevenueCat reports a previous identified owner (`original_app_user_id`).
+  `store_apply` now returns `{packs, reason}` so the webhook fails only on an
+  unknown product and records archived/stale no-op events. Pack detail waits
+  for the selected board before fetching/rendering its action button and
+  invalidates tray ownership for all boards once the entitlement lands. The
+  widget timeline covers 7 days (max 32 entries). `store_entitlement_history`
+  no longer FK-blocks profile deletion. `deploy.yml` checks before pushing that
+  no live paid non-bundle pack is missing `store_product_id` (which migration
+  46 would treat as free).
 - **Hosted seed check.** `deploy.yml`'s production posture check now fails if
   the seed-only `dev_grant_promo_packs` trigger/function or any
   `user_entitlements.source = 'promo'` rows exist on the hosted project.

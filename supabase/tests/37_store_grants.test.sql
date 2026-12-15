@@ -13,8 +13,8 @@ insert into public.pack_catalog (id, kind, name, status, store_product_id, bundl
    array['grant_pack_a', 'grant_pack_b']);
 
 select is(
-  public.store_apply('a0000000-0000-0000-0000-000000000081',
-    array['com.test.grant.a'], true, 'app_store', 'txn-a', 100),
+  ((public.store_apply('a0000000-0000-0000-0000-000000000081',
+    array['com.test.grant.a'], true, 'app_store', 'txn-a', 100) ->> 'packs')::integer),
   1, 'pack A purchase grants one pack');
 select is(
   (select count(*)::int from public.user_entitlements
@@ -23,8 +23,8 @@ select is(
   1, 'pack A is live');
 
 select is(
-  public.store_apply('a0000000-0000-0000-0000-000000000081',
-    array['com.test.grant.bundle'], true, 'app_store', 'txn-bundle', 200),
+  ((public.store_apply('a0000000-0000-0000-0000-000000000081',
+    array['com.test.grant.bundle'], true, 'app_store', 'txn-bundle', 200) ->> 'packs')::integer),
   2, 'bundle purchase grants both packs');
 select is(
   (select count(*)::int from public.user_entitlements
@@ -33,8 +33,8 @@ select is(
   2, 'both bundle packs are live');
 
 select is(
-  public.store_apply('a0000000-0000-0000-0000-000000000081',
-    array['com.test.grant.a'], false, 'app_store', 'txn-a', 300),
+  ((public.store_apply('a0000000-0000-0000-0000-000000000081',
+    array['com.test.grant.a'], false, 'app_store', 'txn-a', 300) ->> 'packs')::integer),
   1, 'refunding pack A applies to its grant');
 select is(
   (select revoked_at is null from public.user_entitlements
@@ -53,8 +53,8 @@ select is(
   1, 'the bundle grant is still active for pack A');
 
 select is(
-  public.store_apply('a0000000-0000-0000-0000-000000000081',
-    array['com.test.grant.a'], true, 'app_store', 'txn-a2', 350),
+  ((public.store_apply('a0000000-0000-0000-0000-000000000081',
+    array['com.test.grant.a'], true, 'app_store', 'txn-a2', 350) ->> 'packs')::integer),
   1, 're-buying pack A creates a new active grant');
 select is(
   (select count(*)::int from public.store_entitlement_grants
@@ -63,8 +63,8 @@ select is(
   2, 'pack A now has its own grant plus the bundle grant');
 
 select is(
-  public.store_apply('a0000000-0000-0000-0000-000000000081',
-    array['com.test.grant.bundle'], false, 'app_store', 'txn-bundle', 400),
+  ((public.store_apply('a0000000-0000-0000-0000-000000000081',
+    array['com.test.grant.bundle'], false, 'app_store', 'txn-bundle', 400) ->> 'packs')::integer),
   2, 'refunding the bundle applies to both bundle grants');
 select is(
   (select revoked_at is null from public.user_entitlements
@@ -78,8 +78,8 @@ select is(
   true, 'pack B is revoked when no grant remains');
 
 select is(
-  public.store_apply('a0000000-0000-0000-0000-000000000081',
-    array['com.test.grant.a'], false, 'app_store', 'txn-a2', 500),
+  ((public.store_apply('a0000000-0000-0000-0000-000000000081',
+    array['com.test.grant.a'], false, 'app_store', 'txn-a2', 500) ->> 'packs')::integer),
   1, 'refunding pack A again clears its last grant');
 select is(
   (select revoked_at is not null from public.user_entitlements
@@ -88,8 +88,8 @@ select is(
   true, 'pack A is revoked once no grant remains');
 
 select is(
-  public.store_apply('a0000000-0000-0000-0000-000000000081',
-    array['com.test.grant.a'], true, 'app_store', 'txn-a', 50),
+  ((public.store_apply('a0000000-0000-0000-0000-000000000081',
+    array['com.test.grant.a'], true, 'app_store', 'txn-a', 50) ->> 'packs')::integer),
   0, 'a stale retried purchase cannot re-grant');
 select is(
   (select revoked_at is not null from public.user_entitlements
