@@ -86,19 +86,28 @@ Functionality**:
 | User ID | Always (every Supabase account, including guests) | Internal account id + provider subject when linked with Apple/Google |
 | Photos | Only photos the user posts | Resized + re-encoded, EXIF/GPS stripped |
 | Other User Content | Notes, lists, dates the user posts | Visible only to invited board members |
+| Purchases | Only when buying an optional pack | Purchase history (packs owned, store, transaction ID, environment, refund status), linked to the user; purpose App Functionality |
 
-Data is hosted by Supabase (processor, TLS in transit), sign-in codes are
-sent by Resend (email processor), and data is never sold,
-never used for tracking or advertising. Deletion: in-app Delete account
-(You screen); guest sign-out deletes the guest account outright.
+Data is hosted by Supabase (processor, TLS in transit), sign-in codes are sent
+by Resend (email processor), purchase validation and purchase history are
+handled by RevenueCat (processor, linked to the Supabase user ID), and Apple or
+Google processes payments and refunds. Data is never sold, never used for
+tracking or advertising. Deletion: in-app Delete account (You screen); guest
+sign-out deletes the guest account outright. Purchase records are retained
+after account deletion so Restore can recover packs bought with the same store
+account.
 
 ## 6. Google Data Safety (ready to paste)
 
 - **Collects**: Name, User ID (internal Supabase id for every account,
   including guests), Email address (email sign-in only), Photos (user
-  posts only), Files and docs (notes/lists/dates the user posts).
+  posts only), Files and docs (notes/lists/dates the user posts), Purchase
+  history (optional packs owned, store transaction ID, store and refund
+  status).
 - **Shares**: None (processors only: Supabase hosting, Resend email codes,
-  Cloudflare Turnstile bot protection, Apple/Google only when the user links them).
+  Cloudflare Turnstile bot protection, RevenueCat purchase validation and
+  history, Apple/Google for payments and refunds, and Apple/Google sign-in only
+  when the user links them).
 - **Security**: Encrypted in transit; users can request deletion (in-app
   Delete account + `website/contact.html` data requests, 30-day response).
 - **Not collected**: location, contacts, advertising IDs, app
@@ -108,6 +117,16 @@ never used for tracking or advertising. Deletion: in-app Delete account
 
 - **Demo access**: none needed — the app opens as a guest with no login.
   Tell review to tap "Use as guest".
+- **Purchases & Restore**: open **Shop**, tap a paid decoration pack (or the
+  collection bundle), confirm with the sandbox App Store / Play test account;
+  the pack unlocks in the shop and on the pack detail screen after the store
+  sheet closes. **Restore** is the button in the top-right of the Shop header.
+  Purchases work as a guest or a saved account; saving the account keeps the
+  same Supabase user id so boards and packs come with it (no account is
+  required to buy).
+- **Account deletion**: deleting the account removes the Supabase profile/auth
+  user, deletes the RevenueCat customer, and keeps the minimal store purchase
+  record needed for Restore.
 - **UGC moderation** (both stores ask): any member can Report a post to the
   board owner from the post screen; owners can remove posts/members and
   block rejoin (from the fridge menu). State this in the review notes.

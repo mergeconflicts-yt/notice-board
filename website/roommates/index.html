@@ -16,7 +16,7 @@
 <meta property="og:description" content="Rent, bins, chores and the shopping list, on one shared board." />
 <meta property="og:image" content="https://fridge-board.kranehx.com/og.png" />
 <meta name="twitter:card" content="summary_large_image" />
-<link rel="stylesheet" href="../styles.css?v=20" />
+<link rel="stylesheet" href="../styles.css?v=21" />
 </head>
 <body>
 
@@ -26,7 +26,7 @@
     <a href="../families/">Families</a>
     <a href="../index.html#how-it-works">How it works</a>
     <a href="../privacy.html">Privacy</a>
-    <a href="../index.html#questions">FAQ</a>
+    <a href="#questions">FAQ</a>
   </nav>
   <a class="btn btn-dark btn-small" href="#get-the-app">Get the app</a>
 </header>
@@ -66,7 +66,25 @@
           <span><strong>Google Play</strong></span>
         </a>
       </div>
-      <p class="cta-note">Free <span class="gn-sep">·</span> iPhone &amp; Android <span class="gn-sep">·</span> Try it as a guest</p>
+      <p class="cta-note">Free to use <span class="gn-sep">·</span> iPhone &amp; Android <span class="gn-sep">·</span> Try it as a guest</p>
+    </div>
+  </section>
+  <section class="section" id="questions">
+    <p class="eyebrow">Questions</p>
+    <h2 class="hand section-title">Good questions.</h2>
+    <div class="faq" id="faq">
+      <details open>
+        <summary>Is it free?<span aria-hidden="true">✕</span></summary>
+        <p>Yes. Fridge Board is free to use, with no ads and nothing to buy to keep your board working. Optional decoration packs are one-time purchases, never a subscription.</p>
+      </details>
+      <details>
+        <summary>Do I need an account?<span aria-hidden="true">+</span></summary>
+        <p>No. Tap "Use as guest" and you're on a board in seconds. You can save your account later with Apple, Google or email, and every board comes with you.</p>
+      </details>
+      <details>
+        <summary>Can people reply to a post?<span aria-hidden="true">+</span></summary>
+        <p>No, there are no replies, threads or reactions. You post it and you're done, so nothing turns into a debate.</p>
+      </details>
     </div>
   </section>
 </main>
@@ -95,5 +113,28 @@ document.querySelectorAll('a.store-btn[data-placeholder]').forEach((a) => {
 });
 </script>
 
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Is it free?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Fridge Board is free to use, with no ads and nothing to buy to keep your board working. Optional decoration packs are one-time purchases, never a subscription." }
+    },
+    {
+      "@type": "Question",
+      "name": "Do I need an account?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No. Tap Use as guest and you're on a board in seconds. You can save your account later with Apple, Google or email, and every board comes with you." }
+    },
+    {
+      "@type": "Question",
+      "name": "Can people reply to a post?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No, there are no replies, threads or reactions. You post it and you're done, so nothing turns into a debate." }
+    }
+  ]
+}
+</script>
 </body>
 </html>
