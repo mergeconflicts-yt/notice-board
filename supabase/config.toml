@@ -423,6 +423,12 @@ verify_jwt = false
 # RevenueCat bearer token or HMAC signature itself and fails closed.
 verify_jwt = false
 
+[functions.sync-purchases]
+# Called by the app with the caller's JWT after a purchase or Restore to
+# recover a missed webhook. The function reads only the caller's own
+# RevenueCat customer record and applies purchases with the service role.
+verify_jwt = true
+
 [functions.upload-photo]
 # Called by the app with the caller's JWT; the function re-checks intent
 # ownership itself. JWT verification stays on. This is the only writer of

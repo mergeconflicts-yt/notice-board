@@ -133,6 +133,16 @@ describe('stripJpegMetadata', () => {
     );
   });
 
+  it('rejects a second SOF segment', () => {
+    assert.equal(
+      stripJpegMetadata(
+        jpeg([SOI, ...tables(), sof0(16, 16), sof0(640, 480), sosScan(), EOI]),
+      ),
+      null,
+      'multiple SOF headers must fail closed',
+    );
+  });
+
   it('rejects non-JPEG input', () => {
     assert.equal(stripJpegMetadata(Uint8Array.from([0x89, 0x50, 0x4e, 0x47])), null);
     assert.equal(stripJpegMetadata(new Uint8Array(0)), null);

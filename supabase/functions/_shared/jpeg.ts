@@ -160,6 +160,10 @@ export function stripJpegMetadata(input: Uint8Array): StrippedJpeg | null {
     }
 
     if (isStartOfFrame(marker)) {
+      // Exactly one SOF is allowed: a second SOF can carry different
+      // dimensions and make the decoder allocate far more than the checked
+      // header claims.
+      if (sawSOF) return null;
       // SOF layout: precision(1) height(2) width(2) components…
       if (len < 8 || pos > n) return null;
       const h = u16(segStart + 5);

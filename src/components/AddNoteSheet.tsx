@@ -231,7 +231,6 @@ export function AddNoteSheet({
       {
         packId: string;
         packName: string;
-        priceLabel: string | null;
         premium: boolean;
         options: PaperOption[];
       }
@@ -243,7 +242,6 @@ export function AddNoteSheet({
         map.set(option.packId, {
           packId: option.packId,
           packName: option.packName,
-          priceLabel: option.priceLabel,
           premium: !option.available,
           options: [option],
         });
@@ -716,9 +714,7 @@ export function AddNoteSheet({
                           accessibilityRole="button"
                           accessibilityLabel={`See ${section.packName} pack details`}
                         >
-                          <Text style={styles.paperGetText}>
-                            Get for {section.priceLabel ?? 'pack'}
-                          </Text>
+                          <Text style={styles.paperGetText}>Get pack</Text>
                         </Pressable>
                       ) : null}
                     </View>

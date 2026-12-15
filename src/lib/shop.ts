@@ -23,19 +23,24 @@ export function isFreePack(pack: ShopPack): boolean {
   return !pack.storeProductId && pack.kind !== 'bundle';
 }
 
-const CACHE_PREFIX = 'notice.shop.v1';
+const CACHE_PREFIX = 'notice.shop.v2';
 
-function cacheKey(userId: string | null, region: string | null): string {
-  return `${CACHE_PREFIX}:${userId ?? 'anon'}:${region ?? 'all'}:${SHOP_RENDERER}`;
+function cacheKey(
+  userId: string | null,
+  region: string | null,
+  boardId: string | null,
+): string {
+  return `${CACHE_PREFIX}:${userId ?? 'anon'}:${region ?? 'all'}:${boardId ?? 'noboard'}:${SHOP_RENDERER}`;
 }
 
 /** Last shop payload, shown immediately on the next open before refreshing. */
 export async function readShopCache(
   userId: string | null,
   region: string | null,
+  boardId: string | null = null,
 ): Promise<ShopData | null> {
   try {
-    const raw = await AsyncStorage.getItem(cacheKey(userId, region));
+    const raw = await AsyncStorage.getItem(cacheKey(userId, region, boardId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as ShopData;
     if (!Array.isArray(parsed?.categories) || !Array.isArray(parsed?.packs)) return null;
@@ -49,9 +54,10 @@ export async function writeShopCache(
   userId: string | null,
   region: string | null,
   data: ShopData,
+  boardId: string | null = null,
 ): Promise<void> {
   try {
-    await AsyncStorage.setItem(cacheKey(userId, region), JSON.stringify(data));
+    await AsyncStorage.setItem(cacheKey(userId, region, boardId), JSON.stringify(data));
   } catch {
     // Best effort — the catalogue refreshes on the next open anyway.
   }

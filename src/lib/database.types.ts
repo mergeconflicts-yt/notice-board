@@ -1060,6 +1060,10 @@ export type Database = {
         Args: { p_board_id: string; p_user_id: string }
         Returns: undefined
       }
+      board_can_use_many: {
+        Args: { p_board_id: string; p_pack_ids: string[] }
+        Returns: Json
+      }
       board_can_use: {
         Args: { p_board_id: string; p_pack_id: string }
         Returns: boolean
@@ -1100,11 +1104,16 @@ export type Database = {
       delete_board: { Args: { p_board_id: string }; Returns: undefined }
       dismiss_reports: { Args: { p_item_id: string }; Returns: undefined }
       get_shop: {
-        Args: { p_region: string | null; p_renderer: number }
+        Args: { p_board_id?: string | null; p_region: string | null; p_renderer: number }
         Returns: Json
       }
       get_pack_detail: {
-        Args: { p_pack_id: string; p_region: string | null; p_renderer: number }
+        Args: {
+          p_board_id?: string | null
+          p_pack_id: string
+          p_region: string | null
+          p_renderer: number
+        }
         Returns: Json
       }
       get_door_options: {

@@ -23,7 +23,7 @@ import { prefetchPackArt } from '../../lib/packAssets';
 import { invalidateTrayOwnership } from '../../lib/trayCache';
 import { recallBoard } from '../../lib/lastBoard';
 import { canUseStore } from '../../lib/purchaseGate';
-import { boardCanUse, friendlyMessage, getPacks, getShop } from '../../lib/api';
+import { boardCanUseMany, friendlyMessage, getPacks, getShop, syncPurchases } from '../../lib/api';
 import {
   configureStore,
   getStorePrices,
@@ -50,6 +50,9 @@ function storeError(e: unknown): string {
   if (e instanceof Error) {
     if (e.message === 'store_unavailable') return "Purchases aren't available in this build.";
     if (e.message === 'product_unavailable') return "This pack isn't in the store yet.";
+    if (e.message === 'store_identity') {
+      return "Couldn't confirm your account for purchases. Please try again.";
+    }
   }
   return friendlyMessage(e);
 }
@@ -132,17 +135,17 @@ export default function ShopScreen() {
     if (status !== 'ready' || !user?.id) return;
     let alive = true;
     void (async () => {
-      const cached = await readShopCache(user.id, region);
+      const cached = await readShopCache(user.id, region, selectedBoard?.id ?? null);
       if (!alive) return;
       if (cached) {
         setData(cached);
         setLoading(false);
       }
       try {
-        // Shop rows carry the price/ownership; the pack rows carry the paper
-        // specs used by each card's mini preview.
+        // Shop rows carry the price/ownership for the selected board; the
+        // pack rows carry the paper specs used by each card's mini preview.
         const [fresh, catalog] = await Promise.all([
-          getShop(SHOP_RENDERER, region),
+          getShop(SHOP_RENDERER, region, selectedBoard?.id ?? null),
           getPacks().catch(() => []),
         ]);
         if (!alive) return;
@@ -165,7 +168,7 @@ export default function ShopScreen() {
         setData(enriched);
         setError(null);
         setOffline(false);
-        void writeShopCache(user.id, region, enriched);
+        void writeShopCache(user.id, region, enriched, selectedBoard?.id ?? null);
       } catch (e) {
         if (!alive) return;
         if (cached) {
@@ -184,7 +187,7 @@ export default function ShopScreen() {
     return () => {
       alive = false;
     };
-  }, [status, user?.id, region, reloadKey]);
+  }, [status, user?.id, region, reloadKey, selectedBoard?.id]);
 
   const productIds = useMemo(() => {
     const ids = new Set<string>();
@@ -239,21 +242,24 @@ export default function ShopScreen() {
       ids.add(pack.id);
       for (const item of pack.bundleItems) ids.add(item.id);
     }
-    const next: Record<string, boolean> = {};
+    let next: Record<string, boolean> = {};
     if (selectedBoard) {
-      await Promise.all(
-        [...ids].map(async (id) => {
-          next[id] = await boardCanUse(selectedBoard.id, id).catch(() => false);
-        }),
-      );
+      try {
+        next = await boardCanUseMany(selectedBoard.id, [...ids]);
+      } catch {
+        // Leave a failed check out of the merge; the server flags (or a later
+        // poll) remain in place rather than caching "not owned".
+      }
     }
-    const merged: Record<string, boolean> = { ...serverOwned, ...next };
-    // A fire-and-forget fallback to the server's own ownership flags, in case
-    // a store call succeeded before the entitlement webhook landed.
+    const merged: Record<string, boolean> = selectedBoard
+      ? { ...serverOwned, ...next }
+      : { ...serverOwned };
+    // Free packs have no store entitlement; `board_can_use` only special-cases
+    // starter, so keep every live free pack owned.
     for (const pack of data.packs) {
-      if (pack.owned || pack.hidden) merged[pack.id] = true;
+      if (!pack.storeProductId && pack.kind !== 'bundle') merged[pack.id] = true;
       for (const item of pack.bundleItems) {
-        if (item.owned) merged[item.id] = true;
+        if (!item.storeProductId) merged[item.id] = true;
       }
     }
     setOwnership({ forData: data, map: merged });
@@ -395,9 +401,10 @@ export default function ShopScreen() {
       if (!productId) return;
       setBusyPack(pack.id);
       try {
-        const result = await purchaseProduct(productId);
+        const result = await purchaseProduct(productId, user?.id);
         if (result === 'cancelled') return;
         showToast(`${pack.name} is yours`);
+        void syncPurchases().catch(() => undefined);
         void waitForEntitlements([pack.id])
           .finally(() => invalidateTrayOwnership(selectedBoard?.id))
           .catch(() => undefined);
@@ -425,9 +432,10 @@ export default function ShopScreen() {
     if (!productId) return;
     setBusyPack(featured.id);
     try {
-      const result = await purchaseProduct(productId);
+      const result = await purchaseProduct(productId, user?.id);
       if (result === 'cancelled') return;
       showToast(`${featured.name} is yours`);
+      void syncPurchases().catch(() => undefined);
       void waitForEntitlements(bundleItems.map((item) => item.id))
         .finally(() => invalidateTrayOwnership(selectedBoard?.id))
         .catch(() => undefined);
@@ -444,10 +452,35 @@ export default function ShopScreen() {
     setRestoring(true);
     try {
       if (!storeConfigured) throw new Error('store_unavailable');
-      await restorePurchases();
-      await refreshOwnership();
+      const before = owned;
+      const hadPaidOwned = Boolean(
+        data?.packs.some(
+          (pack) =>
+            (Boolean(pack.storeProductId) && before[pack.id]) ||
+            pack.bundleItems.some(
+              (item) => Boolean(item.storeProductId) && before[item.id],
+            ),
+        ),
+      );
+      await restorePurchases(user?.id);
+      await syncPurchases().catch(() => undefined);
+      // RevenueCat's restore may only trigger a later webhook; poll long
+      // enough for the entitlement to land before claiming success.
+      const deadline = Date.now() + 30_000;
+      let restored = false;
+      for (;;) {
+        const merged = await refreshOwnership();
+        if (Object.keys(merged).some((id) => merged[id] && !before[id])) {
+          restored = true;
+          break;
+        }
+        if (Date.now() >= deadline) break;
+        await new Promise((resolve) => setTimeout(resolve, 1_500));
+      }
       invalidateTrayOwnership(selectedBoard?.id);
-      showToast('Purchases restored');
+      showToast(
+        restored || hadPaidOwned ? 'Purchases restored' : 'No purchases to restore',
+      );
     } catch (e) {
       showToast(storeError(e));
     } finally {
@@ -623,8 +656,9 @@ export default function ShopScreen() {
           </Text>
         ) : null}
         <Text style={styles.footer}>
-          One-time purchases. Shared with everyone on the board and with Family Sharing.
-          All art is original to Fridge Board.
+          One-time purchases. Shared with everyone on the board
+          {Platform.OS === 'ios' ? ' and with Family Sharing' : ''}. All art is original to
+          Fridge Board.
         </Text>
       </View>
     );

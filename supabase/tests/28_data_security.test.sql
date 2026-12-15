@@ -179,7 +179,7 @@ select is(
 select ok(
   (select 'search_path=""' = any(p.proconfig)
     from pg_proc p
-    where p.oid = 'public.store_apply(uuid,text[],boolean,text,text,bigint)'::regprocedure),
+    where p.oid = 'public.store_apply(uuid,text[],boolean,text,text,bigint,text)'::regprocedure),
   'store_apply pins an empty search_path');
 select ok(
   (select 'search_path=""' = any(p.proconfig)

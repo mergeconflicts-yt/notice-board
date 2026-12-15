@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { boardCanUse, getPacks } from './api';
+import { boardCanUseMany, getPacks } from './api';
 import type { Pack } from '../types';
 
 /** Session cache for the decoration tray. The pack catalogue is global and
@@ -8,7 +8,7 @@ import type { Pack } from '../types';
  *  opens. */
 export type TrayPack = Pick<
   Pack,
-  'id' | 'name' | 'priceLabel' | 'availableUntil' | 'kind'
+  'id' | 'name' | 'availableUntil' | 'kind'
 >;
 
 const ACCESS_TTL = 5 * 60_000;
@@ -27,7 +27,6 @@ export function loadTrayPacks(): Promise<TrayPack[]> {
           .map((pack) => ({
             id: pack.id,
             name: pack.name,
-            priceLabel: pack.priceLabel,
             availableUntil: pack.availableUntil,
             kind: pack.kind,
           }));
@@ -118,20 +117,52 @@ export function loadTrayOwnership(
   const inflight = accessInflight.get(boardId);
   if (inflight) return inflight;
 
-  const request = Promise.all(
-    packIds.map(async (id) => {
-      const owned =
-        id === 'starter'
-          ? true
-          : await boardCanUse(boardId, id).catch(() => false);
-      return [id, owned] as const;
-    }),
-  )
-    .then((entries) => {
-      const owned = Object.fromEntries(entries) as Record<string, boolean>;
-      accessCache.set(boardId, { at: Date.now(), owned });
-      void writeStoredTrayOwnership(boardId, owned);
-      return owned;
+  const request = boardCanUseMany(boardId, packIds)
+    .then((map) =>
+      packIds.map((id) => ({
+        id,
+        ok: true,
+        owned: id === 'starter' ? true : map[id] === true,
+      })),
+    )
+    .catch(() =>
+      packIds.map((id) => ({
+        id,
+        ok: false,
+        owned: false,
+      })),
+    )
+    .then(async (entries) => {
+      const previous =
+        accessCache.get(boardId)?.owned ?? (await readStoredTrayOwnership(boardId)) ?? {};
+      const toCache: Record<string, boolean> = { ...previous };
+      const shown: Record<string, boolean> = {};
+      let changed = false;
+      for (const entry of entries) {
+        if (entry.ok) {
+          toCache[entry.id] = entry.owned;
+          shown[entry.id] = entry.owned;
+          changed = true;
+        } else {
+          // A failed RPC is not proof of "not owned": show the last known
+          // value (default false) but never persist/cache the failure.
+          delete toCache[entry.id];
+          shown[entry.id] = previous[entry.id] ?? false;
+        }
+      }
+      if (changed) {
+        accessCache.set(boardId, { at: Date.now(), owned: toCache });
+        void writeStoredTrayOwnership(boardId, toCache);
+      } else {
+        // Keep successful cached values, but drop failed ids so the next open
+        // retries them immediately.
+        const current = accessCache.get(boardId);
+        if (current) {
+          accessCache.set(boardId, { at: current.at, owned: toCache });
+          void writeStoredTrayOwnership(boardId, toCache);
+        }
+      }
+      return shown;
     })
     .finally(() => {
       accessInflight.delete(boardId);

@@ -694,12 +694,13 @@ implemented slightly differently. Appended as work proceeds.
     door finishes are still listed with a star; tapping one opens that pack's
     detail page so it can be bought.
 
-66. **Guests cannot buy packs (2026-12-11).** The shop and pack detail ask
-    guests to **Save your account** and send them to Profile (the same user id
-    is linked, so boards are kept). Restore is gated the same way. Server-side,
-    `store_apply` ignores anonymous accounts and `store_transfer` refuses an
-    anonymous destination, so an old client or a stray RevenueCat delivery
-    cannot create guest ownership.
+66. **Guests cannot buy packs (2026-12-11; superseded 2026-12-15).** The shop
+    and pack detail asked guests to **Save your account**. Server-side,
+    `store_apply` ignored anonymous accounts and `store_transfer` refused an
+    anonymous destination. Superseded for App Store guideline 5.1.1: guests
+    have a stable user id and saving the account keeps it, so migration
+    `20261215000043_guest_purchases.sql` allows guest purchases/transfers and
+    `canUseStore` no longer gates them.
 
 67. **Matchday rebuilt from its design board (2026-12-14).** The printed
     Matchday board arrived with a chalkboard door, three papers (Tactics
@@ -777,3 +778,31 @@ implemented slightly differently. Appended as work proceeds.
     to `dist/packs/cute/v4` with
     `PACK_ASSETS_VERSION=4 npm run bake:packs -- --pack cute` and uploaded to
     the local `packs` bucket; `assets_version` is now 4.
+
+71. **Purchase flow review fixes (2026-12-15).** Webhook recovery via the new
+    `sync-purchases` Edge Function (called after purchase and Restore; reads
+    the caller's RevenueCat REST v1 customer record); RevenueCat identity is
+    configured/verified before purchase and logged out on sign-out; pack detail
+    polls for the entitlement like the shop; `get_shop` / `get_pack_detail`
+    take a board id and scope `owned` to that board; tray/paper pickers show
+    "Get pack" without a catalogue price; and widget cleanup now clears
+    photos and cannot be repopulated by an in-flight sync.
+
+72. **Medium review hardening (2026-12-15).** Store entitlements are tracked
+    per product in `store_entitlement_grants` so pack+bundle refunds only
+    revoke the matching purchase; grants matching zero catalogue packs fail
+    the webhook instead of being acknowledged; iOS-only Family Sharing copy;
+    Restore polls for the webhook before claiming success; `post_item` rejects
+    another member's id; `paper_style` is exact and length-capped; chunked
+    board snapshots are JSON-wrapped per chunk; ownership RPC failures are not
+    cached; `pack_is_free` is the one free-pack rule; and upload-photo rejects
+    multiple SOF segments with capped JPEG decode memory/resolution.
+
+73. **Good-to-have hardening (2026-12-15).** Added batched
+    `board_can_use_many` for shop/tray/paper ownership; rewrote
+    `get_widget_boards` to start from `board_members`; widget timeline entries
+    roll day labels at local midnight and widget photos reuse cached files
+    (temp resized files removed); retired owned pack papers are accepted;
+    RevenueCat pure helpers have unit tests; `delete-account` also deletes the
+    RevenueCat customer; deploy posture check rejects seed promo
+    trigger/function/rows; RevenueCat dashboard settings checklist expanded.

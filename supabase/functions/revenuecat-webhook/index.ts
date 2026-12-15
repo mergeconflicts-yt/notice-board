@@ -15,82 +15,31 @@
 //   - `store_apply` ignores events older than the last one already applied,
 //     which stops a retried INITIAL_PURCHASE from undoing a later refund.
 //
-// Only PRODUCTION events may grant packs: SANDBOX/TestFlight deliveries are
-// acknowledged but ignored unless REVENUECAT_ALLOW_SANDBOX is set for a
-// local/staging run.
+// PRODUCTION and SANDBOX (App Review / TestFlight) events both grant packs.
+// Each entitlement row records the RevenueCat environment so sandbox test
+// grants can be filtered or expired independently; other environments are
+// acknowledged and ignored.
 //
 // Configure the webhook in RevenueCat with either the bearer token
 // (REVENUECAT_WEBHOOK_SECRET) or HMAC signing
 // (REVENUECAT_WEBHOOK_SIGNING_SECRET). No secret configured => fail closed.
 import { createClient } from 'jsr:@supabase/supabase-js@2.116.0';
 import { safeEqual } from '../_shared/auth.ts';
-
-type RevenueCatEvent = {
-  id?: string;
-  type?: string;
-  app_user_id?: string;
-  original_app_user_id?: string;
-  aliases?: string[];
-  product_id?: string;
-  new_product_id?: string | null;
-  store?: string;
-  environment?: string;
-  transaction_id?: string;
-  expiration_at_ms?: number | null;
-  event_timestamp_ms?: number;
-  cancel_reason?: string | null;
-  transferred_from?: string[];
-  transferred_to?: string[];
-};
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** Grant access. NON_RENEWING_PURCHASE is RevenueCat's normal one-time event;
- *  INITIAL_PURCHASE covers non-consumables and subscription starts. */
-const GRANT = new Set([
-  'INITIAL_PURCHASE',
-  'NON_RENEWING_PURCHASE',
-  'RENEWAL',
-  'UNCANCELLATION',
-  'REFUND_REVERSED',
-]);
-
-/** Revoke access. CANCELLATION is a refund for a non-renewing purchase; for a
- *  subscription it only means auto-renew is off, so it is ignored there (the
- *  later EXPIRATION revokes). We sell one-time packs only today. */
-const REVOKE = new Set(['CANCELLATION', 'EXPIRATION']);
+import {
+  GRANT,
+  REVOKE,
+  UUID_RE,
+  environmentAllowed,
+  pickUserId,
+  sourceForStore,
+  type RevenueCatEvent,
+} from '../_shared/revenuecat.ts';
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json' },
   });
-}
-
-/** First value that is a Supabase user id. RevenueCat ids are aliased when a
- *  purchase is linked across devices, and the app logs in with the profile id. */
-function pickUserId(...candidates: Array<string | undefined | null>): string | null {
-  for (const value of candidates) {
-    if (typeof value === 'string' && UUID_RE.test(value)) return value;
-  }
-  return null;
-}
-
-/** user_entitlements.source supports app_store / play. Other stores are not
- *  sold in this app; ignore rather than write an invalid row. */
-function sourceForStore(store: string | undefined): 'app_store' | 'play' | null {
-  if (store === 'PLAY_STORE') return 'play';
-  if (store === 'APP_STORE' || store === 'MAC_APP_STORE') return 'app_store';
-  return null;
-}
-
-/** Sandbox/TestFlight events must never grant real packs. Allow them only in
- *  local/staging runs, where REVENUECAT_ALLOW_SANDBOX is set explicitly. */
-function environmentAllowed(environment: string | undefined): boolean {
-  if (environment === 'PRODUCTION') return true;
-  if (environment !== 'SANDBOX') return false;
-  const override = (Deno.env.get('REVENUECAT_ALLOW_SANDBOX') ?? '').toLowerCase();
-  return override === '1' || override === 'true';
 }
 
 /** RevenueCat's optional HMAC header: t=<unix>,v1=<hmac_sha256_hex>. */
@@ -164,8 +113,8 @@ Deno.serve(async (req: Request) => {
   // TEST deliveries are a dashboard ping and change nothing.
   if (event.type === 'TEST') return json(200, { ok: true, test: true });
 
-  // App Store review / TestFlight purchases arrive as SANDBOX. Acknowledge
-  // them so RevenueCat stops retrying, but never write an entitlement.
+  // Only known RevenueCat environments touch entitlements. Unknown/absent
+  // values are acknowledged so RevenueCat stops retrying.
   if (!environmentAllowed(event.environment)) {
     return json(200, {
       ok: true,
@@ -271,9 +220,25 @@ Deno.serve(async (req: Request) => {
     p_source: source,
     p_txn: event.transaction_id ?? null,
     p_event_ms: eventMs,
+    p_environment: event.environment ?? null,
   });
 
   if (error) return fail('store_apply_failed');
 
-  return finish({ ok: true, applied: grant ? 'grant' : 'revoke', packs: data ?? 0 });
+  const packs = Number(data ?? 0);
+  if (grant && packs === 0) {
+    const { data: matched, error: matchError } = await admin.rpc('store_target_packs', {
+      p_product_ids: productIds,
+    });
+    if (matchError) return fail('product_lookup_failed');
+    if (!Array.isArray(matched) || matched.length === 0) {
+      console.error(
+        `revenuecat ${event.type} ${event.id}: no catalogue packs for product ${productIds.join(', ')}`,
+      );
+      return fail('unknown_product');
+    }
+    return fail('no_packs_granted');
+  }
+
+  return finish({ ok: true, applied: grant ? 'grant' : 'revoke', packs });
 });

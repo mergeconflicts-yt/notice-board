@@ -9,7 +9,7 @@ pinned or newest note, and up to two newer notes. Tapping opens that board.
 |---|---|
 | `src/widgets/BoardWidget.tsx` | SwiftUI layout registered with `createWidget('BoardWidget')`; runs in the widget extension, so it cannot use hooks, app state or network. |
 | `app.json` → `expo-widgets` plugin | Generates the `ExpoWidgetsTarget` extension, shares the existing App Group, and declares the configurable `board` parameter. |
-| `public.get_widget_boards()` | One RLS-scoped read of every live board plus its total live-post count and three newest (or pinned-first) posts. |
+| `public.get_widget_boards()` | One RLS-scoped read starting from the caller's `board_members` rows, with every live board's total live-post count and up to four urgency-ranked notes. |
 | `src/lib/widgetSync.ts` | Turns the RPC rows into the widget snapshot and refreshes the fridge picker options. Best-effort; failures keep the last snapshot. |
 | `src/hooks/useWidgetSync.ts` | Debounced sync from the hub and board screen (plus focus and app foreground). |
 
@@ -76,6 +76,11 @@ The app pushes a new snapshot when:
 - the hub or a board is focused;
 - board items settle after a change (1.2s debounce);
 - the app returns to the foreground.
+
+The snapshot also schedules timeline entries at each board's local midnight
+(up to 31 days ahead) so Today/Tomorrow/weekday labels roll over overnight
+without reopening the app. Prepared widget photos are reused across syncs;
+temporary resized files are deleted immediately after copy.
 
 Sign-out and account deletion push an empty snapshot so the widget cannot
 keep showing the previous account's notes.

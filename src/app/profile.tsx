@@ -125,7 +125,7 @@ export default function ProfileScreen() {
     Alert.alert(
       'Sign out?',
       isGuest
-        ? 'Signing out deletes this guest account and removes you from every fridge you’re on. This can’t be undone. Save your account first to keep them.'
+        ? 'Signing out deletes this guest account and removes you from every fridge you’re on and your packs. This can’t be undone. Save your account first to keep them.'
         : 'You’ll be signed out. Sign back in to get your fridges again.',
       [
         { text: 'Cancel', style: 'cancel' },

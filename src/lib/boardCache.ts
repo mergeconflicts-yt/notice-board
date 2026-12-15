@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LargeSecureStore } from './secureStore';
+import { encodeJsonChunk, joinJsonChunks, splitJsonChunks } from './jsonChunks';
 import type { Board, BoardMember, ItemWithAuthor, ListEntry } from '../types';
 
 /**
@@ -118,8 +119,9 @@ export async function readBoardCache(
           LargeSecureStore.getItem(`${cacheKey(userId, boardId)}.chunk.${index}`),
         ),
       );
-      if (parts.some((part) => part == null)) return null;
-      const snapshot: unknown = JSON.parse(parts.join(''));
+      const joined = joinJsonChunks(parts);
+      if (joined === null) return null;
+      const snapshot: unknown = JSON.parse(joined);
       return isSnapshot(snapshot, boardId) ? snapshot : null;
     }
     return null;
@@ -141,15 +143,16 @@ export async function writeBoardCache(
       return;
     }
     const key = cacheKey(userId, boardId);
-    const chunks: string[] = [];
-    for (let offset = 0; offset < json.length; offset += SNAPSHOT_CHUNK) {
-      chunks.push(json.slice(offset, offset + SNAPSHOT_CHUNK));
-    }
+    const chunks = splitJsonChunks(json, SNAPSHOT_CHUNK);
 
-    // Write chunks first, then the manifest. A crash leaves the old manifest
-    // (or no manifest) pointing at complete old data; stale chunks are swept.
+    // Write chunks first, then the manifest. Each chunk is stored as a JSON
+    // string literal because LargeSecureStore only decrypts valid JSON. A
+    // crash leaves the old manifest (or none) pointing at complete old data;
+    // stale chunks are swept.
     await Promise.all(
-      chunks.map((chunk, index) => LargeSecureStore.setItem(`${key}.chunk.${index}`, chunk)),
+      chunks.map((chunk, index) =>
+        LargeSecureStore.setItem(`${key}.chunk.${index}`, encodeJsonChunk(chunk)),
+      ),
     );
     await LargeSecureStore.setItem(
       key,

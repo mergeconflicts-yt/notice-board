@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -24,6 +25,7 @@ import {
   getMembers,
   getPackDetail,
   setBoardTheme,
+  syncPurchases,
 } from '../../lib/api';
 import {
   configureStore,
@@ -49,6 +51,9 @@ function storeError(e: unknown): string {
   if (e instanceof Error) {
     if (e.message === 'store_unavailable') return "Purchases aren't available in this build.";
     if (e.message === 'product_unavailable') return "This pack isn't in the store yet.";
+    if (e.message === 'store_identity') {
+      return "Couldn't confirm your account for purchases. Please try again.";
+    }
   }
   return friendlyMessage(e);
 }
@@ -118,7 +123,7 @@ export default function PackDetailScreen() {
   useEffect(() => {
     if (status !== 'ready' || !user?.id) return;
     let alive = true;
-    void getPackDetail(params.packId, SHOP_RENDERER, region)
+    void getPackDetail(params.packId, SHOP_RENDERER, region, board?.id ?? null)
       .then((next) => {
         if (!alive) return;
         setDetail(next);
@@ -133,7 +138,7 @@ export default function PackDetailScreen() {
     return () => {
       alive = false;
     };
-  }, [status, user?.id, params.packId, region, reloadKey]);
+  }, [status, user?.id, params.packId, region, reloadKey, board?.id]);
 
   useEffect(() => {
     if (!board?.id) return;
@@ -219,11 +224,30 @@ export default function PackDetailScreen() {
     if (!productId) return;
     setBuying(true);
     try {
-      const result = await purchaseProduct(productId);
+      const result = await purchaseProduct(productId, user?.id);
       if (result === 'cancelled') return;
       showToast(`${pack.name} is yours`);
       invalidateTrayOwnership(board?.id);
-      setReloadKey((key) => key + 1);
+      // The webhook can land a few seconds after the store sheet closes.
+      // Poll the pack detail (and nudge a server-side RevenueCat sync) until
+      // the entitlement arrives instead of reloading once and showing Buy.
+      void syncPurchases().catch(() => undefined);
+      const deadline = Date.now() + 30_000;
+      for (;;) {
+        const next = await getPackDetail(
+          params.packId,
+          SHOP_RENDERER,
+          region,
+          board?.id ?? null,
+        ).catch(() => null);
+        if (next) {
+          setDetail(next);
+          setError(null);
+          if (next.pack.owned) break;
+        }
+        if (Date.now() >= deadline) break;
+        await new Promise((resolve) => setTimeout(resolve, 1_500));
+      }
     } catch (e) {
       showToast(storeError(e));
     } finally {
@@ -250,19 +274,22 @@ export default function PackDetailScreen() {
     else router.back();
   };
 
+  const sharing = Platform.OS === 'ios'
+    ? 'Shared with everyone on the board and with Family Sharing.'
+    : 'Shared with everyone on the board.';
   const subtext = !pack
     ? ''
     : inUse && free
       ? 'This is the free pack.'
       : inUse
-        ? 'Shared with everyone on the board and with Family Sharing.'
+        ? sharing
         : hasPack && isTheme && !isOwner
           ? 'Only the fridge owner can change the door.'
           : hasPack
-            ? 'Shared with everyone on the board and with Family Sharing.'
-            : !user || user.isAnonymous
-              ? 'Save your account to buy. One-time purchase, shared with everyone on the board and with Family Sharing.'
-              : 'One-time purchase. Shared with everyone on the board and with Family Sharing.';
+            ? sharing
+            : Platform.OS === 'ios'
+              ? 'One-time purchase. Shared with everyone on the board and with Family Sharing.'
+              : 'One-time purchase. Shared with everyone on the board.';
 
   const renderAction = () => {
     if (!pack || !pricing) return null;

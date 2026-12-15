@@ -344,8 +344,8 @@ Open:
 
 The server half is in the repo: `supabase/functions/revenuecat-webhook` verifies
 the delivery and writes `user_entitlements`; `deno check`, the pgTAP suite and a
-local end-to-end run pass (purchase, duplicate, refund, bundle, sandbox
-rejection, transfer).
+local end-to-end run pass (purchase, duplicate, refund, bundle, sandbox grant
+with recorded environment, transfer).
 `scripts/test-revenuecat-webhook.sh` repeats that local run against the edge
 runtime (see the header of the script for the two commands).
 
@@ -354,6 +354,10 @@ Still to do in the RevenueCat dashboard and stores, in order:
 1. Create the project and both platform apps; import the non-consumable
    products `com.fridgeboard.star_chart`, `.kitchen`, `.cute`, `.diwali`,
    `.christmas`, `.new_year`, `.football` and the bundle `.collection`.
+   **Confirm every product is a non-consumable (one-time purchase) on both
+   App Store Connect and Google Play Console** — Play defaults/handles
+   consumables differently and consumables can be repurchased/refunded on
+   different rules than our per-product grants expect.
 2. Put each product id on its `pack_catalog.store_product_id` row in the hosted
    catalogue (admin script — never `db push`).
 3. Set `EXPO_PUBLIC_REVENUECAT_IOS_API_KEY` and
@@ -367,23 +371,33 @@ Still to do in the RevenueCat dashboard and stores, in order:
 5. Set the same bearer token in the dashboard and in GitHub as
    `REVENUECAT_WEBHOOK_SECRET` (or enable HMAC signing and set
    `REVENUECAT_WEBHOOK_SIGNING_SECRET`). The function answers 401 until one is
-   configured on the project.
-6. Run `deploy.yml` (it deploys the function and sets the secret), then send a
+   configured on the project. The dashboard **Authorization header value must
+   be exactly `Bearer <REVENUECAT_WEBHOOK_SECRET>`** (literal `Bearer`, one
+   space, then the secret value — no angle brackets or extra quotes). Also add
+   the RevenueCat secret REST API key (`sk_…`) as GitHub secret
+   `REVENUECAT_SECRET_API_KEY`; the `sync-purchases` and `delete-account`
+   functions use it (sync fails closed; delete-account logs/skips if missing).
+6. Set RevenueCat **Project settings → General → Handling multiple app user
+   IDs → Transferring purchases seen on multiple App User IDs** to
+   **Transfer to new App User ID** (the default). That matches our
+   `TRANSFER` → `store_transfer` behavior and is required for guests who buy
+   before saving an account and then Restore on the same store account. Leave
+   "Keep with original App User ID" off for this app (it errors on
+   `receipt_already_in_use` and breaks guest/account-switch recovery).
+7. Run `deploy.yml` (it deploys the function and sets the secret), then send a
    TEST delivery from the RevenueCat dashboard (it is acknowledged, changes
-   nothing). A sandbox/TestFlight purchase is intentionally acknowledged but
-   ignored (no entitlement) unless the function has
-   `REVENUECAT_ALLOW_SANDBOX=1`; use that only on a local/staging function,
-   never on the shared hosted project. A real grant is confirmed with a
-   production store purchase.
+   nothing). A sandbox/TestFlight/App Review purchase grants the pack and marks
+   the entitlement row `environment = 'SANDBOX'`; production purchases record
+   `environment = 'PRODUCTION'`. See the 2026-12-15 sandbox note below.
 
 `store_events` keeps every processed event id for idempotency/audit; it can be
 pruned periodically, but it is tiny (one row per delivery). The event id is
 written only after the entitlement write succeeds, so a crash between the two
 steps cannot make the retry look like a duplicate and lose the purchase.
 
-Guests cannot buy packs: the shop sends a guest to Profile → Save your account,
-and `store_apply` / `store_transfer` ignore anonymous accounts server-side.
-Saving the account links the same user id, so later purchases/restores work.
+Guests can buy packs: anonymous profiles have a stable user id, and saving the
+account keeps that same id so purchases carry over. `store_apply` and
+`store_transfer` no longer reject anonymous accounts (App Store 5.1.1).
 
 ## Security hardening — 2026-12-10
 
@@ -399,11 +413,10 @@ findings from the December review:
   Photo-intent rows also survive profile deletion (`user_id` becomes NULL), so
   bytes that still exist keep counting instead of a deleted guest resetting
   usage.
-- **Sandbox purchases.** `revenuecat-webhook` accepts only
-  `environment = PRODUCTION`; SANDBOX/TestFlight deliveries get a 200 with
-  `ignored: environment:SANDBOX` and no entitlement. Set
-  `REVENUECAT_ALLOW_SANDBOX=1` only on a local/staging function to exercise
-  sandbox events.
+- **Sandbox purchases** *(superseded 2026-12-15 — see the sandbox section
+  below)*. Originally `revenuecat-webhook` accepted only
+  `environment = PRODUCTION`; SANDBOX/TestFlight deliveries got a 200 with
+  `ignored: environment:SANDBOX` and no entitlement.
 - **Webhook crash window.** The event id is now recorded after the entitlement
   write succeeds, and the SQL helpers are idempotent, so a crash between claim
   and apply makes RevenueCat's retry re-apply instead of counting it as a
@@ -523,6 +536,137 @@ Still open: guest-to-guest starvation (authenticated accounts are reserved);
 the real fix is a natively verifiable captcha/attestation. The photo-usage sum
 under the upload lock still wants a maintained counter row; the per-user cache
 encryption still runs AES/hex on the JS thread.
+
+## Sandbox purchases grant — 2026-12-15
+
+App Review and TestFlight purchase in SANDBOX, so the webhook now applies
+`PRODUCTION` **and** `SANDBOX` events (other/missing environments are still
+acknowledged and ignored). Migration `20261215000042_store_environment.sql`
+(add-only) adds `environment` to `user_entitlements` and
+`store_entitlement_history`, backfills existing store rows as `PRODUCTION`,
+and carries the environment through `store_apply` (new
+`p_environment` argument), transfers and profile-deletion archives.
+
+Test grants are now identifiable and can be filtered or expired without
+touching production purchases, for example:
+
+```sql
+select user_id, pack_id, environment, created_at
+from public.user_entitlements
+where environment = 'SANDBOX';
+
+-- Expire test grants (production rows are untouched).
+update public.user_entitlements
+   set revoked_at = now()
+ where environment = 'SANDBOX'
+   and revoked_at is null;
+```
+
+`REVENUECAT_ALLOW_SANDBOX` is no longer used. Do not grant production-only
+entitlements by filtering out SANDBOX at read time: App Review must see the
+pack unlocked after buying. The local webhook script now verifies a sandbox
+purchase grants the pack and records `SANDBOX`.
+
+## Purchase flow hardening — 2026-12-15
+
+- **Webhook recovery.** New `sync-purchases` Edge Function (JWT auth) reads the
+  caller's own RevenueCat REST v1 customer record with
+  `REVENUECAT_SECRET_API_KEY` and applies active non-subscription purchases
+  through `store_apply`. Called after every purchase and Restore so a missed
+  webhook delivery is not permanent. Deploy adds it to the Edge Function list
+  and sets the GitHub secret of the same name.
+- **Identity before purchase.** `configureStore` configures RevenueCat with
+  the profile user id, `purchaseProduct` verifies `getAppUserID()` equals the
+  user id before charging (fails with `store_identity` instead of buying on an
+  anonymous/previous id), and sign-out calls `Purchases.logOut()`.
+- **No forced registration.** Guests can buy/restore; migration
+  `20261215000043_guest_purchases.sql` drops the anonymous guard from
+  `store_apply` / `store_transfer`.
+- **Per-board ownership.** Migration `20261215000044_shop_board_ownership.sql`
+  adds `p_board_id` to `get_shop` / `get_pack_detail`; `owned` uses
+  `board_can_use` for the selected board, so a co-member's pack on another
+  board no longer shows Owned/Buy-blocked. `can_access_pack` remains only for
+  retired/past visibility.
+- **Storefront prices.** Tray and paper-picker CTAs now say "Get pack" with no
+  catalogue `price_label`; `priceLabel` was removed from those payloads.
+- **Widget privacy.** `clearWidgets()` deletes shared widget photo files and
+  is called on forced sign-out and account switches; an in-flight sync can no
+  longer repopulate the previous user's snapshot. `Purchases.logOut()` runs on
+  every sign-out path.
+- **Pack detail waits.** After a purchase the detail screen calls
+  `sync-purchases` and polls `get_pack_detail` for up to 30s (same cadence as
+  the shop) until the entitlement lands, instead of reloading once.
+
+## Medium review fixes — 2026-12-15
+
+- **Per-product grants.** Migration `20261215000045_store_entitlement_grants.sql`
+  adds `store_entitlement_grants`; buying a pack and then the bundle leaves two
+  grants, so refunding one product does not revoke the other. `store_transfer`
+  moves active grants with the entitlement.
+- **Unknown product grants.** `revenuecat-webhook` returns 500 (`unknown_product`
+  or `no_packs_granted`) and does not record the event when a grant matches zero
+  catalogue packs, so typos/pre-catalogue purchases retry and log instead of
+  being acknowledged silently.
+- **Family Sharing copy.** Shop/detail copy only mentions Family Sharing on iOS.
+  Manual iOS check still required: enable Family Sharing on every non-consumable
+  in App Store Connect and verify a sandbox family member receives the pack
+  through RevenueCat.
+- **Restore polling.** Restore now syncs purchases and polls ownership for up to
+  30s before reporting success, and reports "No purchases to restore" when
+  nothing lands.
+- **Removed-post replay.** Migration `20261215000047_content_guards.sql` makes
+  `post_item` reject another member's id, so tombstone ids from `item_removals`
+  cannot be replayed to read removed content.
+- **Paper validation.** `post_item_with_paper` requires an exact `pack:paper`
+  key, rejects values over 128 characters, and `items.paper_style` has a matching
+  CHECK constraint.
+- **Offline board chunks.** `boardCache` stores each encrypted chunk as a JSON
+  string literal and decodes/joins on read, so multi-chunk board snapshots are
+  actually readable offline.
+- **Ownership failures.** Tray/paper/shop ownership checks no longer cache an
+  RPC failure as "not owned"; failed ids are retried next open.
+- **Free-pack helper.** Migration `20261215000046_free_pack_helper.sql` adds
+  `pack_is_free` and uses it in `board_can_use`, the door functions, and
+  `get_shop`/`get_pack_detail`.
+- **JPEG guard.** `stripJpegMetadata` rejects a second SOF segment, and
+  `upload-photo` sets `jpeg-js` decode limits (`maxResolutionInMP: 5`,
+  `maxMemoryUsageInMB: 64`).
+
+## Good-to-have review fixes — 2026-12-15
+
+- **Batched pack access.** Migration
+  `20261215000048_batch_access_and_widget_feed.sql` adds
+  `board_can_use_many(p_board_id, p_pack_ids)`. The shop poll, tray and paper
+  picker now make one RPC instead of one `board_can_use` per pack.
+- **Widget feed.** `get_widget_boards()` now starts from the caller's
+  `board_members` rows and joins only those boards/items, instead of scanning
+  all visible boards/items through RLS.
+- **Widget timeline + photos.** Widget snapshots now schedule timeline entries
+  at each board's local midnight (up to 31 days) so Today/Tomorrow labels roll
+  over overnight. Prepared widget photos are reused before resizing, and any
+  resized temp file is deleted after copy.
+- **Retired pack papers.** Migration `20261215000049_retired_pack_papers.sql`
+  accepts a paper from a retired pack when the board owns/can access it.
+- **Edge Function tests.** Pure RevenueCat helpers live in
+  `supabase/functions/_shared/revenuecat.ts` and are covered by
+  `scripts/unit/revenuecat.test.cjs` (run via `node scripts/run-unit-tests.cjs`).
+  `scripts/test-revenuecat-webhook.sh` remains the local end-to-end script.
+- **Account deletion.** `delete-account` also DELETEs the RevenueCat customer
+  (`DELETE /v1/subscribers/{user.id}`) before removing the auth user when
+  `REVENUECAT_SECRET_API_KEY` is set; failures are retryable.
+- **Hosted seed check.** `deploy.yml`'s production posture check now fails if
+  the seed-only `dev_grant_promo_packs` trigger/function or any
+  `user_entitlements.source = 'promo'` rows exist on the hosted project.
+  Manual SQL check:
+
+  ```sql
+  select tgname from pg_trigger where tgname = 'dev_grant_promo_packs';
+  select proname from pg_proc where proname = 'dev_grant_promo_packs';
+  select count(*) from public.user_entitlements where source = 'promo';
+  ```
+
+  All three must return zero rows / zero. (Verify on the hosted project with
+  the deploy credentials; local `seed.sql` intentionally has them.)
 
 ## Where to find each setting
 

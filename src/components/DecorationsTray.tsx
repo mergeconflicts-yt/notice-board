@@ -61,13 +61,12 @@ type Props = {
 
 type TrayPack = Pick<
   TrayPackMeta,
-  'id' | 'name' | 'priceLabel' | 'availableUntil'
+  'id' | 'name' | 'availableUntil'
 > & { owned: boolean };
 
 type TraySection = {
   id: string;
   name: string;
-  priceLabel: string | null;
   availableUntil: string | null;
   owned: boolean;
   recent: boolean;
@@ -224,7 +223,6 @@ export function DecorationsTray({
       list.map((pack) => ({
         id: pack.id,
         name: pack.name,
-        priceLabel: pack.priceLabel,
         availableUntil: pack.availableUntil,
         owned: pack.id === 'starter' || owned?.[pack.id] === true,
       }));
@@ -234,7 +232,6 @@ export function DecorationsTray({
       return ids.map((id) => ({
         id,
         name: packLabel(id),
-        priceLabel: null,
         availableUntil: null,
         owned: id === 'starter' || owned?.[id] === true,
       }));
@@ -358,7 +355,6 @@ export function DecorationsTray({
       list.push({
         id: 'recent',
         name: 'Recently used',
-        priceLabel: null,
         availableUntil: null,
         owned: true,
         recent: true,
@@ -371,7 +367,6 @@ export function DecorationsTray({
       list.push({
         id: pack.id,
         name: pack.name,
-        priceLabel: pack.priceLabel,
         availableUntil: pack.availableUntil,
         owned: pack.owned,
         recent: false,
@@ -543,9 +538,7 @@ export function DecorationsTray({
                   accessibilityRole="button"
                   accessibilityLabel={`See ${section.name} pack details`}
                 >
-                  <Text style={styles.getText}>
-                    Get for {section.priceLabel ?? 'pack'}
-                  </Text>
+                  <Text style={styles.getText}>Get pack</Text>
                 </Pressable>
               ) : null}
             </View>

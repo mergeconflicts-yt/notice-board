@@ -119,7 +119,12 @@ Deno.serve(async (req: Request) => {
   const { default: jpeg } = await import('npm:jpeg-js@0.4.4');
   let decoded;
   try {
-    decoded = jpeg.decode(fast.bytes);
+    // Client photos are ≤2048px (4.19MP, ~17MB RGBA). Cap both decoder
+    // resolution and memory so a crafted file cannot force a huge allocation.
+    decoded = jpeg.decode(fast.bytes, {
+      maxResolutionInMP: 5,
+      maxMemoryUsageInMB: 64,
+    });
   } catch (e) {
     console.error('upload-photo decode failed:', (e as Error)?.message ?? String(e));
     return bad('invalid_input');

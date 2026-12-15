@@ -52,7 +52,7 @@ of any per-action bucket (`post_item`, `add_entry`, invites).
 | Function | Access | Notes |
 |---|---|---|
 | `update_profile(p_display_name, p_avatar_path?, p_clear_avatar?)` | any user | own row; avatar is kept unless `p_clear_avatar` |
-| `delete_account()` | any user | tidies boards; auth user removed by Edge Function |
+| `delete_account()` | any user | tidies boards; auth user + RevenueCat customer removed by Edge Function |
 
 ### Boards
 | Function | Access | Notes |
@@ -120,11 +120,12 @@ the last two entries can't both recompute `keep_until` from stale state.
 ### Shop / packs
 | Function | Access | Notes |
 |---|---|---|
-| `get_shop(p_renderer, p_region)` → `{categories, packs, hiddenForUpdate}` | any user | server-side visibility/sort; returns live packs plus hidden owned packs (`hidden: true`) for the Owned chip; a free pack is owned only when not draft; featured bundles include `bundleItems` |
-| `get_pack_detail(p_pack_id, p_renderer, p_region)` → `{pack, art}` | any user | same visibility as `get_shop` (hidden owned packs open too; free packs only when not draft); evaluated directly for the requested pack instead of building the whole shop; adds `spec` and every live/draft-visible art row |
+| `get_shop(p_renderer, p_region, p_board_id?)` → `{categories, packs, hiddenForUpdate}` | any user | server-side visibility/sort; returns live packs plus hidden owned packs (`hidden: true`) for the Owned chip; `owned` uses `board_can_use(p_board_id, pack)` (direct entitlement when no board id) while `can_access_pack` only keeps retired/past packs visible; a free pack is owned only when not draft; featured bundles include `bundleItems` |
+| `get_pack_detail(p_pack_id, p_renderer, p_region, p_board_id?)` → `{pack, art}` | any user | same visibility/ownership as `get_shop` (hidden owned packs open too; free packs only when not draft); evaluated directly for the requested pack instead of building the whole shop; adds `spec` and every live/draft-visible art row |
 | `is_shop_tester()` | authenticated | policy helper for the `shop_testers` allow-list; drafts are visible only to these accounts |
-| `store_apply(p_user_id, p_product_ids, p_grant, p_source, p_txn, p_event_ms)` | service_role | RevenueCat webhook only: grants/revokes packs by store product, expands bundles, ignores older events; anonymous guests get no entitlement |
-| `store_transfer(p_from, p_to, p_event_ms)` | service_role | RevenueCat webhook only: moves live store entitlements to the destination user; destination must be a non-anonymous profile |
+| `board_can_use_many(p_board_id, p_pack_ids)` → `{packId: boolean}` | member | one batched ownership map for the shop poll, tray and paper picker; mirrors `board_can_use` |
+| `store_apply(p_user_id, p_product_ids, p_grant, p_source, p_txn, p_event_ms, p_environment?)` | service_role | RevenueCat webhook + sync-purchases only: records per-product grants in `store_entitlement_grants` and keeps the aggregate pack entitlement (guests included), expands bundles, ignores older events, records the PRODUCTION/SANDBOX environment; a refund only removes the matching product grant |
+| `store_transfer(p_from, p_to, p_event_ms)` | service_role | RevenueCat webhook only: moves live store entitlements to the destination profile (guests included) |
 
 ### Photo uploads
 | Function | Access | Notes |
@@ -144,7 +145,7 @@ Intent issuance is serialized across accounts before the project ceiling is chec
 ### Home-screen widget
 | Function | Access | Notes |
 |---|---|---|
-| `get_widget_boards()` → `[{id, name, color, timezone, doorPack, count, updatedAt, notes: [{id, type, color, text, title, body, eventAt, place, photoPath, author, pinned, createdAt, updatedAt, entryCount, checkedCount, entries}]}]` | member | every live board the caller belongs to, ordered by urgency (nearest upcoming date, then pinned/newest); RLS applies (security invoker); max four notes/board and four list entries/note, no photo bytes |
+| `get_widget_boards()` → `[{id, name, color, timezone, doorPack, count, updatedAt, notes: [{id, type, color, text, title, body, eventAt, place, photoPath, author, pinned, createdAt, updatedAt, entryCount, checkedCount, entries}]}]` | member | starts from the caller's `board_members` rows, returns live boards ordered by urgency (nearest upcoming date, then pinned/newest); RLS applies (security invoker); max four notes/board and four list entries/note, no photo bytes |
 
 The iOS widget (`BoardWidget`) receives a snapshot of all boards so each
 instance can pick one via `environment.configuration.board` (`auto` follows

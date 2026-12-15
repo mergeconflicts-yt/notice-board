@@ -146,7 +146,7 @@ export default function BoardScreen() {
   useEffect(() => {
     const packId = board?.themePack ?? 'starter';
     let alive = true;
-    void getPackDetail(packId, SHOP_RENDERER, null)
+    void getPackDetail(packId, SHOP_RENDERER, null, boardId)
       .then((detail) => {
         if (alive && detail) {
           setHolderStyle(holderStylesForSpec(detail.pack.spec)[0] ?? 'magnet');
@@ -156,7 +156,7 @@ export default function BoardScreen() {
     return () => {
       alive = false;
     };
-  }, [board?.themePack]);
+  }, [board?.themePack, boardId]);
 
   // Door finish is its own owner-set field; NULL means the board colour.
   const [doorSpec, setDoorSpec] = useState<{
@@ -167,7 +167,7 @@ export default function BoardScreen() {
     const packId = board?.doorPack;
     if (!packId) return;
     let alive = true;
-    void getPackDetail(packId, SHOP_RENDERER, null)
+    void getPackDetail(packId, SHOP_RENDERER, null, boardId)
       .then((detail) => {
         if (alive) setDoorSpec({ packId, door: detail?.pack.spec.door ?? null });
       })
@@ -177,7 +177,7 @@ export default function BoardScreen() {
     return () => {
       alive = false;
     };
-  }, [board?.doorPack]);
+  }, [board?.doorPack, boardId]);
 
   const activePackDoor =
     board?.doorPack && doorSpec?.packId === board.doorPack

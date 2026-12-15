@@ -33,13 +33,53 @@ const apiKey = Platform.OS === 'ios' ? IOS_KEY : Platform.OS === 'android' ? AND
 let configured = false;
 let configuring: Promise<boolean> | null = null;
 let identifiedUser: string | null = null;
-let identifying: Promise<void> | null = null;
-let identifyingFor: string | null = null;
+let desiredUser: string | null = null;
+let identifyChain: Promise<void> = Promise.resolve();
 
-/** Wait for a pending `logIn` so a purchase is not charged to the anonymous
- *  RevenueCat id. The webhook maps `app_user_id` (and aliases) to the profile. */
-async function awaitIdentity(): Promise<void> {
-  if (identifying) await identifying;
+async function identify(appUserId: string): Promise<void> {
+  const current = await Purchases.getAppUserID();
+  if (current === appUserId) {
+    identifiedUser = appUserId;
+    return;
+  }
+  await Purchases.logIn(appUserId);
+  const after = await Purchases.getAppUserID();
+  if (after !== appUserId) throw new Error('store_identity');
+  identifiedUser = appUserId;
+}
+
+async function ensureIdentified(appUserId: string): Promise<void> {
+  if (identifiedUser === appUserId) return;
+  const run = identifyChain.then(async () => {
+    try {
+      await identify(appUserId);
+    } catch (e) {
+      if (desiredUser === appUserId) identifiedUser = null;
+      if (__DEV__) console.warn('[purchases] logIn failed', e);
+    }
+  });
+  identifyChain = run.catch(() => undefined);
+  await run;
+}
+
+/** Fail closed unless RevenueCat is actually using the app's user id. Without
+ *  this check a failed logIn silently charges an anonymous/previous account. */
+async function requireIdentity(appUserId?: string | null): Promise<void> {
+  const target = appUserId ?? desiredUser;
+  if (!target) throw new Error('store_identity');
+  const ready = configured || (await configureStore(target));
+  if (!ready) throw new Error('store_unavailable');
+  await configureStore(target);
+  let current = await Purchases.getAppUserID();
+  if (current !== target) {
+    try {
+      await identify(target);
+    } catch (e) {
+      if (__DEV__) console.warn('[purchases] identity retry failed', e);
+    }
+    current = await Purchases.getAppUserID();
+  }
+  if (current !== target) throw new Error('store_identity');
 }
 
 /** Whether this build has a public RevenueCat key for the current platform. */
@@ -53,13 +93,19 @@ export function isStoreConfigured(): boolean {
  */
 export async function configureStore(appUserId?: string | null): Promise<boolean> {
   if (!apiKey) return false;
+  if (appUserId) desiredUser = appUserId;
   if (!configuring) {
+    const initialUser = appUserId ?? desiredUser ?? null;
     configuring = (async () => {
       if (configured) return true;
       try {
         if (__DEV__) Purchases.setLogLevel(LOG_LEVEL.DEBUG);
-        Purchases.configure({ apiKey });
+        Purchases.configure({
+          apiKey,
+          ...(initialUser ? { appUserID: initialUser } : {}),
+        });
         configured = true;
+        if (initialUser) identifiedUser = initialUser;
         return true;
       } catch (e) {
         if (__DEV__) console.warn('[purchases] configure failed', e);
@@ -73,22 +119,26 @@ export async function configureStore(appUserId?: string | null): Promise<boolean
     return false;
   }
 
-  if (appUserId && identifiedUser !== appUserId && identifyingFor !== appUserId) {
-    identifyingFor = appUserId;
-    identifying = (async () => {
-      try {
-        await Purchases.logIn(appUserId);
-        identifiedUser = appUserId;
-      } catch (e) {
-        if (__DEV__) console.warn('[purchases] logIn failed', e);
-      } finally {
-        identifying = null;
-        identifyingFor = null;
-      }
-    })();
+  const target = appUserId ?? desiredUser;
+  if (target) {
+    desiredUser = target;
+    await ensureIdentified(target);
   }
-  await awaitIdentity();
   return true;
+}
+
+/** Clear the RevenueCat identity on sign-out; the next sign-in logIn()s. */
+export async function logOutStore(): Promise<void> {
+  const hadUser = desiredUser !== null || identifiedUser !== null;
+  desiredUser = null;
+  identifiedUser = null;
+  if (!apiKey || !configured || !hadUser) return;
+  try {
+    await identifyChain;
+    await Purchases.logOut();
+  } catch (e) {
+    if (__DEV__) console.warn('[purchases] logOut failed', e);
+  }
 }
 
 /** Store prices for the requested product ids, keyed by product id. */
@@ -124,19 +174,28 @@ export async function getStorePrices(productIds: string[]): Promise<Map<string, 
 }
 
 /** Start the native store purchase sheet. Throws for real failures. */
-export async function purchaseProduct(productId: string): Promise<'purchased' | 'cancelled'> {
-  const ready = configured || (await configureStore());
+export async function purchaseProduct(
+  productId: string,
+  appUserId?: string | null,
+): Promise<'purchased' | 'cancelled'> {
+  await requireIdentity(appUserId);
+  const ready = configured || (await configureStore(appUserId));
   if (!ready) throw new Error('store_unavailable');
   try {
     const products = await Purchases.getProducts([productId], PRODUCT_CATEGORY.NON_SUBSCRIPTION);
     const product = products.find((p) => p.identifier === productId);
     if (!product) throw new Error('product_unavailable');
+    // Re-check after the product request so an account switch or failed
+    // logIn can never charge the wrong RevenueCat user.
+    await requireIdentity(appUserId);
     await Purchases.purchaseStoreProduct(product);
     return 'purchased';
   } catch (e) {
     if (
       (isPurchasesError(e) && e.userCancelled === true) ||
-      (typeof e === 'object' && e !== null && (e as { userCancelled?: unknown }).userCancelled === true)
+      (typeof e === 'object' &&
+        e !== null &&
+        (e as { userCancelled?: unknown }).userCancelled === true)
     ) {
       return 'cancelled';
     }
@@ -145,8 +204,9 @@ export async function purchaseProduct(productId: string): Promise<'purchased' | 
 }
 
 /** Re-sync store purchases with RevenueCat. Throws for real failures. */
-export async function restorePurchases(): Promise<void> {
-  const ready = configured || (await configureStore());
+export async function restorePurchases(appUserId?: string | null): Promise<void> {
+  await requireIdentity(appUserId);
+  const ready = configured || (await configureStore(appUserId));
   if (!ready) throw new Error('store_unavailable');
   await Purchases.restorePurchases();
 }

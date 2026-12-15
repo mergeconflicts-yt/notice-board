@@ -9,6 +9,7 @@ import { resetAllBoardStores } from '../lib/boardStores';
 import { clearPhotoCache } from '../lib/photoCache';
 import { clearUserCaches } from '../lib/userCache';
 import { clearWidgets } from '../lib/widgetSync';
+import { logOutStore } from '../lib/purchases';
 import {
   ApiError,
   deleteAccount as apiDeleteAccount,
@@ -405,6 +406,7 @@ export const useSession = create<SessionState>((set) => ({
       await clearCachedUser();
       await forgetBoard();
       await clearWidgets();
+      await logOutStore();
       // Drop every cached board artefact, not just the in-memory stores: the
       // AsyncStorage snapshots contain note text and member names.
       resetAllBoardStores();
@@ -432,6 +434,7 @@ export const useSession = create<SessionState>((set) => ({
       await clearCachedUser();
       await forgetBoard();
       await clearWidgets();
+      await logOutStore();
       resetAllBoardStores();
       await clearUserCaches(userId);
       await clearPhotoCache();
@@ -451,6 +454,7 @@ export const useSession = create<SessionState>((set) => ({
       await clearCachedUser();
       await forgetBoard();
       await clearWidgets();
+      await logOutStore();
       resetAllBoardStores();
       await clearUserCaches(userId);
       await clearPhotoCache();
@@ -479,6 +483,7 @@ supabase.auth.onAuthStateChange((event, session) => {
         if (prev && prev.id !== sessionUser.id) {
           void clearUserCaches(prev.id);
           void clearPhotoCache();
+          void clearWidgets();
         }
       });
       void writeMarker(sessionUser.id, sessionUser.is_anonymous === true);
@@ -508,6 +513,8 @@ supabase.auth.onAuthStateChange((event, session) => {
     resetAllBoardStores();
     void clearUserCaches(userId);
     void clearPhotoCache();
+    void clearWidgets();
+    void logOutStore();
     if (intentionalSignOut) {
       intentionalSignOut = false;
       return;

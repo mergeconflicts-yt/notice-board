@@ -528,7 +528,7 @@ export async function getPacks(): Promise<Pack[]> {
 export async function getPaperOptions(boardId: string): Promise<PaperOption[]> {
   const { data, error } = await supabase
     .from('pack_catalog')
-    .select('id, name, spec, sort, price_label')
+    .select('id, name, spec, sort')
     // Retired packs stay available to owners and their boards; RLS decides
     // which rows the caller can actually read. Drafts stay out of the picker.
     .in('status', ['live', 'retired'])
@@ -538,12 +538,15 @@ export async function getPaperOptions(boardId: string): Promise<PaperOption[]> {
   if (error) raise(error);
 
   const rows = (data ?? []).filter((row: any) => row.id !== 'starter');
-  const usable = await Promise.all(
-    rows.map((row: any) => boardCanUse(boardId, row.id).catch(() => false)),
-  );
+  // Let an ownership-check failure reject the whole load so usePapers keeps
+  // its previous cache instead of persisting successful pack checks as
+  // unavailable for the cache TTL. One batched RPC instead of one per pack.
+  const usable = rows.length > 0
+    ? await boardCanUseMany(boardId, rows.map((row: any) => String(row.id)))
+    : {};
 
   const options: PaperOption[] = [];
-  rows.forEach((row: any, index) => {
+  rows.forEach((row: any) => {
     const papers = Array.isArray(row.spec?.papers) ? row.spec.papers : [];
     papers.forEach((paper: any) => {
       if (!paper || typeof paper !== 'object' || typeof paper.bg !== 'string') return;
@@ -561,8 +564,7 @@ export async function getPaperOptions(boardId: string): Promise<PaperOption[]> {
         header: typeof paper.header === 'string' ? paper.header : undefined,
         holders: holderStylesForSpec(row.spec),
         fastener: typeof paper.fastener === 'string' ? paper.fastener : undefined,
-        priceLabel: typeof row.price_label === 'string' ? row.price_label : null,
-        available: usable[index] === true,
+        available: usable[String(row.id)] === true,
       });
     });
   });
@@ -633,10 +635,15 @@ function mapShopPack(row: any): ShopPack {
  * Server-filtered shop catalogue (docs/SHOP.md §3). `renderer` is the highest
  * pack renderer this build understands; `region` is an ISO country code.
  */
-export async function getShop(renderer: number, region: string | null): Promise<ShopData> {
+export async function getShop(
+  renderer: number,
+  region: string | null,
+  boardId: string | null = null,
+): Promise<ShopData> {
   const { data, error } = await supabase.rpc('get_shop', {
     p_renderer: renderer,
     p_region: region,
+    p_board_id: boardId,
   } as never);
   if (error) raise(error);
   const row = (data ?? {}) as any;
@@ -673,11 +680,13 @@ export async function getPackDetail(
   packId: string,
   renderer: number,
   region: string | null,
+  boardId: string | null = null,
 ): Promise<PackDetail | null> {
   const { data, error } = await supabase.rpc('get_pack_detail', {
     p_pack_id: packId,
     p_renderer: renderer,
     p_region: region,
+    p_board_id: boardId,
   } as never);
   if (error) raise(error);
   if (!data || typeof data !== 'object') return null;
@@ -696,6 +705,23 @@ export async function getPackDetail(
     },
   );
   return { pack, art };
+}
+
+/** Ask the sync-purchases Edge Function to reconcile this caller's RevenueCat
+ *  purchases into server entitlements (recovery for a missed webhook). */
+export async function syncPurchases(): Promise<void> {
+  const { error, response } = await supabase.functions.invoke('sync-purchases', {
+    method: 'POST',
+  });
+  if (error) {
+    let body = '';
+    try {
+      body = response instanceof Response ? await response.text() : '';
+    } catch {
+      // Unreadable body — fall back to status classification below.
+    }
+    raise(functionError(error, response, body));
+  }
 }
 
 export type NewMagnet = {
@@ -753,6 +779,24 @@ export async function boardCanUse(boardId: string, packId: string): Promise<bool
   } as never);
   if (error) raise(error);
   return Boolean(data);
+}
+
+/** Batched board_can_use: one RPC for the shop poll, tray and paper picker. */
+export async function boardCanUseMany(
+  boardId: string,
+  packIds: string[],
+): Promise<Record<string, boolean>> {
+  const ids = [...new Set(packIds.filter((id) => Boolean(id)))];
+  if (ids.length === 0) return {};
+  const { data, error } = await supabase.rpc('board_can_use_many' as never, {
+    p_board_id: boardId,
+    p_pack_ids: ids,
+  } as never);
+  if (error) raise(error);
+  const row = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+  const out: Record<string, boolean> = {};
+  for (const id of ids) out[id] = row[id] === true;
+  return out;
 }
 
 /** Owner-only door theme (H-1). */

@@ -117,8 +117,6 @@ export type PaperOption = {
   holders: HolderStyle[];
   /** Optional pin forced by this paper (spec.papers[].fastener). */
   fastener?: string;
-  /** Store price fallback for the pack, used by the premium picker row. */
-  priceLabel: string | null;
   /** False when this board cannot use the pack (kept for rendering old notes). */
   available: boolean;
 };

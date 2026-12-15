@@ -19,8 +19,8 @@ values ('c0000000-0000-0000-0000-000000000091', 'b0000000-0000-0000-0000-0000000
         'note', 'groceries', 'a0000000-0000-0000-0000-000000000091');
 
 -- A paid pack + entitlement for M, to exercise board_can_use.
-insert into public.pack_catalog (id, kind, name, status)
-values ('test_kitchen', 'theme', 'Test kitchen', 'live');
+insert into public.pack_catalog (id, kind, name, status, store_product_id)
+values ('test_kitchen', 'theme', 'Test kitchen', 'live', 'com.test.kitchen');
 insert into public.pack_art (art_id, pack_id, kind, label, path)
 values ('test_kettle', 'test_kitchen', 'magnet', 'Kettle', 'packs/test_kitchen/v1/test_kettle@3x.webp'),
        ('test_egg', 'test_kitchen', 'sticker', 'Egg', 'packs/test_kitchen/v1/test_egg@3x.webp');

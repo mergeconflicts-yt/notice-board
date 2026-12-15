@@ -11,7 +11,7 @@ const out = fs.mkdtempSync(path.join(os.tmpdir(), 'notice-unit-'));
 try {
   execSync(
     'npx tsc src/utils/layout.ts src/utils/note.ts src/utils/id.ts src/utils/invite.ts src/utils/emailCode.ts ' +
-      'src/lib/sessionCrypto.ts src/lib/boardStores.ts src/lib/authProviders.ts ' +
+      'src/lib/sessionCrypto.ts src/lib/jsonChunks.ts src/lib/boardStores.ts src/lib/authProviders.ts ' +
       'src/types/index.ts src/theme/index.ts src/theme/colors.ts src/theme/fonts.ts ' +
       '--ignoreConfig --outDir ' + JSON.stringify(out) +
       ' --module commonjs --target es2019 --moduleResolution node --ignoreDeprecations 6.0 ' +
@@ -24,7 +24,7 @@ try {
   // command above would move the common root and break every TEST_BUILD
   // require path below.
   execSync(
-    'npx tsc supabase/functions/_shared/jpeg.ts --ignoreConfig --outDir ' + JSON.stringify(out) +
+    'npx tsc supabase/functions/_shared/jpeg.ts supabase/functions/_shared/revenuecat.ts --ignoreConfig --outDir ' + JSON.stringify(out) +
       ' --module commonjs --target es2019 --moduleResolution node --ignoreDeprecations 6.0 ' +
       '--esModuleInterop --skipLibCheck --strict false',
     { cwd: root, stdio: 'pipe' },

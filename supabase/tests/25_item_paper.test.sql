@@ -11,10 +11,10 @@ values ('b0000000-0000-0000-0000-0000000000e1', 'Paper fridge', 'a0000000-0000-0
 insert into public.board_members (board_id, user_id, role) values
   ('b0000000-0000-0000-0000-0000000000e1', 'a0000000-0000-0000-0000-0000000000e1', 'owner');
 
-insert into public.pack_catalog (id, kind, name, status, spec) values
-  ('paper_pack', 'theme', 'Paper pack', 'live',
+insert into public.pack_catalog (id, kind, name, status, store_product_id, spec) values
+  ('paper_pack', 'theme', 'Paper pack', 'live', 'com.test.paper',
    '{"papers":[{"id":"gingham","name":"Gingham","bg":"#FBEFF2","ink":"#6E4550","texture":"gingham"}]}'::jsonb),
-  ('other_pack', 'theme', 'Other pack', 'live',
+  ('other_pack', 'theme', 'Other pack', 'live', 'com.test.paper.other',
    '{"papers":[{"id":"plainish","name":"Plainish","bg":"#FFFDF7","ink":"#3E362E"}]}'::jsonb);
 
 insert into public.user_entitlements (user_id, pack_id, source) values

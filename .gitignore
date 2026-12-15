@@ -47,4 +47,7 @@ yarn-error.*
 # local scratch docs/tooling (tracked files under scripts/ stay tracked)
 convert-to-md/
 convert-to-md copy/
-scripts/
+scripts/*
+!scripts/test-revenuecat-webhook.sh
+!scripts/unit/
+!scripts/unit/*.test.cjs
