@@ -1,12 +1,14 @@
 // Edge Function: delete-account (docs/plan.md §5, §10).
 //
 // The app calls this with the user's JWT; the function runs delete_account()
-// as that user (board cleanup), deletes the RevenueCat customer when the
-// secret REST key is configured, and then removes the auth user via the admin
-// API. A user can only delete themselves. It is retryable: delete_account()
-// and the RevenueCat delete are safe to run again, so a failure after cleanup
-// can simply be retried.
+// as that user (board cleanup), removes the auth user via the admin API, and
+// deletes the RevenueCat customer when the secret REST key is configured.
+// Failed/skipped RevenueCat deletes are queued in
+// revenuecat_pending_deletions and retried by the nightly cleanup-users job.
+// A user can only delete themselves. It is retryable: delete_account() is safe
+// to run again, so a failure after cleanup can simply be retried.
 import { createClient } from 'jsr:@supabase/supabase-js@2.116.0';
+import { deleteRevenueCatCustomer } from '../_shared/revenuecat.ts';
 
 Deno.serve(async (req: Request) => {
   const authHeader = req.headers.get('Authorization');
@@ -35,30 +37,6 @@ Deno.serve(async (req: Request) => {
     return new Response('could not delete account', { status: 500 });
   }
 
-  const rcKey = Deno.env.get('REVENUECAT_SECRET_API_KEY') ?? '';
-  if (rcKey) {
-    try {
-      const rcResponse = await fetch(
-        `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(user.id)}`,
-        {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${rcKey}` },
-        },
-      );
-      if (!rcResponse.ok && rcResponse.status !== 404) {
-        console.error(
-          `delete-account RevenueCat delete failed: HTTP ${rcResponse.status}; continuing with auth delete`,
-        );
-      }
-    } catch (e) {
-      console.error('delete-account RevenueCat delete failed; continuing with auth delete:', e);
-    }
-  } else {
-    console.warn(
-      'delete-account: REVENUECAT_SECRET_API_KEY is not set; skipping RevenueCat customer deletion',
-    );
-  }
-
   const admin = createClient(
     Deno.env.get('SUPABASE_URL')!,
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
@@ -70,6 +48,41 @@ Deno.serve(async (req: Request) => {
     return new Response('could not delete account', { status: 500 });
   }
 
+  const rcKey = Deno.env.get('REVENUECAT_SECRET_API_KEY') ?? '';
+  let rcFailure = '';
+  if (!rcKey) {
+    rcFailure = 'REVENUECAT_SECRET_API_KEY is not configured';
+    console.warn('delete-account: REVENUECAT_SECRET_API_KEY is not set; queuing deletion');
+  } else {
+    const result = await deleteRevenueCatCustomer(user.id, rcKey);
+    if (!result.ok) {
+      rcFailure = result.error ?? `HTTP ${result.status ?? 'unknown'}`;
+      console.error(
+        `delete-account RevenueCat delete failed (${rcFailure}); queuing retry`,
+      );
+    }
+  }
+
+  if (rcFailure) {
+    const { error: queueError } = await admin
+      .from('revenuecat_pending_deletions')
+      .upsert(
+        {
+          user_id: user.id,
+          attempts: 0,
+          last_error: rcFailure,
+          next_attempt_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'user_id' },
+      );
+    if (queueError) {
+      console.error(
+        'delete-account could not queue RevenueCat deletion:',
+        queueError.message,
+      );
+    }
+  }
+
   return new Response(null, { status: 204 });
 });
-

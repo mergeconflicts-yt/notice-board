@@ -12,7 +12,7 @@ const {
   sourceForStore,
   environmentAllowed,
   activePurchases,
-  transferredFrom,
+  deleteRevenueCatCustomer,
 } = require(`${BUILD}/revenuecat.js`);
 
 const uid = 'a0000000-0000-0000-0000-0000000000a1';
@@ -96,14 +96,35 @@ describe('revenuecat helpers', () => {
     assert.deepEqual(activePurchases({}, 0), []);
   });
 
-  it('detects a transferred previous identified owner', () => {
-    const oldUid = 'a0000000-0000-0000-0000-0000000000b2';
-    assert.equal(transferredFrom({ original_app_user_id: oldUid }, uid), oldUid);
-    assert.equal(transferredFrom({ original_app_user_id: uid }, uid), null);
-    assert.equal(
-      transferredFrom({ original_app_user_id: '$RCAnonymousID:abc' }, uid),
-      null,
-    );
-    assert.equal(transferredFrom({}, uid), null);
+  it('deletes RevenueCat customers and treats 404 as already gone', async () => {
+    const originalFetch = global.fetch;
+    try {
+      let seenUrl = '';
+      let seenMethod = '';
+      let seenAuth = '';
+      global.fetch = async (url, init) => {
+        seenUrl = String(url);
+        seenMethod = String(init?.method ?? '');
+        seenAuth = String(init?.headers?.Authorization ?? '');
+        return new Response(null, { status: 204 });
+      };
+      const ok = await deleteRevenueCatCustomer(uid, 'sk_test');
+      assert.deepEqual(ok, { ok: true, status: 204 });
+      assert.equal(seenMethod, 'DELETE');
+      assert.equal(seenAuth, 'Bearer sk_test');
+      assert.ok(seenUrl.endsWith(`/v1/subscribers/${uid}`));
+
+      global.fetch = async () => new Response(null, { status: 404 });
+      assert.equal((await deleteRevenueCatCustomer(uid, 'sk_test')).ok, true);
+
+      global.fetch = async () => new Response(null, { status: 503 });
+      assert.deepEqual(await deleteRevenueCatCustomer(uid, 'sk_test'), {
+        ok: false,
+        status: 503,
+        error: 'HTTP 503',
+      });
+    } finally {
+      global.fetch = originalFetch;
+    }
   });
 });

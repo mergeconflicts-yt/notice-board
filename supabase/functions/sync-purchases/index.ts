@@ -10,11 +10,7 @@
 // Auth: caller JWT (verify_jwt on). Fails closed when
 // REVENUECAT_SECRET_API_KEY is not configured.
 import { createClient } from 'jsr:@supabase/supabase-js@2.116.0';
-import {
-  activePurchases,
-  transferredFrom,
-  type RcSubscriber,
-} from '../_shared/revenuecat.ts';
+import { activePurchases, type RcSubscriber } from '../_shared/revenuecat.ts';
 
 const RC_BASE = 'https://api.revenuecat.com/v1/subscribers/';
 
@@ -93,22 +89,6 @@ Deno.serve(async (req: Request) => {
   const subscriber = payload?.subscriber;
   if (!subscriber || typeof subscriber !== 'object') {
     return bad('invalid_revenuecat_response', 502);
-  }
-
-  // If RevenueCat transferred purchases from another identified app user id
-  // and that TRANSFER webhook was missed, move the old account's live grants
-  // to this caller before applying the current purchases.
-  const original = transferredFrom(subscriber, user.id);
-  if (original) {
-    const { error: transferError } = await admin.rpc('store_transfer', {
-      p_from: original,
-      p_to: user.id,
-      p_event_ms: Date.now(),
-    });
-    if (transferError) {
-      console.error('sync-purchases: store_transfer failed:', transferError.message);
-      return bad('could_not_transfer_purchases', 500);
-    }
   }
 
   const purchases = activePurchases(subscriber);

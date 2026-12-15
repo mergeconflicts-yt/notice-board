@@ -10,16 +10,46 @@
 // tidies the target's boards (soft-delete memberless boards, promote a
 // surviving owner, clear the avatar) before the auth user is deleted — so a
 // board can never be orphaned without members.
-import { createClient } from 'jsr:@supabase/supabase-js@2.116.0';
+//
+// It also deletes each removed user's RevenueCat customer and retries any
+// failed deletions from revenuecat_pending_deletions.
+import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2.116.0';
 import { authorized } from '../_shared/auth.ts';
+import { deleteRevenueCatCustomer } from '../_shared/revenuecat.ts';
 
 const MAX_PER_RUN = 500;
+const MAX_RETRIES_PER_RUN = 100;
+
+async function queueRevenueCatDeletion(
+  admin: SupabaseClient,
+  userId: string,
+  error: string,
+): Promise<boolean> {
+  const { error: queueError } = await admin
+    .from('revenuecat_pending_deletions')
+    .upsert(
+      {
+        user_id: userId,
+        attempts: 0,
+        last_error: error,
+        next_attempt_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id' },
+    );
+  if (queueError) {
+    console.error(`cleanup-users queue RevenueCat delete failed for ${userId}:`, queueError.message);
+    return false;
+  }
+  return true;
+}
 
 Deno.serve(async (req: Request) => {
   if (!authorized(req)) return new Response('forbidden', { status: 403 });
 
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey);
+  const rcKey = Deno.env.get('REVENUECAT_SECRET_API_KEY') ?? '';
 
   const { data: ids, error } = await admin.rpc('inactive_anonymous_user_ids', {
     p_limit: MAX_PER_RUN,
@@ -28,6 +58,8 @@ Deno.serve(async (req: Request) => {
 
   let deleted = 0;
   let skipped = 0;
+  let revenuecatDeleted = 0;
+  let revenuecatQueued = 0;
   const failures: Array<{ id: string; step: string; message: string }> = [];
   for (const id of ids ?? []) {
     // Tidy board state and re-check inactivity in one atomic step; false
@@ -53,12 +85,87 @@ Deno.serve(async (req: Request) => {
       continue;
     }
     deleted += 1;
+
+    let rcError = '';
+    if (!rcKey) {
+      rcError = 'REVENUECAT_SECRET_API_KEY is not configured';
+    } else {
+      const result = await deleteRevenueCatCustomer(id, rcKey);
+      if (!result.ok) {
+        rcError = result.error ?? `HTTP ${result.status ?? 'unknown'}`;
+        console.error(`cleanup-users RevenueCat delete failed for ${id}: ${rcError}`);
+      }
+    }
+    if (rcError) {
+      if (await queueRevenueCatDeletion(admin, id, rcError)) {
+        revenuecatQueued += 1;
+      } else {
+        failures.push({ id, step: 'queueRevenueCatDeletion', message: rcError });
+      }
+    } else {
+      revenuecatDeleted += 1;
+    }
+  }
+
+  if (!rcKey) {
+    console.warn('cleanup-users: REVENUECAT_SECRET_API_KEY is not set; pending deletions stay queued');
+  } else {
+    const { data: pending, error: pendingError } = await admin
+      .from('revenuecat_pending_deletions')
+      .select('user_id, attempts')
+      .lte('next_attempt_at', new Date().toISOString())
+      .order('created_at', { ascending: true })
+      .limit(MAX_RETRIES_PER_RUN);
+    if (pendingError) {
+      console.error('cleanup-users pending RevenueCat lookup failed:', pendingError.message);
+      failures.push({ id: 'queue', step: 'revenuecat_pending_lookup', message: pendingError.message });
+    } else {
+      for (const row of pending ?? []) {
+        const result = await deleteRevenueCatCustomer(row.user_id, rcKey);
+        if (result.ok) {
+          const { error: removeError } = await admin
+            .from('revenuecat_pending_deletions')
+            .delete()
+            .eq('user_id', row.user_id);
+          if (removeError) {
+            console.error(
+              `cleanup-users could not clear pending RevCat deletion for ${row.user_id}:`,
+              removeError.message,
+            );
+            failures.push({ id: row.user_id, step: 'pendingRevenueCatClear', message: removeError.message });
+          } else {
+            revenuecatDeleted += 1;
+          }
+        } else {
+          const attempts = Number(row.attempts ?? 0) + 1;
+          const delayHours = Math.min(24, 2 ** Math.min(attempts, 4));
+          const message = result.error ?? `HTTP ${result.status ?? 'unknown'}`;
+          console.error(
+            `cleanup-users pending RevenueCat retry failed for ${row.user_id} (attempt ${attempts}): ${message}`,
+          );
+          const { error: updateError } = await admin
+            .from('revenuecat_pending_deletions')
+            .update({
+              attempts,
+              last_error: message,
+              next_attempt_at: new Date(Date.now() + delayHours * 3600_000).toISOString(),
+              updated_at: new Date().toISOString(),
+            })
+            .eq('user_id', row.user_id);
+          if (updateError) {
+            failures.push({ id: row.user_id, step: 'pendingRevenueCatUpdate', message: updateError.message });
+          }
+        }
+      }
+    }
   }
 
   const body = {
     candidates: ids?.length ?? 0,
     deleted,
     skipped,
+    revenuecatDeleted,
+    revenuecatQueued,
     failed: failures.length,
     failures: failures.slice(0, 20),
   };

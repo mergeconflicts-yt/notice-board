@@ -129,8 +129,9 @@ export default function PackDetailScreen() {
   useEffect(() => {
     if (status !== 'ready' || !user?.id) return;
     // Wait for the selected/remembered board so ownership is scoped to it
-    // before the Buy/Use button can appear.
-    if (boardsLoading || !boardReady) return;
+    // before the Buy/Use button can appear. A cached board list can refresh
+    // in the background without cancelling the first detail request.
+    if (!boardReady || (boardsLoading && boards.length === 0)) return;
     let alive = true;
     void getPackDetail(params.packId, SHOP_RENDERER, region, board?.id ?? null)
       .then((next) => {
@@ -155,6 +156,7 @@ export default function PackDetailScreen() {
     reloadKey,
     board?.id,
     boardsLoading,
+    boards.length,
     boardReady,
   ]);
 

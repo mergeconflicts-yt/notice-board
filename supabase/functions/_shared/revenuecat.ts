@@ -70,7 +70,6 @@ export type RcPurchase = {
 };
 
 export type RcSubscriber = {
-  original_app_user_id?: string;
   non_subscriptions?: Record<string, RcPurchase[] | null>;
 };
 
@@ -82,16 +81,27 @@ export type ActivePurchase = {
   environment: RevenueCatEnvironment;
 };
 
-/** The previous identified owner when RevenueCat transferred this customer to
- *  a different Supabase user id; null for a normal/current customer or an
- *  anonymous original id. */
-export function transferredFrom(
-  subscriber: RcSubscriber,
-  currentUserId: string,
-): string | null {
-  const original = subscriber.original_app_user_id;
-  if (typeof original !== 'string' || original === currentUserId) return null;
-  return UUID_RE.test(original) ? original : null;
+/** Delete a RevenueCat customer. 404 means already gone and counts as
+ *  success; any other error is returned for the caller to queue for retry. */
+export async function deleteRevenueCatCustomer(
+  userId: string,
+  apiKey: string,
+): Promise<{ ok: boolean; status?: number; error?: string }> {
+  try {
+    const response = await fetch(
+      `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(userId)}`,
+      {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${apiKey}` },
+      },
+    );
+    if (response.ok || response.status === 404) {
+      return { ok: true, status: response.status };
+    }
+    return { ok: false, status: response.status, error: `HTTP ${response.status}` };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 /** Flatten active non-subscription purchases, oldest first so re-purchases

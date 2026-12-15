@@ -483,7 +483,7 @@ export default function ShopScreen() {
         }
       }
       invalidateTrayOwnership();
-      showToast(restored ? 'Purchases restored' : 'No purchases to restore');
+      showToast(restored ? 'Purchases restored' : 'Your purchases are up to date');
     } catch (e) {
       showToast(storeError(e));
     } finally {
