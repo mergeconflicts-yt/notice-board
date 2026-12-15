@@ -661,8 +661,10 @@ purchase grants the pack and records `SANDBOX`.
   attempts, and a 90s time budget (`MAX_PER_RUN=100`, `MAX_RETRIES_PER_RUN=50`).
   Before retrying RevenueCat, the retry loop checks `auth.admin.getUserById`
   and clears the row instead of deleting RevenueCat data for a still-live
-  account. A retry of account deletion after the auth user is already gone is
-  treated as success in `session.deleteAccount`.
+  account. `delete-account` returns HTTP 410 `account_gone` only after the
+  gateway-verified JWT's `sub` is checked with `auth.admin.getUserById` and the
+  user no longer exists; a revoked session or missing function stays a 401/404
+  and is not treated as deletion by `session.deleteAccount` or guest sign-out.
 - **Post-review fixes (2026-12-15).** Restore refreshes once after a successful `sync-purchases`
   and only polls when the sync fails; the toast says "Your purchases are up to
   date" when nothing new arrives. `sync-purchases` is rate-limited per user

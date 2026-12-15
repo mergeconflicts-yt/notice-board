@@ -39,6 +39,7 @@ import { holderStylesForSpec } from '../utils/holders';
 /** Stable error codes raised by the database functions. */
 export type ApiErrorCode =
   | 'not_authenticated'
+  | 'account_gone'
   | 'not_member'
   | 'not_owner'
   | 'not_author'
@@ -72,6 +73,7 @@ export class AuthCancelledError extends Error {
 
 const CODES: ApiErrorCode[] = [
   'not_authenticated',
+  'account_gone',
   'not_member',
   'not_owner',
   'not_author',
@@ -109,6 +111,8 @@ export function friendlyMessage(error: unknown): string {
   switch (error.code) {
     case 'not_authenticated':
       return 'Please try again in a moment.';
+    case 'account_gone':
+      return 'This account no longer exists.';
     case 'not_member':
     case 'not_found':
       return 'This is no longer available.';
@@ -1270,6 +1274,7 @@ function functionError(
       : typeof response?.status === 'number'
         ? response.status
         : undefined;
+  if (status === 410) return { message: 'account_gone' };
   if (status === 401 || status === 403 || status === 404) return { message: 'not_authenticated' };
   // Our functions answer failures as plain text (`could not delete account`);
   // a JSON body is the gateway talking (e.g. Kong's 503 `{"message":"name

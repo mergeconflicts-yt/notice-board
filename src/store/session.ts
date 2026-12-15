@@ -388,11 +388,11 @@ export const useSession = create<SessionState>((set) => ({
         try {
           await apiDeleteAccount();
         } catch (e) {
-          // The server has no such user (already deleted server-side, e.g. a
-          // half-finished earlier attempt or nightly cleanup): there is
-          // nothing left to delete, so fall through to local cleanup instead
-          // of stranding the user on an error toast.
-          if (!(e instanceof ApiError && e.code === 'not_authenticated')) throw e;
+          // The server explicitly confirmed the account no longer exists
+          // (already deleted server-side, e.g. a half-finished earlier attempt
+          // or nightly cleanup): fall through to local cleanup. Do not treat
+          // a revoked session or missing function as deletion.
+          if (!(e instanceof ApiError && e.code === 'account_gone')) throw e;
           await supabase.auth.signOut({ scope: 'local' });
         }
       } else {
@@ -451,9 +451,10 @@ export const useSession = create<SessionState>((set) => ({
       try {
         await apiDeleteAccount();
       } catch (e) {
-        // A retry after the account was already removed can look like an
-        // unauthenticated request; treat it as done and clear local state.
-        if (!(e instanceof ApiError && e.code === 'not_authenticated')) throw e;
+        // Only the function's explicit 410 account_gone means the account is
+        // already deleted. A 401/403/404 can be a revoked session or a
+        // missing function, in which case the account still needs deleting.
+        if (!(e instanceof ApiError && e.code === 'account_gone')) throw e;
         await supabase.auth.signOut({ scope: 'local' });
       }
       // The account is gone: clear the marker so init() starts a fresh identity.
