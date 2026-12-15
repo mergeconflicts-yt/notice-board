@@ -77,6 +77,13 @@ async function deferQueuedDeletion(
   }
 }
 
+function isAuthUserNotFound(error: { message?: string; status?: number }): boolean {
+  return (
+    error.status === 404 ||
+    /not found|user_not_found/i.test(error.message ?? '')
+  );
+}
+
 Deno.serve(async (req: Request) => {
   if (!authorized(req)) return new Response('forbidden', { status: 403 });
 
@@ -178,6 +185,36 @@ Deno.serve(async (req: Request) => {
           timedOut = true;
           break;
         }
+        // A crash between queueing and the auth delete can leave a row for a
+        // live account. Never delete RevenueCat data for a user that still
+        // exists; clear the stale row instead.
+        const { data: authData, error: authLookupError } =
+          await admin.auth.admin.getUserById(row.user_id);
+        if (authData?.user) {
+          console.warn(
+            `cleanup-users clearing queued RevenueCat deletion for live user ${row.user_id}`,
+          );
+          await clearQueuedDeletion(admin, row.user_id, failures);
+          continue;
+        }
+        if (authLookupError && !isAuthUserNotFound(authLookupError)) {
+          const attempts = Number(row.attempts ?? 0) + 1;
+          const message = `auth lookup failed: ${authLookupError.message ?? 'unknown'}`;
+          revenuecatFailures += 1;
+          if (attempts >= ALERT_AFTER_ATTEMPTS) {
+            alerts += 1;
+            console.error(
+              `ALERT: RevenueCat deletion for ${row.user_id} failed ${attempts} times: ${message}`,
+            );
+          } else {
+            console.error(
+              `cleanup-users auth lookup failed for ${row.user_id} (attempt ${attempts}): ${message}`,
+            );
+          }
+          await deferQueuedDeletion(admin, row.user_id, attempts, message, failures);
+          continue;
+        }
+
         const result = await deleteRevenueCatCustomer(row.user_id, rcKey);
         if (result.ok) {
           revenuecatDeleted += 1;

@@ -448,7 +448,14 @@ export const useSession = create<SessionState>((set) => ({
     const userId = useSession.getState().user?.id ?? null;
     intentionalSignOut = true;
     try {
-      await apiDeleteAccount();
+      try {
+        await apiDeleteAccount();
+      } catch (e) {
+        // A retry after the account was already removed can look like an
+        // unauthenticated request; treat it as done and clear local state.
+        if (!(e instanceof ApiError && e.code === 'not_authenticated')) throw e;
+        await supabase.auth.signOut({ scope: 'local' });
+      }
       // The account is gone: clear the marker so init() starts a fresh identity.
       await clearMarker();
       await clearCachedUser();

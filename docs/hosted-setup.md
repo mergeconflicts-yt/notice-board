@@ -655,10 +655,14 @@ purchase grants the pack and records `SANDBOX`.
   `revenuecat_pending_deletions` (migration
   `20261215000051_revenuecat_deletion_queue.sql`) **before** deleting the auth
   user, then removes the row only after RevenueCat confirms deletion
-  (`DELETE /v1/subscribers/{user.id}`; 404 also counts). `cleanup-users` does
-  the same for inactive guests and retries due rows ordered by
-  `next_attempt_at` with exponential backoff, alerts after 5 attempts, and a
-  90s time budget (`MAX_PER_RUN=100`, `MAX_RETRIES_PER_RUN=50`).
+  (`DELETE /v1/subscribers/{user.id}` with a 5s timeout; 404 also counts).
+  `cleanup-users` does the same for inactive guests and retries due rows
+  ordered by `next_attempt_at` with exponential backoff, alerts after 5
+  attempts, and a 90s time budget (`MAX_PER_RUN=100`, `MAX_RETRIES_PER_RUN=50`).
+  Before retrying RevenueCat, the retry loop checks `auth.admin.getUserById`
+  and clears the row instead of deleting RevenueCat data for a still-live
+  account. A retry of account deletion after the auth user is already gone is
+  treated as success in `session.deleteAccount`.
 - **Post-review fixes (2026-12-15).** Restore refreshes once after a successful `sync-purchases`
   and only polls when the sync fails; the toast says "Your purchases are up to
   date" when nothing new arrives. `sync-purchases` is rate-limited per user

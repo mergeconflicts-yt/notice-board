@@ -102,16 +102,19 @@ describe('revenuecat helpers', () => {
       let seenUrl = '';
       let seenMethod = '';
       let seenAuth = '';
+      let seenSignal = null;
       global.fetch = async (url, init) => {
         seenUrl = String(url);
         seenMethod = String(init?.method ?? '');
         seenAuth = String(init?.headers?.Authorization ?? '');
+        seenSignal = init?.signal ?? null;
         return new Response(null, { status: 204 });
       };
       const ok = await deleteRevenueCatCustomer(uid, 'sk_test');
       assert.deepEqual(ok, { ok: true, status: 204 });
       assert.equal(seenMethod, 'DELETE');
       assert.equal(seenAuth, 'Bearer sk_test');
+      assert.ok(seenSignal instanceof AbortSignal, 'request has a timeout signal');
       assert.ok(seenUrl.endsWith(`/v1/subscribers/${uid}`));
 
       global.fetch = async () => new Response(null, { status: 404 });

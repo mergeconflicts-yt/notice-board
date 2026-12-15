@@ -66,6 +66,7 @@ Deno.serve(async (req: Request) => {
         Authorization: `Bearer ${apiKey}`,
         Accept: 'application/json',
       },
+      signal: AbortSignal.timeout(5000),
     });
   } catch (e) {
     console.error('sync-purchases: RevenueCat request failed:', e);

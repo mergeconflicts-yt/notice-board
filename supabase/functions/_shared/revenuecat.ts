@@ -93,6 +93,7 @@ export async function deleteRevenueCatCustomer(
       {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${apiKey}` },
+        signal: AbortSignal.timeout(5000),
       },
     );
     if (response.ok || response.status === 404) {
