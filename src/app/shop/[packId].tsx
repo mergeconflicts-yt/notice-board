@@ -126,12 +126,15 @@ export default function PackDetailScreen() {
     if (user?.id) void configureStore(user.id);
   }, [user?.id]);
 
+  const boardsPending = boardsLoading && boards.length === 0;
+
   useEffect(() => {
     if (status !== 'ready' || !user?.id) return;
     // Wait for the selected/remembered board so ownership is scoped to it
-    // before the Buy/Use button can appear. A cached board list can refresh
-    // in the background without cancelling the first detail request.
-    if (!boardReady || (boardsLoading && boards.length === 0)) return;
+    // before the Buy/Use button can appear. Depending on this stable boolean
+    // (not boardsLoading itself) avoids cancelling an in-flight request when
+    // a cached board list finishes its background refresh.
+    if (!boardReady || boardsPending) return;
     let alive = true;
     void getPackDetail(params.packId, SHOP_RENDERER, region, board?.id ?? null)
       .then((next) => {
@@ -155,9 +158,8 @@ export default function PackDetailScreen() {
     region,
     reloadKey,
     board?.id,
-    boardsLoading,
-    boards.length,
     boardReady,
+    boardsPending,
   ]);
 
   useEffect(() => {

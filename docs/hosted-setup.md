@@ -651,16 +651,15 @@ purchase grants the pack and records `SANDBOX`.
   `supabase/functions/_shared/revenuecat.ts` and are covered by
   `scripts/unit/revenuecat.test.cjs` (run via `node scripts/run-unit-tests.cjs`).
   `scripts/test-revenuecat-webhook.sh` remains the local end-to-end script.
-- **Account deletion.** `delete-account` also DELETEs the RevenueCat customer
-  (`DELETE /v1/subscribers/{user.id}`) before removing the auth user when
-  `REVENUECAT_SECRET_API_KEY` is set. RevenueCat failures are logged and the
-  auth delete still continues (guest sign-out must not be blocked).
-- **Post-review fixes (2026-12-15).** `delete-account` logs RevenueCat delete
-  failures and still removes the auth user; failed/skipped RevenueCat deletes
-  are queued in `revenuecat_pending_deletions` (migration
-  `20261215000051_revenuecat_deletion_queue.sql`) and retried by the nightly
-  `cleanup-users` job, which also deletes RevenueCat customers for inactive
-  guest accounts. Restore refreshes once after a successful `sync-purchases`
+- **Account deletion.** `delete-account` writes a pending row to
+  `revenuecat_pending_deletions` (migration
+  `20261215000051_revenuecat_deletion_queue.sql`) **before** deleting the auth
+  user, then removes the row only after RevenueCat confirms deletion
+  (`DELETE /v1/subscribers/{user.id}`; 404 also counts). `cleanup-users` does
+  the same for inactive guests and retries due rows ordered by
+  `next_attempt_at` with exponential backoff, alerts after 5 attempts, and a
+  90s time budget (`MAX_PER_RUN=100`, `MAX_RETRIES_PER_RUN=50`).
+- **Post-review fixes (2026-12-15).** Restore refreshes once after a successful `sync-purchases`
   and only polls when the sync fails; the toast says "Your purchases are up to
   date" when nothing new arrives. `sync-purchases` is rate-limited per user
   (20/hour via `store_sync_rate_limit`). `store_apply` returns

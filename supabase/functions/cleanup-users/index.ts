@@ -11,41 +11,78 @@
 // surviving owner, clear the avatar) before the auth user is deleted — so a
 // board can never be orphaned without members.
 //
-// It also deletes each removed user's RevenueCat customer and retries any
-// failed deletions from revenuecat_pending_deletions.
+// RevenueCat deletion is protected by a durable queue: the pending row is
+// written BEFORE the auth delete, then removed after RevenueCat confirms
+// deletion (404 also counts). Failed attempts stay queued with backoff and
+// are retried on later runs, respecting a time budget.
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2.116.0';
 import { authorized } from '../_shared/auth.ts';
 import { deleteRevenueCatCustomer } from '../_shared/revenuecat.ts';
 
-const MAX_PER_RUN = 500;
-const MAX_RETRIES_PER_RUN = 100;
+const MAX_PER_RUN = 100;
+const MAX_RETRIES_PER_RUN = 50;
+const RUN_BUDGET_MS = 90_000;
+const INITIAL_RETRY_MS = 2 * 3600_000;
+const ALERT_AFTER_ATTEMPTS = 5;
 
-async function queueRevenueCatDeletion(
+function queueRows(admin: SupabaseClient, userId: string) {
+  const now = new Date().toISOString();
+  return admin.from('revenuecat_pending_deletions').upsert(
+    {
+      user_id: userId,
+      attempts: 0,
+      last_error: null,
+      next_attempt_at: new Date(Date.now() + INITIAL_RETRY_MS).toISOString(),
+      created_at: now,
+      updated_at: now,
+    },
+    { onConflict: 'user_id' },
+  );
+}
+
+async function clearQueuedDeletion(
   admin: SupabaseClient,
   userId: string,
-  error: string,
-): Promise<boolean> {
-  const { error: queueError } = await admin
+  failures: Array<{ id: string; step: string; message: string }>,
+): Promise<void> {
+  const { error } = await admin
     .from('revenuecat_pending_deletions')
-    .upsert(
-      {
-        user_id: userId,
-        attempts: 0,
-        last_error: error,
-        next_attempt_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'user_id' },
-    );
-  if (queueError) {
-    console.error(`cleanup-users queue RevenueCat delete failed for ${userId}:`, queueError.message);
-    return false;
+    .delete()
+    .eq('user_id', userId);
+  if (error) {
+    console.error(`cleanup-users could not clear RevCat deletion for ${userId}:`, error.message);
+    failures.push({ id: userId, step: 'revenuecatQueueClear', message: error.message });
   }
-  return true;
+}
+
+async function deferQueuedDeletion(
+  admin: SupabaseClient,
+  userId: string,
+  attempts: number,
+  error: string,
+  failures: Array<{ id: string; step: string; message: string }>,
+): Promise<void> {
+  const delayHours = Math.min(24, 2 ** Math.min(attempts, 4));
+  const { error: updateError } = await admin
+    .from('revenuecat_pending_deletions')
+    .update({
+      attempts,
+      last_error: error,
+      next_attempt_at: new Date(Date.now() + delayHours * 3600_000).toISOString(),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('user_id', userId);
+  if (updateError) {
+    failures.push({ id: userId, step: 'revenuecatQueueUpdate', message: updateError.message });
+  }
 }
 
 Deno.serve(async (req: Request) => {
   if (!authorized(req)) return new Response('forbidden', { status: 403 });
+
+  const startedAt = Date.now();
+  const outOfTime = () => Date.now() - startedAt >= RUN_BUDGET_MS;
+  let timedOut = false;
 
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey);
@@ -60,8 +97,14 @@ Deno.serve(async (req: Request) => {
   let skipped = 0;
   let revenuecatDeleted = 0;
   let revenuecatQueued = 0;
+  let revenuecatFailures = 0;
+  let alerts = 0;
   const failures: Array<{ id: string; step: string; message: string }> = [];
   for (const id of ids ?? []) {
+    if (outOfTime()) {
+      timedOut = true;
+      break;
+    }
     // Tidy board state and re-check inactivity in one atomic step; false
     // means a board was joined or a session refreshed since the candidate
     // query, so the account must be left alone (a skip, not a failure).
@@ -78,9 +121,20 @@ Deno.serve(async (req: Request) => {
       skipped += 1;
       continue;
     }
+
+    // Queue first: if the function stops after the auth delete, the nightly
+    // retry still knows to delete the RevenueCat customer.
+    const { error: queueError } = await queueRows(admin, id);
+    if (queueError) {
+      console.error(`cleanup-users queue RevenueCat delete failed for ${id}:`, queueError.message);
+      failures.push({ id, step: 'queueRevenueCatDeletion', message: queueError.message });
+      continue;
+    }
+
     const { error: delError } = await admin.auth.admin.deleteUser(id);
     if (delError) {
       console.error(`cleanup-users auth delete failed for ${id}:`, delError.message);
+      await clearQueuedDeletion(admin, id, failures);
       failures.push({ id, step: 'deleteUser', message: delError.message });
       continue;
     }
@@ -97,23 +151,22 @@ Deno.serve(async (req: Request) => {
       }
     }
     if (rcError) {
-      if (await queueRevenueCatDeletion(admin, id, rcError)) {
-        revenuecatQueued += 1;
-      } else {
-        failures.push({ id, step: 'queueRevenueCatDeletion', message: rcError });
-      }
+      revenuecatQueued += 1;
+      await deferQueuedDeletion(admin, id, 1, rcError, failures);
     } else {
       revenuecatDeleted += 1;
+      await clearQueuedDeletion(admin, id, failures);
     }
   }
 
   if (!rcKey) {
     console.warn('cleanup-users: REVENUECAT_SECRET_API_KEY is not set; pending deletions stay queued');
-  } else {
+  } else if (!outOfTime()) {
     const { data: pending, error: pendingError } = await admin
       .from('revenuecat_pending_deletions')
       .select('user_id, attempts')
       .lte('next_attempt_at', new Date().toISOString())
+      .order('next_attempt_at', { ascending: true })
       .order('created_at', { ascending: true })
       .limit(MAX_RETRIES_PER_RUN);
     if (pendingError) {
@@ -121,40 +174,29 @@ Deno.serve(async (req: Request) => {
       failures.push({ id: 'queue', step: 'revenuecat_pending_lookup', message: pendingError.message });
     } else {
       for (const row of pending ?? []) {
+        if (outOfTime()) {
+          timedOut = true;
+          break;
+        }
         const result = await deleteRevenueCatCustomer(row.user_id, rcKey);
         if (result.ok) {
-          const { error: removeError } = await admin
-            .from('revenuecat_pending_deletions')
-            .delete()
-            .eq('user_id', row.user_id);
-          if (removeError) {
-            console.error(
-              `cleanup-users could not clear pending RevCat deletion for ${row.user_id}:`,
-              removeError.message,
-            );
-            failures.push({ id: row.user_id, step: 'pendingRevenueCatClear', message: removeError.message });
-          } else {
-            revenuecatDeleted += 1;
-          }
+          revenuecatDeleted += 1;
+          await clearQueuedDeletion(admin, row.user_id, failures);
         } else {
           const attempts = Number(row.attempts ?? 0) + 1;
-          const delayHours = Math.min(24, 2 ** Math.min(attempts, 4));
           const message = result.error ?? `HTTP ${result.status ?? 'unknown'}`;
-          console.error(
-            `cleanup-users pending RevenueCat retry failed for ${row.user_id} (attempt ${attempts}): ${message}`,
-          );
-          const { error: updateError } = await admin
-            .from('revenuecat_pending_deletions')
-            .update({
-              attempts,
-              last_error: message,
-              next_attempt_at: new Date(Date.now() + delayHours * 3600_000).toISOString(),
-              updated_at: new Date().toISOString(),
-            })
-            .eq('user_id', row.user_id);
-          if (updateError) {
-            failures.push({ id: row.user_id, step: 'pendingRevenueCatUpdate', message: updateError.message });
+          revenuecatFailures += 1;
+          if (attempts >= ALERT_AFTER_ATTEMPTS) {
+            alerts += 1;
+            console.error(
+              `ALERT: RevenueCat deletion for ${row.user_id} failed ${attempts} times: ${message}`,
+            );
+          } else {
+            console.error(
+              `cleanup-users pending RevenueCat retry failed for ${row.user_id} (attempt ${attempts}): ${message}`,
+            );
           }
+          await deferQueuedDeletion(admin, row.user_id, attempts, message, failures);
         }
       }
     }
@@ -166,6 +208,9 @@ Deno.serve(async (req: Request) => {
     skipped,
     revenuecatDeleted,
     revenuecatQueued,
+    revenuecatFailures,
+    alerts,
+    timedOut,
     failed: failures.length,
     failures: failures.slice(0, 20),
   };
