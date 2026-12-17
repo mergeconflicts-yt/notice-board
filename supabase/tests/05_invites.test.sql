@@ -1,7 +1,7 @@
 -- Phase 1d: invite links — issue/reuse/rotate/revoke, preview, accept, limits.
 -- Roles: O owner, M member, S joiner, T probe, U probe.
 begin;
-select plan(53);
+select plan(54);
 
 insert into auth.users (id, aud, role) values
   ('a0000000-0000-0000-0000-000000000041', 'authenticated', 'authenticated'),
@@ -98,8 +98,12 @@ select is(
   (select public.accept_invite((select code from t_link), ' Sam  ')),
   (select id from t_b), 'accept by code returns the board');
 select is(
+  (select nickname from public.board_members
+   where board_id = (select id from t_b) and user_id = 'a0000000-0000-0000-0000-000000000043'),
+  'Sam', 'board nickname set and trimmed');
+select is(
   (select display_name from public.profiles where id = 'a0000000-0000-0000-0000-000000000043'),
-  'Sam', 'display name set and trimmed');
+  'Someone', 'accept_invite leaves the global profile name unchanged');
 select is(
   (select role::text from public.board_members
    where board_id = (select id from t_b) and user_id = 'a0000000-0000-0000-0000-000000000043'),

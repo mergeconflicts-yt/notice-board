@@ -145,9 +145,13 @@ function resolveAuthor(
   members: BoardMember[],
   previous?: ItemWithAuthor,
 ): ItemWithAuthor {
-  if (item.author) return item;
-  const author =
-    previous?.author ?? members.find((m) => m.userId === item.createdBy)?.user ?? null;
+  // Prefer the member list: it carries the board-local nickname (and updates
+  // when that nickname changes), while the PostgREST embed only has the
+  // global profile name.
+  const memberAuthor = item.createdBy
+    ? (members.find((m) => m.userId === item.createdBy)?.user ?? null)
+    : null;
+  const author = memberAuthor ?? item.author ?? previous?.author ?? null;
   if (author || !item.createdBy) return { ...item, author };
   return {
     ...item,

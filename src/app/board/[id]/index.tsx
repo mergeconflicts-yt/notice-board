@@ -107,6 +107,10 @@ export default function BoardScreen() {
       )}`
     : null;
   useWidgetSync(widgetRevision);
+  const myBoardName =
+    members.find((m) => m.userId === me?.id)?.user.displayName ??
+    me?.displayName ??
+    'Someone';
   const [sheetOpen, setSheetOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [decorateMode, setDecorateMode] = useState(false);
@@ -763,7 +767,7 @@ export default function BoardScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Your profile and settings"
               >
-                <MemberDot seed={me?.id ?? 'me'} name={me?.displayName ?? 'Someone'} size={36} />
+                <MemberDot seed={me?.id ?? 'me'} name={myBoardName} size={36} />
               </Pressable>
             </View>
             <View style={styles.taglineRow}>

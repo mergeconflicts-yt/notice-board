@@ -161,18 +161,21 @@ export type Database = {
         Row: {
           board_id: string
           joined_at: string
+          nickname: string | null
           role: Database["public"]["Enums"]["member_role"]
           user_id: string
         }
         Insert: {
           board_id: string
           joined_at?: string
+          nickname?: string | null
           role?: Database["public"]["Enums"]["member_role"]
           user_id: string
         }
         Update: {
           board_id?: string
           joined_at?: string
+          nickname?: string | null
           role?: Database["public"]["Enums"]["member_role"]
           user_id?: string
         }
@@ -1508,6 +1511,10 @@ export type Database = {
       run_list_lifetime: { Args: { p_item_id: string }; Returns: undefined }
       set_board_theme: {
         Args: { p_board_id: string; p_pack_id: string }
+        Returns: undefined
+      }
+      set_board_nickname: {
+        Args: { p_board_id: string; p_nickname: string | null }
         Returns: undefined
       }
       set_board_door: {

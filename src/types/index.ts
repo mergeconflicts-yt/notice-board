@@ -56,6 +56,9 @@ export type BoardMember = {
   userId: string;
   role: MemberRole;
   joinedAt: string;
+  /** Board-local override; null/empty falls back to the profile default. */
+  nickname: string | null;
+  /** Effective author/member identity on this board. */
   user: User;
 };
 

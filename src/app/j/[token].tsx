@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, StyleSheet, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -24,6 +24,7 @@ export default function JoinByLinkScreen() {
   const [joining, setJoining] = useState(false);
   const [savingName, setSavingName] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
+  const [nickname, setNickname] = useState('');
 
   // A brand-new anonymous user is "Someone"; ask for a real name before joining.
   const needsName = !!user && user.displayName === 'Someone';
@@ -63,7 +64,7 @@ export default function JoinByLinkScreen() {
     setJoining(true);
     setError(null);
     try {
-      const boardId = await acceptInvite(token, user?.displayName ?? null);
+      const boardId = await acceptInvite(token, nickname.trim() || null);
       if (!boardId) {
         setError('This invite isn’t working. Ask for a fresh link.');
         setJoining(false);
@@ -99,6 +100,17 @@ export default function JoinByLinkScreen() {
                 ? ` · ${preview.memberFirstNames.slice(0, 3).join(', ')}`
                 : ''}
             </Text>
+            <Text style={styles.fieldLabel}>Your name on this fridge</Text>
+            <TextInput
+              style={styles.nameInput}
+              value={nickname}
+              onChangeText={setNickname}
+              placeholder={user?.displayName && user.displayName !== 'Someone' ? user.displayName : 'e.g. Mum, Dad, Alex'}
+              placeholderTextColor={colors.inkFaint}
+              maxLength={40}
+              accessibilityLabel="Your name on this fridge"
+            />
+            <Text style={styles.nameHint}>Optional — only appears on this fridge.</Text>
             <Button
               label={joining ? 'Joining…' : 'Join fridge'}
               onPress={join}
@@ -139,5 +151,24 @@ const styles = StyleSheet.create({
   },
   title: { fontFamily: fonts.hand.bold, fontSize: 40, color: colors.pine },
   sub: { fontFamily: fonts.ui.regular, fontSize: 16, color: colors.inkSoft, marginTop: 8 },
-  join: { marginTop: 28 },
+  fieldLabel: {
+    fontFamily: fonts.ui.semibold,
+    fontSize: 13,
+    color: colors.inkSoft,
+    marginTop: 24,
+    marginBottom: 8,
+  },
+  nameInput: {
+    height: 52,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 16,
+    fontFamily: fonts.ui.semibold,
+    fontSize: 17,
+    color: colors.ink,
+  },
+  nameHint: { fontFamily: fonts.ui.regular, color: colors.inkFaint, fontSize: 12, marginTop: 6 },
+  join: { marginTop: 20 },
 });

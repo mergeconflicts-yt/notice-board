@@ -14,6 +14,7 @@ export default function JoinBoardScreen() {
   const user = useSession((s) => s.user);
   const [code, setCode] = useState('');
   const [boardName, setBoardName] = useState<string | null>(null);
+  const [nickname, setNickname] = useState('');
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,7 +40,7 @@ export default function JoinBoardScreen() {
     setJoining(true);
     setError(null);
     try {
-      const boardId = await acceptInvite(invite, user?.displayName ?? null);
+      const boardId = await acceptInvite(invite, nickname.trim() || null);
       if (!boardId) {
         setError('That invite isn’t working. Ask for a fresh link.');
         setJoining(false);
@@ -79,6 +80,21 @@ export default function JoinBoardScreen() {
             autoFocus
           />
           {boardName ? <Text style={styles.board}>Join “{boardName}”</Text> : null}
+          {boardName ? (
+            <>
+              <Text style={[styles.label, styles.nameLabel]}>Your name on this fridge</Text>
+              <TextInput
+                style={styles.nameInput}
+                placeholder={user?.displayName && user.displayName !== 'Someone' ? user.displayName : 'e.g. Mum, Dad, Alex'}
+                placeholderTextColor={colors.inkFaint}
+                value={nickname}
+                onChangeText={setNickname}
+                maxLength={40}
+                accessibilityLabel="Your name on this fridge"
+              />
+              <Text style={styles.nameHint}>Optional — only appears on this fridge.</Text>
+            </>
+          ) : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <Text style={styles.hint}>Ask someone on the fridge for their invite code.</Text>
           <Button
@@ -111,6 +127,19 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   board: { fontFamily: fonts.hand.bold, fontSize: 22, color: colors.pine, marginTop: 14 },
+  nameLabel: { marginTop: 18 },
+  nameInput: {
+    height: 52,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 16,
+    fontFamily: fonts.ui.semibold,
+    fontSize: 17,
+    color: colors.ink,
+  },
+  nameHint: { fontFamily: fonts.ui.regular, color: colors.inkFaint, fontSize: 12, marginTop: 6 },
   error: { fontFamily: fonts.ui.regular, color: colors.danger, fontSize: 13, marginTop: 12 },
   hint: { fontFamily: fonts.ui.regular, color: colors.inkFaint, fontSize: 13, marginTop: 14 },
   join: { marginTop: 24 },

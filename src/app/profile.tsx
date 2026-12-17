@@ -184,6 +184,10 @@ export default function ProfileScreen() {
             </Text>
           </View>
         </View>
+        <Text style={styles.defaultNameHint}>
+          Default name. Set a different one inside any fridge from Fridge settings →
+          Members.
+        </Text>
 
         {isGuest ? (
           <View style={styles.card}>
@@ -278,6 +282,13 @@ const styles = StyleSheet.create({
   identityText: { flex: 1 },
   name: { fontFamily: fonts.ui.bold, fontSize: 22, color: colors.pine },
   role: { fontFamily: fonts.ui.regular, fontSize: 14, color: colors.inkSoft, marginTop: 2 },
+  defaultNameHint: {
+    fontFamily: fonts.ui.regular,
+    fontSize: 12,
+    lineHeight: 16,
+    color: colors.inkFaint,
+    marginBottom: 8,
+  },
   card: {
     marginTop: 22,
     backgroundColor: colors.surface,

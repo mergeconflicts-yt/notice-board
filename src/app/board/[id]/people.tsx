@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, Share, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TextInput, ScrollView, Pressable, StyleSheet, Share, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams } from 'expo-router';
@@ -9,19 +9,45 @@ import { Avatar } from '../../../components/Avatar';
 import { useBoard } from '../../../hooks/useBoard';
 import { useSession } from '../../../store/session';
 import { useToast } from '../../../store/toast';
-import { friendlyMessage, getInviteLink, removeMember, resetInviteLink } from '../../../lib/api';
+import {
+  friendlyMessage,
+  getInviteLink,
+  removeMember,
+  resetInviteLink,
+  setBoardNickname,
+} from '../../../lib/api';
 import { inviteCodeMessage, inviteMessage } from '../../../lib/inviteLinks';
 
 export default function PeopleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const boardId = id as string;
-  const { board, members, reload } = useBoard(boardId);
+  const { board, members, reload, refreshMeta } = useBoard(boardId);
   const me = useSession((s) => s.user);
   const [invite, setInvite] = useState<{ token: string; code: string } | null>(null);
   const [loading, setLoading] = useState(false);
+  // Null until the user edits; then the draft wins over fresher member data.
+  const [nicknameDraft, setNicknameDraft] = useState<string | null>(null);
+  const [savingNickname, setSavingNickname] = useState(false);
 
   const myMembership = me ? members.find((m) => m.userId === me.id) : undefined;
   const isOwner = myMembership?.role === 'owner';
+
+  const shownNickname = nicknameDraft ?? myMembership?.nickname ?? '';
+
+  const saveNickname = async () => {
+    if (!me || savingNickname) return;
+    setSavingNickname(true);
+    try {
+      await setBoardNickname(boardId, shownNickname.trim() || null);
+      await refreshMeta();
+      setNicknameDraft(null);
+      useToast.getState().show('Name updated on this fridge');
+    } catch (e) {
+      useToast.getState().show(friendlyMessage(e));
+    } finally {
+      setSavingNickname(false);
+    }
+  };
 
   const loadInvite = async () => {
     setLoading(true);
@@ -95,7 +121,39 @@ export default function PeopleScreen() {
     <SafeAreaView style={styles.safe}>
       <StatusBar style="dark" />
       <ScreenHeader title="People" />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <View style={styles.nicknameCard}>
+          <Text style={styles.nicknameTitle}>Your name on this fridge</Text>
+          <Text style={styles.nicknameHint}>
+            Only appears here. Leave blank to use your default name
+            {me?.displayName ? ` (${me.displayName})` : ''}.
+          </Text>
+          <View style={styles.nicknameRow}>
+            <TextInput
+              style={styles.nicknameInput}
+              value={shownNickname}
+              onChangeText={setNicknameDraft}
+              placeholder={me?.displayName ?? 'Your name'}
+              placeholderTextColor={colors.inkFaint}
+              maxLength={40}
+              accessibilityLabel="Your name on this fridge"
+            />
+            <Pressable
+              onPress={() => void saveNickname()}
+              disabled={savingNickname}
+              style={[styles.nicknameSave, savingNickname && { opacity: 0.6 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Save name on this fridge"
+            >
+              {savingNickname ? (
+                <ActivityIndicator size="small" color={colors.onPine} />
+              ) : (
+                <Text style={styles.nicknameSaveText}>Save</Text>
+              )}
+            </Pressable>
+          </View>
+        </View>
+
         <View style={styles.list}>
           {members.map((m) => (
             <View key={m.userId} style={styles.row}>
@@ -148,6 +206,44 @@ export default function PeopleScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   body: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 32 },
+  nicknameCard: {
+    marginBottom: 18,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 16,
+    padding: 14,
+  },
+  nicknameTitle: { fontFamily: fonts.ui.bold, fontSize: 16, color: colors.pine },
+  nicknameHint: {
+    fontFamily: fonts.ui.regular,
+    fontSize: 12,
+    color: colors.inkSoft,
+    marginTop: 3,
+    marginBottom: 10,
+  },
+  nicknameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  nicknameInput: {
+    flex: 1,
+    height: 46,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+    paddingHorizontal: 12,
+    fontFamily: fonts.ui.semibold,
+    fontSize: 15,
+    color: colors.ink,
+  },
+  nicknameSave: {
+    height: 46,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.pine,
+  },
+  nicknameSaveText: { fontFamily: fonts.ui.bold, fontSize: 14, color: colors.onPine },
   list: { gap: 6 },
   row: {
     flexDirection: 'row',

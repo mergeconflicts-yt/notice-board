@@ -402,18 +402,41 @@ export async function getMembers(boardId: string): Promise<BoardMember[]> {
     .eq('board_id', boardId)
     .order('joined_at', { ascending: true });
   if (error) raise(error);
-  return (data ?? []).map((row: any) => ({
-    boardId: row.board_id,
-    userId: row.user_id,
-    role: row.role as MemberRole,
-    joinedAt: row.joined_at,
-    user: firstProfile(row.profiles) ?? {
+  return (data ?? []).map((row: any) => {
+    const nickname =
+      typeof row.nickname === 'string' && row.nickname.trim()
+        ? row.nickname.trim()
+        : null;
+    const profile = firstProfile(row.profiles) ?? {
       id: row.user_id,
       displayName: 'Former member',
       avatarPath: null,
       createdAt: row.joined_at,
-    },
-  }));
+    };
+    return {
+      boardId: row.board_id,
+      userId: row.user_id,
+      role: row.role as MemberRole,
+      joinedAt: row.joined_at,
+      nickname,
+      user: {
+        ...profile,
+        displayName: nickname ?? profile.displayName,
+      },
+    };
+  });
+}
+
+/** Set (or clear) the caller's own name on one fridge. */
+export async function setBoardNickname(
+  boardId: string,
+  nickname: string | null,
+): Promise<void> {
+  const { error } = await supabase.rpc('set_board_nickname' as never, {
+    p_board_id: boardId,
+    p_nickname: nickname,
+  } as never);
+  if (error) raise(error);
 }
 
 /** Full board content: live items (not deleted, not expired) + all entries. */
@@ -1220,11 +1243,11 @@ export async function previewInvite(tokenOrCode: string): Promise<InvitePreview 
 
 export async function acceptInvite(
   tokenOrCode: string,
-  displayName?: string | null,
+  nickname?: string | null,
 ): Promise<string | null> {
   const { data, error } = await supabase.rpc('accept_invite', {
     p_token_or_code: tokenOrCode,
-    p_display_name: displayName ?? undefined,
+    p_display_name: nickname ?? undefined,
   });
   if (error) raise(error);
   return data ?? null;
